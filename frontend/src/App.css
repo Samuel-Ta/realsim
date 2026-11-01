@@ -1,0 +1,388 @@
+.app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+}
+header h1 span {
+  color: var(--accent);
+}
+header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@media (min-width: 960px) {
+  main {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+.card h2 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+textarea:focus,
+input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 8px 16px;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.chip {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+}
+
+.params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+.param label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.input-unit {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.input-unit input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 7px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.input-unit input[aria-invalid='true'] {
+  outline: 2px solid var(--error);
+}
+.input-unit span {
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.param-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  min-height: 20px;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--grid);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge-problem,
+.badge-asked {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.badge-ramp,
+.badge-edited {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge-assumed,
+.badge-missing {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.badge-asked {
+  margin-left: 8px;
+}
+
+.ramp-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 0.88rem;
+}
+.ramp-note p {
+  margin: 0;
+}
+.ramp-note table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+.ramp-note td {
+  padding: 4px 6px 4px 0;
+  vertical-align: top;
+}
+.ramp-note td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ramp-note td:last-child {
+  color: var(--muted);
+}
+.ramp-note tr.used td:last-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.warn {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.error {
+  color: var(--error);
+}
+.banner {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--error);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.muted {
+  color: var(--muted);
+}
+.small {
+  font-size: 0.85rem;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* Plot */
+.plot {
+  margin: 0;
+}
+.plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.plot .grid line {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.plot .ticks text {
+  fill: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.plot .table rect {
+  fill: var(--table);
+}
+.plot .floor {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.plot .dim line {
+  stroke: var(--muted);
+  stroke-dasharray: 4 4;
+}
+.plot .dim text {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.plot .path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.plot .strobe circle {
+  fill: var(--accent);
+  opacity: 0.45;
+}
+.plot .landing {
+  fill: var(--accent);
+}
+.plot .ball {
+  fill: var(--ball);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+.plot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  display: inline-block;
+  margin-left: 8px;
+}
+.swatch:first-child {
+  margin-left: 0;
+}
+.path-swatch {
+  width: 18px;
+  height: 3px;
+  background: var(--accent);
+}
+.strobe-swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.45;
+}
+.play {
+  display: flex;
+  gap: 6px;
+}
+.play button {
+  font-size: 0.8rem;
+  padding: 3px 10px;
+}
+
+/* Results */
+.results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.results > div {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid transparent;
+}
+.results > div.asked {
+  border-color: var(--ok-text);
+}
+.results dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.results dd {
+  margin: 2px 0 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.equations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 6px;
+}
+.equations code {
+  font-size: 0.82rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+}
+
+footer {
+  margin-top: 24px;
+  text-align: center;
+}
