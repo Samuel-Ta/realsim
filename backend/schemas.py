@@ -246,3 +246,57 @@ class MeasureResponse(BaseModel):
     limitations: list[str]
     fit: FlightFit | None  # None if the flight could not be fitted; see fit_error
     fit_error: str | None
+
+
+# --- Investigator ------------------------------------------------------------
+
+
+class Cause(BaseModel):
+    title: str = Field(description="Short name of a possible cause, e.g. 'Camera not square-on'.")
+    likelihood: Literal["likely", "possible", "unlikely"] = Field(
+        description="How strongly the cited evidence supports this cause."
+    )
+    explanation: str = Field(
+        description="One to three hedged sentences ('may', 'could', 'is consistent with') linking the cited evidence to this cause."
+    )
+    evidence: list[str] = Field(description="Ids of the comparisons, checks or limitations this rests on, exactly as given.")
+    test: str = Field(description="What to change or measure in the next trial to confirm or rule this out.")
+
+
+class Investigation(BaseModel):
+    summary: str = Field(
+        description="Two or three sentences: which predictions the measurement agrees with and which it does not."
+    )
+    causes: list[Cause] = Field(description="Possible causes of the disagreements, most plausible first; empty if all agree.")
+    next_trial: str = Field(description="The single most useful next trial, described concretely.")
+    caveat: str = Field(description="What this data cannot tell, e.g. one trial only or wide uncertainties.")
+
+
+class InvestigationResult(BaseModel):
+    investigation: Investigation
+    dropped_causes: int  # causes removed because they cited no real evidence
+    unsupported_numbers: list[str]  # numbers in the text that are not in the evidence
+    guards: list[str] = []  # what RealSim's checks changed in the model's answer
+
+
+class QA(BaseModel):
+    question: str = Field(max_length=1000)
+    answer: str = Field(max_length=4000)
+
+
+class AskRequest(BaseModel):
+    compare: CompareRequest
+    investigation: Investigation | None = None
+    history: list[QA] = Field(default_factory=list, max_length=10)
+    question: str = Field(min_length=1, max_length=1000)
+
+
+class Answer(BaseModel):
+    answer: str = Field(description="The answer, at most 120 words, using only the evidence.")
+    evidence: list[str] = Field(description="Ids of the comparisons, checks or limitations used.")
+
+
+class AnswerResult(BaseModel):
+    answer: str
+    evidence: list[str]
+    unsupported_numbers: list[str]

@@ -13,6 +13,9 @@ import physics
 import videos
 from calibration import Calibration, origin_below_edge
 from schemas import (
+    AnswerResult,
+    AskRequest,
+    InvestigationResult,
     CompareRequest,
     CompareResponse,
     FlightFit,
@@ -227,3 +230,26 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
 def compare(req: CompareRequest) -> CompareResponse:
     """Line up the prediction with one or more measured trials."""
     return comparison.compare(req.prediction, req.trials)
+
+
+def _llm_http_error(e: llm.LLMError) -> HTTPException:
+    return HTTPException(status_code=503 if isinstance(e, llm.LLMNotConfigured) else 502, detail=str(e))
+
+
+@app.post("/api/investigate")
+def investigate(req: CompareRequest) -> InvestigationResult:
+    """AI explanation of the gap, from the comparison's evidence only."""
+    try:
+        return llm.investigate(comparison.compare(req.prediction, req.trials))
+    except llm.LLMError as e:
+        raise _llm_http_error(e) from e
+
+
+@app.post("/api/investigate/ask")
+def ask(req: AskRequest) -> AnswerResult:
+    """Follow-up question about the same evidence."""
+    comp = comparison.compare(req.compare.prediction, req.compare.trials)
+    try:
+        return llm.answer_question(comp, req.investigation, req.history, req.question)
+    except llm.LLMError as e:
+        raise _llm_http_error(e) from e

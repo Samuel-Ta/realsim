@@ -30,6 +30,81 @@ MODEL_ASSUMPTIONS = {
     "uniform_g": "The model uses a single value of g (9.81 m/s² unless the problem states another).",
 }
 
+# Textbook knowledge of what a disagreement in each row can come from. Given
+# to the investigator as candidates; it still has to cite evidence for each.
+CONSISTENT_WITH = {
+    "g": [
+        "a scale error: the ruler not in the plane of motion, or a wrong ruler length",
+        "a wrong frame rate (for example a slow-motion video played back at normal speed)",
+        "the camera not looking square-on at the plane of motion",
+    ],
+    "v0": [
+        "the real launch speed differing from the stated one (how the ball was released or pushed)",
+        "friction or rolling on the table slowing the ball before the edge",
+    ],
+    "table_height": [
+        "a different table height than stated",
+        "the table edge or floor marks placed slightly wrong",
+    ],
+    "landing_x": [
+        "the launch speed, table height or g differing from the prediction's inputs (see those rows)",
+    ],
+    "landing_x_measured_inputs": [
+        "model idealisations: air resistance, a launch that is not horizontal, the ball's size",
+    ],
+}
+CONSISTENT_WITH["v0_rolling_sphere"] = CONSISTENT_WITH["v0_sliding"] = [
+    "the ball rolling rather than sliding (or the reverse): rolling stores energy in spin, so it leaves slower",
+    "friction or energy loss on the ramp, or the ramp's height measured differently",
+]
+
+CAMERA_ROTATED = "the camera rotated (not level), so the video's horizontal is not truly horizontal"
+
+# What a flagged check can come from.
+CHECK_CAUSES = {
+    "launch_angle": [
+        "the ball leaving the edge already moving up or down (a rounded or sloping edge, or a small hop at the edge)",
+        CAMERA_ROTATED,
+    ],
+    "horizontal_accel": [
+        CAMERA_ROTATED,
+        "air resistance slowing the ball (this can only make the horizontal speed fall)",
+    ],
+    "fit_quality": ["tracking errors: mis-detections, motion blur or a rolling-shutter camera"],
+    "frames": ["too few frames in flight for a precise fit (this widens the uncertainty, it does not bias it)"],
+    "trials": ["run-to-run variation in how the ball is released"],
+}
+
+
+def candidate_causes(comp: "CompareResponse") -> list[dict]:
+    """Causes the evidence can support, each tied to the ids that support it.
+
+    'direct' strength: a comparison that disagrees or a flagged check points
+    at it. The investigator ranks and explains these; it may only call a
+    cause 'likely' with direct evidence.
+    """
+    out: list[dict] = []
+    for row in sorted(comp.rows, key=lambda r: -abs(r.z)):
+        if row.verdict == "agrees":
+            continue
+        strength = "direct" if row.verdict == "differs" else "weak"
+        out += [{"cause": c, "evidence": [row.id], "strength": strength} for c in CONSISTENT_WITH.get(row.id, [])]
+    for check in comp.checks:
+        if check.status == "flag":
+            out += [{"cause": c, "evidence": [check.id], "strength": "direct"} for c in CHECK_CAUSES.get(check.id, [])]
+    # The same cause reached from several rows or checks: merge the evidence.
+    merged: dict[str, dict] = {}
+    for c in out:
+        m = merged.setdefault(c["cause"], {"cause": c["cause"], "evidence": [], "strength": "weak"})
+        m["evidence"] += [e for e in c["evidence"] if e not in m["evidence"]]
+        if c["strength"] == "direct":
+            m["strength"] = "direct"
+    return [{"id": f"cause_{i + 1}", **m} for i, m in enumerate(merged.values())]
+
+
+def direct_evidence_ids(comp: "CompareResponse") -> set[str]:
+    return {r.id for r in comp.rows if r.verdict == "differs"} | {c.id for c in comp.checks if c.status == "flag"}
+
 AGREE_Z, MARGINAL_Z = 2.0, 3.0
 
 

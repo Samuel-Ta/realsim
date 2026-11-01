@@ -3,6 +3,11 @@
 parse_problem() turns a plain-English problem into a ProblemSpec. It extracts
 stated values and units; it never computes or converts anything.
 
+investigate() and answer_question() explain the gap between prediction and
+measurement using only the comparison's evidence. Each cause must cite
+evidence ids; causes that cite none are dropped, and numbers that are not in
+the evidence are flagged.
+
 Providers (REALSIM_LLM_PROVIDER):
   ollama    - free, local model served by Ollama (default)
   anthropic - Claude via the Anthropic API (needs ANTHROPIC_API_KEY)
@@ -10,14 +15,17 @@ Providers (REALSIM_LLM_PROVIDER):
 
 import json
 import os
+import re
 from pathlib import Path
+from typing import TypeVar
 
 import anthropic
 import httpx
 from dotenv import load_dotenv
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from schemas import ProblemSpec
+from comparison import candidate_causes, direct_evidence_ids
+from schemas import QA, Answer, AnswerResult, CompareResponse, Investigation, InvestigationResult, ProblemSpec
 from units import find_quantities, to_si_acceleration, to_si_length, to_si_speed
 
 load_dotenv(Path(__file__).parent / ".env")
@@ -112,6 +120,9 @@ EXAMPLES = [
 ]
 
 
+T = TypeVar("T", bound=BaseModel)
+
+
 class LLMError(Exception):
     """The LLM could not produce a usable answer."""
 
@@ -191,6 +202,281 @@ def drop_ungrounded_values(spec: ProblemSpec, text: str) -> ProblemSpec:
     return spec.model_copy(update={**updates, "missing": missing})
 
 
+
+
+# --- Investigator -------------------------------------------------------------
+
+_INVESTIGATOR_RULES = """\
+You are the investigator in RealSim, a teaching app. A student predicted a \
+ball's flight off a table with the textbook model, then filmed the real \
+experiment. Deterministic code measured the motion and compared it with the \
+prediction. You receive that evidence as JSON:
+- comparisons: predicted vs measured values, with the measured 1-sigma \
+uncertainty and z (the difference in units of the uncertainty). |z| < 2 \
+agrees; 2 to 3 is marginal; above 3 differs.
+- checks: automatic checks of the measurement. "flag" means a problem was \
+found in the data: never describe a flagged check as fine or consistent.
+- limitations: known limitations of the set-up and idealisations of the model.
+- candidate_causes: causes the evidence can support, with the ids that \
+support them; "direct" strength means a disagreeing comparison or a flagged \
+check points at it.
+
+Rules:
+- Use only this evidence. Quote numbers only as they appear in it; do not \
+compute new values or bring in outside data.
+- Never state a cause as fact. Say "may", "could", "is consistent with". The \
+evidence shows differences, not their causes.
+- Every cause must cite the ids of the comparisons, checks or limitations it \
+rests on, written exactly as given. Do not list a cause that no id supports.
+- "likely" only for a cause with direct evidence; "possible" when the \
+evidence only allows it; "unlikely" when the evidence argues against it.
+- If a comparison agrees (|z| < 2), say so plainly. Do not invent a cause \
+for a difference that is within the uncertainty.
+- A comparison whose prediction uses measured inputs tests the model itself, \
+apart from the stated inputs.
+- If the data cannot support a firm conclusion (one trial, wide \
+uncertainty), say so.
+- Write for a high-school student: short, plain sentences.
+"""
+
+INVESTIGATOR_SYSTEM_PROMPT = (
+    _INVESTIGATOR_RULES
+    + """
+Explain the gap between theory and measurement. Start the summary with the \
+largest disagreements (the comparisons come sorted by |z|) and use their \
+`in_words` direction. Then rank the possible causes, most plausible first, at \
+most 4, choosing from candidate_causes (or, rarely, a limitation). Cite the \
+candidate's evidence ids. Suggest the single most useful next trial, one that would tell \
+the top causes apart. Put what the data cannot tell in `caveat`.
+"""
+)
+
+ASK_SYSTEM_PROMPT = (
+    _INVESTIGATOR_RULES
+    + """
+Answer the student's follow-up question about this experiment, under the \
+same rules, in at most 120 words. If the evidence cannot answer it, say so \
+and say which measurement would. List the ids you used in `evidence`. \
+Politely decline questions that are not about this experiment or its physics.
+"""
+)
+
+OLLAMA_INVESTIGATION_GUIDE = """
+Answer as JSON with: summary (2-3 sentences), causes (list of {title, \
+likelihood: "likely"|"possible"|"unlikely", explanation, evidence: [ids], \
+test}), next_trial, caveat.
+"""
+
+
+MAX_CAUSES = 4
+# Checks about how much data there is, not about what happened in the flight.
+DATA_SUFFICIENCY_CHECKS = {"trials", "frames"}
+ALL_AGREE_SUMMARY = (
+    "Every prediction agrees with the measurement within its uncertainty, so at this precision "
+    "there is no gap between theory and experiment to explain."
+)
+
+
+def _sig(v: float) -> float:
+    return float(f"{v:.4g}")
+
+
+def _direction(r) -> str:
+    if r.verdict == "agrees":
+        return "agrees within the uncertainty"
+    pct = f" by {abs(100 * r.relative):.1f}%" if r.relative is not None else ""
+    return f"measured is {'lower' if r.difference < 0 else 'higher'} than predicted{pct}"
+
+
+def evidence_for_llm(comp: CompareResponse) -> dict:
+    """The comparison, trimmed and rounded to what the investigator needs.
+
+    Biggest disagreements first, each with its direction in words, flagged
+    checks first, and the candidate causes worked out by code, so even a small
+    model reads the evidence the right way round.
+    """
+    rows = sorted(comp.rows, key=lambda r: -abs(r.z))
+    return {
+        "n_trials": comp.n_trials,
+        "comparisons": [
+            {
+                "id": r.id,
+                "quantity": r.quantity,
+                "unit": r.unit,
+                "predicted": _sig(r.predicted),
+                "predicted_from": r.predicted_basis,
+                "prediction_uses_measured_inputs": r.uses_measured_inputs,
+                "measured": _sig(r.measured.value),
+                "measured_uncertainty": _sig(r.measured.sigma),
+                "difference_percent": _sig(100 * r.relative) if r.relative is not None else None,
+                "z": round(r.z, 1),
+                "verdict": r.verdict,
+                "in_words": _direction(r),
+            }
+            for r in rows
+        ],
+        "checks": [c.model_dump() for c in sorted(comp.checks, key=lambda c: c.status != "flag")],
+        "candidate_causes": candidate_causes(comp),
+        "limitations": [lim.model_dump() for lim in comp.limitations],
+    }
+
+
+def evidence_ids(comp: CompareResponse) -> set[str]:
+    return {r.id for r in comp.rows} | {c.id for c in comp.checks} | {lim.id for lim in comp.limitations}
+
+
+def _cited(raw_ids: list[str], comp: CompareResponse) -> list[str]:
+    """Valid evidence ids from what the model cited; a candidate id stands for its evidence."""
+    ids = evidence_ids(comp)
+    candidates = {c["id"]: c["evidence"] for c in candidate_causes(comp)}
+    out: list[str] = []
+    for i in map(_norm_id, raw_ids):
+        out += candidates.get(i, [i] if i in ids else [])
+    return list(dict.fromkeys(out))
+
+
+def _norm_id(raw: str) -> str:
+    s = raw.strip().strip("`'\"").lower().replace(" ", "_")
+    return s.split(":", 1)[1] if ":" in s else s
+
+
+_NUMBER = re.compile(r"(?<![\w.])[-+−]?\d+(?:\.\d+)?")
+
+
+def _numbers(text: str) -> list[float]:
+    return [float(m.replace("−", "-")) for m in _NUMBER.findall(text)]
+
+
+def _evidence_numbers(evidence: dict) -> list[float]:
+    out: list[float] = []
+
+    def walk(v):
+        if isinstance(v, bool) or v is None:
+            return
+        if isinstance(v, (int, float)):
+            out.append(float(v))
+        elif isinstance(v, str):
+            out.extend(_numbers(v))
+        elif isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+
+    walk(evidence)
+    return out
+
+
+def unsupported_numbers(text: str, allowed: list[float]) -> list[str]:
+    """Numbers in the text that don't appear in the evidence.
+
+    Small whole numbers (counts, '2 sigma') are ignored. A number matches if
+    it is an evidence value rounded to the decimals written, in the same unit
+    or converted m -> cm/mm, or a fraction as a percentage.
+    """
+    candidates = [abs(a * k) for a in allowed for k in (1, 100, 1000)]
+    bad = []
+    for raw in _NUMBER.findall(text):
+        q = abs(float(raw.replace("−", "-")))
+        if q == int(q) and q <= 10:
+            continue
+        decimals = len(raw.split(".")[1]) if "." in raw else 0
+        half_unit = 0.5 * 10**-decimals * (1 + 1e-9)
+        if not any(abs(q - a) <= half_unit for a in candidates):
+            bad.append(raw.lstrip("+"))
+    return bad
+
+
+def ground_investigation(inv: Investigation, comp: CompareResponse) -> InvestigationResult:
+    """Apply the investigator's rules in code, whatever the model wrote:
+
+    - a cause must cite real evidence ids, or it is removed;
+    - 'likely' needs direct evidence (a differing comparison or a flagged check);
+    - when every comparison agrees there is no gap to explain: causes that
+      don't rest on a flagged measurement check are removed and the summary
+      says so plainly;
+    - at most MAX_CAUSES causes;
+    - numbers that are not in the evidence are flagged.
+    """
+    direct = direct_evidence_ids(comp)
+    flagged = {c.id for c in comp.checks if c.status == "flag"} - DATA_SUFFICIENCY_CHECKS
+    all_agree = all(r.verdict == "agrees" for r in comp.rows)
+    titles = {c["id"]: c["cause"] for c in candidate_causes(comp)} | {lim.id: lim.text for lim in comp.limitations}
+    titles |= {c.id: c.title for c in comp.checks}
+    kept, dropped, downgraded = [], 0, 0
+    for cause in inv.causes:
+        cited = _cited(cause.evidence, comp)
+        if not cited or (all_agree and not flagged & set(cited)):
+            dropped += 1
+            continue
+        likelihood = cause.likelihood
+        if likelihood == "likely" and not direct & set(cited):
+            likelihood, downgraded = "possible", downgraded + 1
+        title = cause.title
+        if _norm_id(title) in titles:  # small models sometimes use an id as the title
+            title = titles[_norm_id(title)]
+            title = title[0].upper() + title[1:]
+        kept.append(cause.model_copy(update={"evidence": cited, "likelihood": likelihood, "title": title}))
+
+    guards = []
+    summary = inv.summary
+    if all_agree:
+        summary = ALL_AGREE_SUMMARY
+        if flagged:
+            names = ", ".join(c.title.lower() for c in comp.checks if c.id in flagged)
+            summary += f" The automatic checks still flagged: {names}."
+        guards.append("Every comparison agrees within its uncertainty, so the summary is stated by RealSim itself.")
+    if dropped:
+        guards.append(f"Removed {dropped} suggested cause(s) that no evidence supports.")
+    if downgraded:
+        guards.append(f"Lowered {downgraded} cause(s) from 'likely' to 'possible' for lack of direct evidence.")
+    if len(kept) > MAX_CAUSES:
+        guards.append(f"Kept the {MAX_CAUSES} most plausible of {len(kept)} causes.")
+        kept = kept[:MAX_CAUSES]
+
+    inv = inv.model_copy(update={"causes": kept, "summary": summary})
+    allowed = _evidence_numbers(evidence_for_llm(comp))
+    texts = [inv.summary, inv.next_trial, inv.caveat] + [s for c in kept for s in (c.title, c.explanation, c.test)]
+    unsupported = list(dict.fromkeys(n for t in texts for n in unsupported_numbers(t, allowed)))
+    return InvestigationResult(investigation=inv, dropped_causes=dropped, unsupported_numbers=unsupported, guards=guards)
+
+
+def investigate(comp: CompareResponse) -> InvestigationResult:
+    evidence = json.dumps(evidence_for_llm(comp), ensure_ascii=False)
+    messages = [{"role": "user", "content": f"Evidence:\n{evidence}"}]
+    inv = _structured(INVESTIGATOR_SYSTEM_PROMPT, OLLAMA_INVESTIGATION_GUIDE, messages, Investigation, "investigator")
+    return ground_investigation(inv, comp)
+
+
+def answer_question(
+    comp: CompareResponse, investigation: Investigation | None, history: list[QA], question: str
+) -> AnswerResult:
+    context = {"evidence": evidence_for_llm(comp)}
+    if investigation is not None:
+        context["earlier_investigation"] = investigation.model_dump()
+    messages = [{"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
+    for qa in history:
+        messages += [{"role": "user", "content": qa.question}, {"role": "assistant", "content": qa.answer}]
+    messages.append({"role": "user", "content": question})
+    guide = '\nAnswer as JSON: {"answer": "...", "evidence": [ids]}.\n'
+    ans = _structured(ASK_SYSTEM_PROMPT, guide, messages, Answer, "investigator")
+    allowed = _evidence_numbers(context)
+    return AnswerResult(
+        answer=ans.answer,
+        evidence=_cited(ans.evidence, comp),
+        unsupported_numbers=unsupported_numbers(ans.answer, allowed),
+    )
+
+
+def _structured(system: str, ollama_guide: str, messages: list[dict], schema: type[T], role: str) -> T:
+    if provider() == "anthropic":
+        return _anthropic_structured(system, messages, schema, role)
+    if provider() == "ollama":
+        return _ollama_structured(system + ollama_guide, messages, schema, role)
+    raise LLMNotConfigured(status() or "Unknown provider.")
+
+
 # --- Ollama (local) ---------------------------------------------------------
 
 
@@ -207,7 +493,7 @@ def _ollama_status() -> str | None:
         r = httpx.get(f"{_ollama_url()}/api/tags", timeout=2.0)
         r.raise_for_status()
     except httpx.HTTPError:
-        return "The local problem reader (Ollama) isn't running. Start Ollama, or enter the parameters by hand."
+        return "The local model (Ollama) isn't running. Start Ollama, or enter the parameters by hand."
     model = _ollama_model()
     names = {m.get("name") for m in r.json().get("models", [])}
     if model not in names and f"{model}:latest" not in names:
@@ -216,47 +502,47 @@ def _ollama_status() -> str | None:
 
 
 def _parse_with_ollama(text: str) -> ProblemSpec:
+    examples = [
+        message
+        for problem, answer in EXAMPLES
+        for message in (
+            {"role": "user", "content": problem},
+            {"role": "assistant", "content": answer.model_dump_json()},
+        )
+    ]
+    messages = [*examples, {"role": "user", "content": text}]
+    return _ollama_structured(PARSER_SYSTEM_PROMPT + OLLAMA_FIELD_GUIDE, messages, ProblemSpec, "problem reader")
+
+
+def _ollama_structured(system: str, messages: list[dict], schema: type[T], role: str) -> T:
     model = _ollama_model()
     payload = {
         "model": model,
-        "messages": [
-            {"role": "system", "content": PARSER_SYSTEM_PROMPT + OLLAMA_FIELD_GUIDE},
-            *(
-                message
-                for problem, answer in EXAMPLES
-                for message in (
-                    {"role": "user", "content": problem},
-                    {"role": "assistant", "content": answer.model_dump_json()},
-                )
-            ),
-            {"role": "user", "content": text},
-        ],
-        "format": ProblemSpec.model_json_schema(),
+        "messages": [{"role": "system", "content": system}, *messages],
+        "format": schema.model_json_schema(),
         "stream": False,
         "options": {"temperature": 0},
-        "keep_alive": "30m",  # keep the model in memory between problems
+        "keep_alive": "30m",  # keep the model in memory between requests
     }
     try:
-        r = httpx.post(f"{_ollama_url()}/api/chat", json=payload, timeout=180.0)
+        r = httpx.post(f"{_ollama_url()}/api/chat", json=payload, timeout=240.0)
     except httpx.ConnectError as e:
-        raise LLMNotConfigured(
-            "The local problem reader (Ollama) isn't running. Start Ollama, or enter the parameters by hand."
-        ) from e
+        raise LLMNotConfigured(f"The local {role} (Ollama) isn't running. Start Ollama and try again.") from e
     except httpx.TimeoutException as e:
-        raise LLMError("The local model took too long to answer; try again.") from e
+        raise LLMError(f"The local {role} took too long to answer; try again.") from e
     except httpx.HTTPError as e:
-        raise LLMError("Could not talk to the local model.") from e
+        raise LLMError(f"Could not talk to the local {role}.") from e
 
     if r.status_code == 404:
         raise LLMNotConfigured(f"The local model isn't downloaded yet. Run: ollama pull {model}")
     if r.status_code != 200:
-        raise LLMError(f"The local model failed (HTTP {r.status_code}).")
+        raise LLMError(f"The local {role} failed (HTTP {r.status_code}).")
 
     try:
         content = r.json()["message"]["content"]
-        return ProblemSpec.model_validate_json(content)
+        return schema.model_validate_json(content)
     except (KeyError, TypeError, json.JSONDecodeError, ValidationError) as e:
-        raise LLMError("The local model gave an answer RealSim couldn't use; try rephrasing the problem.") from e
+        raise LLMError(f"The local {role} gave an answer RealSim couldn't use; try again.") from e
 
 
 # --- Anthropic (Claude) -----------------------------------------------------
@@ -274,29 +560,33 @@ def _get_client() -> anthropic.Anthropic:
 
 
 def _parse_with_anthropic(text: str) -> ProblemSpec:
+    return _anthropic_structured(PARSER_SYSTEM_PROMPT, [{"role": "user", "content": text}], ProblemSpec, "problem reader")
+
+
+def _anthropic_structured(system: str, messages: list[dict], schema: type[T], role: str) -> T:
     client = _get_client()
     try:
         response = client.messages.parse(
             model=os.getenv("REALSIM_MODEL", DEFAULT_ANTHROPIC_MODEL),
             max_tokens=16000,
-            system=PARSER_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": text}],
-            output_format=ProblemSpec,
+            system=system,
+            messages=messages,
+            output_format=schema,
             output_config={"effort": os.getenv("REALSIM_EFFORT", DEFAULT_EFFORT)},
         )
     except anthropic.AuthenticationError as e:
         raise LLMNotConfigured("The API key was rejected; check ANTHROPIC_API_KEY.") from e
     except anthropic.RateLimitError as e:
-        raise LLMError("The problem reader is busy (rate limited); try again shortly.") from e
+        raise LLMError(f"The {role} is busy (rate limited); try again shortly.") from e
     except anthropic.APIStatusError as e:
-        raise LLMError(f"The problem reader failed (HTTP {e.status_code}).") from e
+        raise LLMError(f"The {role} failed (HTTP {e.status_code}).") from e
     except anthropic.APIConnectionError as e:
-        raise LLMError("Could not reach the problem reader; check the network.") from e
+        raise LLMError(f"Could not reach the {role}; check the network.") from e
 
     if response.stop_reason == "refusal":
-        raise LLMError("The problem reader declined this text.")
+        raise LLMError(f"The {role} declined this request.")
     if response.stop_reason == "max_tokens":
-        raise LLMError("The problem reader ran out of space; try a shorter problem.")
+        raise LLMError(f"The {role} ran out of space; try again.")
     if response.parsed_output is None:
-        raise LLMError("The problem reader returned no structured result.")
+        raise LLMError(f"The {role} returned no structured result.")
     return response.parsed_output
