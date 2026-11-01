@@ -11,6 +11,8 @@ const CAMERA_FPS = 30
 
 interface Props {
   sim: SimulateResponse
+  // Measured ball-centre positions (m) from the video; drawn, never fitted to.
+  measured?: { x: (number | null)[]; y: (number | null)[] }
 }
 
 function niceStep(raw: number): number {
@@ -38,7 +40,7 @@ function positionAt(sim: SimulateResponse, t: number): [number, number] {
 
 const fmt = (v: number, d = 3) => Number(v.toPrecision(d)).toString()
 
-export default function TrajectoryPlot({ sim }: Props) {
+export default function TrajectoryPlot({ sim, measured }: Props) {
   const h = sim.y[0] // the path starts at the table edge, so this is the simulated height
   const R = sim.range_m
 
@@ -54,15 +56,28 @@ export default function TrajectoryPlot({ sim }: Props) {
   }, [])
   const VB_H = Math.round(Math.min(460, Math.max(280, VB_W * 0.62)))
 
+  const measuredPts = useMemo(() => {
+    const pts: [number, number][] = []
+    measured?.x.forEach((x, i) => {
+      const y = measured.y[i]
+      if (x !== null && y !== null) pts.push([x, y])
+    })
+    return pts
+  }, [measured])
+
   const view = useMemo(() => {
     const PLOT_W = VB_W - M.left - M.right
     const PLOT_H = VB_H - M.top - M.bottom
-    const span = Math.max(h, R, 0.1)
-    const tableW = 0.35 * span
+    // Widen the view to include measured points (on the table, or beyond the predicted landing).
+    const mxMin = Math.min(0, ...measuredPts.map(([x]) => x))
+    const mxMax = Math.max(0, ...measuredPts.map(([x]) => x))
+    const myMax = Math.max(0, ...measuredPts.map(([, y]) => y))
+    const span = Math.max(h, R, mxMax, 0.1)
+    const tableW = Math.max(0.35 * span, -mxMin + 0.05 * span)
     const xMin = -tableW - 0.08 * span
     const yMin = 0
-    const xNeed = Math.max(R, 0) + 0.15 * span - xMin
-    const yNeed = h * 1.12
+    const xNeed = Math.max(R, mxMax) + 0.15 * span - xMin
+    const yNeed = Math.max(h, myMax) * 1.12
     const s = Math.min(PLOT_W / xNeed, PLOT_H / yNeed) // px per metre, same on both axes
     const xMax = xMin + PLOT_W / s
     const yMax = yMin + PLOT_H / s
@@ -74,7 +89,7 @@ export default function TrajectoryPlot({ sim }: Props) {
     const yTicks: number[] = []
     for (let v = 0; v <= yMax + 1e-9; v += step) yTicks.push(v)
     return { px, py, tableW, xTicks, yTicks, step }
-  }, [h, R, VB_W, VB_H])
+  }, [h, R, VB_W, VB_H, measuredPts])
 
   const { px, py, tableW, xTicks, yTicks, step } = view
   const decimals = Math.max(0, -Math.floor(Math.log10(step)))
@@ -174,6 +189,14 @@ export default function TrajectoryPlot({ sim }: Props) {
           ))}
         </g>
 
+        {measuredPts.length > 0 && (
+          <g className="measured">
+            {measuredPts.map(([x, y], i) => (
+              <circle key={i} cx={px(x)} cy={py(y)} r={3.4} />
+            ))}
+          </g>
+        )}
+
         {/* range dimension + landing point */}
         {R > 0 && (
           <g className="dim">
@@ -191,6 +214,11 @@ export default function TrajectoryPlot({ sim }: Props) {
         <span className="legend">
           <span className="swatch path-swatch" /> predicted path
           <span className="swatch strobe-swatch" /> position every 1/{CAMERA_FPS} s (one 30 fps video frame)
+          {measuredPts.length > 0 && (
+            <>
+              <span className="swatch measured-swatch" /> measured ball centre (video)
+            </>
+          )}
         </span>
         <span className="play">
           <button type="button" onClick={() => play(1)}>

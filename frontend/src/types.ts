@@ -63,3 +63,43 @@ export interface Health {
   llm_configured: boolean
   llm_detail: string | null
 }
+
+// --- Video measurement ---
+
+export interface VideoInfo {
+  video_id: string
+  fps: number
+  frame_count: number
+  width: number
+  height: number
+  duration_s: number
+  synthetic: boolean
+}
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export type MarkKey = 'ball' | 'ruler_a' | 'ruler_b' | 'table_edge' | 'floor'
+
+export interface MeasureRequest extends Record<MarkKey, Point> {
+  frame_index: number
+  ruler_length_m: number
+}
+
+export interface MeasureResponse {
+  frames_total: number
+  frames_found: number
+  fps: number
+  t: number[]
+  x_m: (number | null)[]
+  y_m: (number | null)[]
+  x_px: (number | null)[]
+  y_px: (number | null)[]
+  m_per_px: number
+  scale_rel_sigma: number
+  table_height_m: { value: number; sigma: number }
+  color_hsv: { lower: number[]; upper: number[] }
+  limitations: string[]
+}

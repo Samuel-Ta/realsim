@@ -1,5 +1,5 @@
 // Thin typed wrappers around the backend. In dev, Vite proxies /api to :8000.
-import type { Health, ParsedProblem, SimulateRequest, SimulateResponse } from './types'
+import type { Health, MeasureRequest, MeasureResponse, ParsedProblem, SimulateRequest, SimulateResponse, VideoInfo } from './types'
 
 export class ApiError extends Error {
   status: number
@@ -12,9 +12,11 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
+    // FormData bodies (file uploads) must let the browser set their own Content-Type.
+    const json = !(init?.body instanceof FormData)
     res = await fetch(path, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
     })
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
@@ -47,3 +49,16 @@ export const parseProblem = (text: string) =>
 
 export const simulate = (req: SimulateRequest, signal?: AbortSignal) =>
   request<SimulateResponse>('/api/simulate', { method: 'POST', body: JSON.stringify(req), signal })
+
+export function uploadVideo(file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  return request<VideoInfo>('/api/videos', { method: 'POST', body })
+}
+
+export const sampleVideo = () => request<VideoInfo>('/api/videos/sample', { method: 'POST' })
+
+export const frameUrl = (videoId: string, index: number) => `/api/videos/${videoId}/frames/${index}.jpg`
+
+export const measureVideo = (videoId: string, req: MeasureRequest) =>
+  request<MeasureResponse>(`/api/videos/${videoId}/measure`, { method: 'POST', body: JSON.stringify(req) })

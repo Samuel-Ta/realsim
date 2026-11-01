@@ -4,7 +4,8 @@ import ParameterPanel, { type Field, type Provenance, type Values } from './comp
 import ProblemInput from './components/ProblemInput'
 import ResultsCard from './components/ResultsCard'
 import TrajectoryPlot from './components/TrajectoryPlot'
-import type { ParsedProblem, SimulateResponse } from './types'
+import VideoPanel from './components/VideoPanel'
+import type { MeasureResponse, ParsedProblem, SimulateResponse } from './types'
 import './App.css'
 
 const DEFAULTS: Values = { h: '0.80', v0: '1.5', g: '9.81' }
@@ -31,6 +32,7 @@ export default function App() {
   const [llmStatus, setLlmStatus] = useState<string | null>('Checking backend…')
   const [sim, setSim] = useState<SimulateResponse | null>(null)
   const [simError, setSimError] = useState<string | null>(null)
+  const [measured, setMeasured] = useState<MeasureResponse | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -108,7 +110,7 @@ export default function App() {
           <section className="card plot-card">
             <h2>Predicted trajectory</h2>
             {sim ? (
-              <TrajectoryPlot sim={sim} />
+              <TrajectoryPlot sim={sim} measured={measured ? { x: measured.x_m, y: measured.y_m } : undefined} />
             ) : (
               <p className="muted">{simError ?? (nums ? 'Computing…' : 'Fix the highlighted parameters.')}</p>
             )}
@@ -116,10 +118,20 @@ export default function App() {
           </section>
           {sim && <ResultsCard sim={sim} askedFor={parsed?.spec.asked_for ?? []} />}
         </div>
+        <div className="wide">
+          <VideoPanel
+            measured={measured}
+            statedHeight={nums ? nums.h : null}
+            onMeasured={(m) => {
+              setMeasured(m)
+              if (m) document.querySelector('.plot-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+          />
+        </div>
       </main>
 
       <footer className="muted small">
-        Steps 2–4 (record a video, compare, investigate the gap) arrive in later milestones.
+        Step 4 (investigate the gap between prediction and measurement) arrives in a later milestone.
       </footer>
     </div>
   )

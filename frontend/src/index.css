@@ -14,6 +14,7 @@
   --error: #c0392b;
   --ok-bg: #e7f5ec;
   --ok-text: #1d6b3b;
+  --measured: #e8590c;
 
   font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
@@ -39,6 +40,7 @@
     --error: #ff7b6b;
     --ok-bg: #173323;
     --ok-text: #8ddaa8;
+    --measured: #ff8a3d;
   }
 }
 
