@@ -1,0 +1,120 @@
+"""Video endpoints: upload, sample, frames, and measure (on synthetic videos)."""
+
+import uuid
+
+import cv2
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+import api
+import videos
+from synthetic import SceneConfig, generate
+
+client = TestClient(api.app)
+
+
+@pytest.fixture(autouse=True)
+def upload_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(videos, "UPLOAD_DIR", tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def known_video(upload_dir):
+    """A synthetic video stored as an upload, with its ground truth."""
+    video_id = uuid.uuid4().hex
+    cfg = SceneConfig(v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=5)
+    truth = generate(cfg, upload_dir / f"{video_id}.mp4")
+    return video_id, cfg, truth
+
+
+def marks_from(truth, frame_index=10, **overrides):
+    ball = truth.frames[frame_index]
+    pt = lambda xy: {"x": xy[0], "y": xy[1]}  # noqa: E731
+    body = dict(
+        frame_index=frame_index,
+        ball=pt((ball["x_px"], ball["y_px"])),
+        ruler_a=pt(truth.ruler_px[0]),
+        ruler_b=pt(truth.ruler_px[1]),
+        ruler_length_m=truth.config["ruler_length"],
+        table_edge=pt(truth.table_edge_px),
+        floor=pt(truth.origin_px),
+    )
+    body.update(overrides)
+    return body
+
+
+def test_sample_video(upload_dir):
+    r = client.post("/api/videos/sample")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["synthetic"] is True
+    assert body["fps"] == pytest.approx(60)
+    assert body["frame_count"] > 10
+    assert (upload_dir / f"{body['video_id']}.mp4").exists()
+
+
+def test_upload_and_frame(known_video, upload_dir):
+    video_id, _, _ = known_video
+    data = (upload_dir / f"{video_id}.mp4").read_bytes()
+    r = client.post("/api/videos", files={"file": ("throw.mp4", data, "video/mp4")})
+    assert r.status_code == 200
+    info = r.json()
+    assert info["width"] == 960 and info["height"] == 540 and info["synthetic"] is False
+
+    f = client.get(f"/api/videos/{info['video_id']}/frames/5.jpg")
+    assert f.status_code == 200 and f.headers["content-type"] == "image/jpeg"
+    img = cv2.imdecode(np.frombuffer(f.content, np.uint8), cv2.IMREAD_COLOR)
+    assert img.shape == (540, 960, 3)
+
+
+@pytest.mark.parametrize(
+    "name, data",
+    [("notes.txt", b"hello"), ("broken.mp4", b"\x00" * 2048), ("noext", b"\x00")],
+)
+def test_upload_rejects_non_videos(name, data, upload_dir):
+    r = client.post("/api/videos", files={"file": (name, data, "application/octet-stream")})
+    assert r.status_code == 422
+    assert list(upload_dir.iterdir()) == []  # nothing left behind
+
+
+@pytest.mark.parametrize("video_id", ["0" * 32, "../../etc/passwd", "abc"])
+def test_unknown_video(video_id):
+    assert client.get(f"/api/videos/{video_id}/frames/0.jpg").status_code == 404
+
+
+def test_frame_out_of_range(known_video):
+    video_id, _, _ = known_video
+    assert client.get(f"/api/videos/{video_id}/frames/99999.jpg").status_code == 422
+
+
+def test_measure_recovers_true_path(known_video):
+    video_id, cfg, truth = known_video
+    r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth))
+    assert r.status_code == 200, r.text
+    m = r.json()
+    assert m["frames_found"] == m["frames_total"] == len(truth.frames)
+    x = np.array(m["x_m"], float)
+    y = np.array(m["y_m"], float)
+    tx = np.array([f["x_m"] for f in truth.frames])
+    ty = np.array([f["y_m"] for f in truth.frames])
+    assert np.max(np.hypot(x - tx, y - ty)) < 0.003
+    assert m["table_height_m"]["value"] == pytest.approx(cfg.h, abs=3 * m["table_height_m"]["sigma"])
+    assert 0 < m["scale_rel_sigma"] < 0.02
+    assert any("plane" in s for s in m["limitations"])
+
+
+def test_measure_rejects_ball_mark_on_background(known_video):
+    video_id, _, truth = known_video
+    body = marks_from(truth, ball={"x": 900, "y": 40})  # plain wall
+    r = client.post(f"/api/videos/{video_id}/measure", json=body)
+    assert r.status_code == 422
+    assert "coloured" in r.json()["detail"]
+
+
+def test_measure_rejects_degenerate_ruler(known_video):
+    video_id, _, truth = known_video
+    a = {"x": truth.ruler_px[0][0], "y": truth.ruler_px[0][1]}
+    r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, ruler_b=a))
+    assert r.status_code == 422

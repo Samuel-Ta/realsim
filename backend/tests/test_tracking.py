@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking import PRESETS, ColorRange, color_mask, find_ball
+from tracking import PRESETS, ColorRange, color_from_sample, color_mask, find_ball
 
 
 def frame_with(*circles, size=(240, 320)):
@@ -59,3 +59,21 @@ def test_custom_range():
     green = ColorRange((40, 80, 60), (85, 255, 255))
     hit = find_ball(color_mask(frame_with((70, 90, 10, (40, 200, 40))), green))
     assert hit[:2] == pytest.approx((70, 90), abs=0.2)
+
+
+def test_color_from_sample_matches_clicked_ball():
+    img = frame_with((120, 80, 10, ORANGE), (40, 40, 10, (255, 0, 0)))
+    color = color_from_sample(img, (120, 80))
+    x, y, _ = find_ball(color_mask(img, color))
+    assert (x, y) == pytest.approx((120, 80), abs=0.2)
+
+
+def test_color_from_sample_red_wraps():
+    img = frame_with((100, 100, 10, (20, 0, 230)))
+    color = color_from_sample(img, (100, 100))
+    assert find_ball(color_mask(img, color))[:2] == pytest.approx((100, 100), abs=0.3)
+
+
+def test_color_from_sample_rejects_grey_spot():
+    with pytest.raises(ValueError, match="coloured"):
+        color_from_sample(frame_with(), (50, 50))

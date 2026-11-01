@@ -55,6 +55,36 @@ class TrackResult:
         return ~np.isnan(self.x_px)
 
 
+def color_from_sample(frame_bgr: np.ndarray, point: tuple[float, float], radius: int = 3) -> ColorRange:
+    """Colour range for a ball the student clicked on.
+
+    Takes the median HSV of a small disc around the click and allows a band
+    around it: hue +/-10, and saturation/value down to a fraction of the
+    sample (shading and motion blur make edges paler and darker).
+    """
+    h, w = frame_bgr.shape[:2]
+    x, y = int(round(point[0])), int(round(point[1]))
+    if not (0 <= x < w and 0 <= y < h):
+        raise ValueError("the ball mark is outside the frame")
+    disc = np.zeros((h, w), np.uint8)
+    cv2.circle(disc, (x, y), radius, 255, -1)
+    hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)[disc > 0]
+    hue = _circular_median_hue(hsv[:, 0])
+    sat, val = float(np.median(hsv[:, 1])), float(np.median(hsv[:, 2]))
+    if sat < 70:
+        raise ValueError("the marked spot is not strongly coloured; click the middle of a brightly coloured ball")
+    lo_h, hi_h = (hue - 10) % 180, (hue + 10) % 180
+    return ColorRange((int(lo_h), int(max(60, sat * 0.45)), int(max(50, val * 0.4))), (int(hi_h), 255, 255))
+
+
+def _circular_median_hue(hues: np.ndarray) -> float:
+    """Median hue that copes with red straddling 0/179."""
+    shifted = (hues.astype(float) + 90) % 180
+    if np.ptp(hues) > 90 and np.ptp(shifted) < np.ptp(hues):
+        return (float(np.median(shifted)) - 90) % 180
+    return float(np.median(hues))
+
+
 def color_mask(frame_bgr: np.ndarray, color: ColorRange) -> np.ndarray:
     hsv = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2HSV)
     (h0, s0, v0), (h1, s1, v1) = color.lower, color.upper

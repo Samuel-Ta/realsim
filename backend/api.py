@@ -1,20 +1,30 @@
 """HTTP API. Glues the LLM reader, unit conversion and the physics model."""
 
-from fastapi import FastAPI, HTTPException
+import math
+
+from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 import llm
 import physics
+import videos
+from calibration import Calibration, origin_below_edge
 from schemas import (
     Health,
     Impact,
+    MeasureRequest,
+    MeasureResponse,
     ParsedProblem,
     ParseRequest,
+    Point,
     ProblemSpec,
     RampSpeeds,
     SimulateRequest,
     SimulateResponse,
+    ValueWithSigma,
+    VideoInfo,
 )
+from tracking import color_from_sample, track_ball
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -105,4 +115,90 @@ def simulate(req: SimulateRequest) -> SimulateResponse:
             angle_deg=impact.angle_deg,
         ),
         equations=["x(t) = v0·t", "y(t) = h − ½·g·t²", "t_f = √(2h/g)", "R = v0·√(2h/g)"],
+    )
+
+
+# --- Video measurement ---------------------------------------------------------
+
+LIMITATIONS = [
+    "Assumes the camera looks square-on at the plane of motion with level image rows.",
+    "Assumes the ruler lies in the same plane as the ball's path.",
+    "Lens distortion is not corrected; keep the motion near the centre of the frame.",
+    "The tracked point is the ball's centre, which is one ball radius above the table and floor.",
+    "Timestamps come from the video's frame rate (frame index / fps).",
+]
+
+
+def _video_error(e: videos.VideoError) -> HTTPException:
+    return HTTPException(status_code=404 if "unknown video" in str(e) else 422, detail=str(e))
+
+
+@app.post("/api/videos")
+def upload_video(file: UploadFile) -> VideoInfo:
+    try:
+        video_id = videos.save_upload(file.file, file.filename or "")
+        return VideoInfo(**videos.info(video_id))
+    except videos.VideoError as e:
+        raise _video_error(e) from e
+
+
+@app.post("/api/videos/sample")
+def sample_video() -> VideoInfo:
+    return VideoInfo(**videos.info(videos.create_sample()), synthetic=True)
+
+
+@app.get("/api/videos/{video_id}/frames/{index}.jpg")
+def video_frame(video_id: str, index: int) -> Response:
+    try:
+        return Response(videos.frame_jpeg(video_id, index), media_type="image/jpeg")
+    except videos.VideoError as e:
+        raise _video_error(e) from e
+
+
+def _xy(pt: Point) -> tuple[float, float]:
+    return pt.x, pt.y
+
+
+def _none_if_nan(values) -> list[float | None]:
+    return [None if math.isnan(v) else float(v) for v in values]
+
+
+@app.post("/api/videos/{video_id}/measure")
+def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
+    """Track the ball and convert its path to metres. Uses only the video and
+    the student's marks; nothing from the prediction."""
+    try:
+        frame = videos.read_frame(video_id, req.frame_index)
+        color = color_from_sample(frame, _xy(req.ball))
+        origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
+        cal = Calibration.from_ruler(
+            _xy(req.ruler_a), _xy(req.ruler_b), req.ruler_length_m, origin, click_sigma_px=req.click_sigma_px
+        )
+        track = track_ball(videos.path_for(video_id), color)
+    except videos.VideoError as e:
+        raise _video_error(e) from e
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+
+    if track.found.sum() < 3:
+        raise HTTPException(
+            status_code=422,
+            detail="The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background.",
+        )
+    x, y = cal.to_world(track.x_px, track.y_px)
+    h, h_sigma = cal.length_m(_xy(req.table_edge), origin)
+    return MeasureResponse(
+        frames_total=len(track.t),
+        frames_found=int(track.found.sum()),
+        fps=track.fps,
+        t=track.t.tolist(),
+        x_m=_none_if_nan(x),
+        y_m=_none_if_nan(y),
+        x_px=_none_if_nan(track.x_px),
+        y_px=_none_if_nan(track.y_px),
+        m_per_px=cal.m_per_px,
+        scale_rel_sigma=cal.scale_rel_sigma,
+        table_height_m=ValueWithSigma(value=h, sigma=h_sigma),
+        color_hsv={"lower": list(color.lower), "upper": list(color.upper)},
+        limitations=LIMITATIONS,
     )

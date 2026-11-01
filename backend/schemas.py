@@ -105,3 +105,53 @@ class Health(BaseModel):
     llm_provider: str
     llm_configured: bool
     llm_detail: str | None  # why the problem reader is unavailable, if it is
+
+
+# --- Video measurement -------------------------------------------------------
+
+
+class VideoInfo(BaseModel):
+    video_id: str
+    fps: float
+    frame_count: int
+    width: int
+    height: int
+    duration_s: float
+    synthetic: bool = False
+
+
+class Point(BaseModel):
+    x: float
+    y: float
+
+
+class MeasureRequest(BaseModel):
+    frame_index: int = Field(ge=0, description="Frame the marks were made on")
+    ball: Point
+    ruler_a: Point
+    ruler_b: Point
+    ruler_length_m: float = Field(gt=0, le=10)
+    table_edge: Point
+    floor: Point
+    click_sigma_px: float = Field(default=1.0, ge=0.25, le=10)
+
+
+class ValueWithSigma(BaseModel):
+    value: float
+    sigma: float
+
+
+class MeasureResponse(BaseModel):
+    frames_total: int
+    frames_found: int
+    fps: float
+    t: list[float]
+    x_m: list[float | None]  # None where the ball was not found
+    y_m: list[float | None]
+    x_px: list[float | None]
+    y_px: list[float | None]
+    m_per_px: float
+    scale_rel_sigma: float
+    table_height_m: ValueWithSigma
+    color_hsv: dict[str, list[int]]
+    limitations: list[str]
