@@ -41,6 +41,7 @@ export default function ProblemInput({ onSubmit, busy, disabledReason }: Props) 
         <button type="button" className="primary" disabled={disabled} onClick={() => onSubmit(text.trim())}>
           {busy ? 'Reading problem…' : 'Read problem'}
         </button>
+        {busy && <span className="muted small">The local model can take up to ~30 s.</span>}
         {disabledReason && <span className="muted">{disabledReason}</span>}
       </div>
     </section>

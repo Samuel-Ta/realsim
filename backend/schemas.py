@@ -102,4 +102,6 @@ class SimulateResponse(BaseModel):
 
 class Health(BaseModel):
     status: Literal["ok"] = "ok"
+    llm_provider: str
     llm_configured: bool
+    llm_detail: str | None  # why the problem reader is unavailable, if it is

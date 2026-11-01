@@ -34,7 +34,7 @@ export default function App() {
 
   useEffect(() => {
     getHealth()
-      .then((h) => setLlmStatus(h.llm_configured ? null : 'Problem reader offline (no API key). Enter values by hand.'))
+      .then((h) => setLlmStatus(h.llm_configured ? null : (h.llm_detail ?? 'Problem reader offline. Enter values by hand.')))
       .catch((e: Error) => setLlmStatus(e.message))
   }, [])
 

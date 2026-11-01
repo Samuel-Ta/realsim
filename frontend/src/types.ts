@@ -59,5 +59,7 @@ export interface SimulateResponse {
 
 export interface Health {
   status: 'ok'
+  llm_provider: string
   llm_configured: boolean
+  llm_detail: string | null
 }

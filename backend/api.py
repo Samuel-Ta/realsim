@@ -69,7 +69,8 @@ def resolve_problem(spec: ProblemSpec) -> ParsedProblem:
 
 @app.get("/api/health")
 def health() -> Health:
-    return Health(llm_configured=llm.is_configured())
+    detail = llm.status()
+    return Health(llm_provider=llm.provider(), llm_configured=detail is None, llm_detail=detail)
 
 
 @app.post("/api/parse")

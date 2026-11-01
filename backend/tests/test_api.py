@@ -146,6 +146,7 @@ def test_parse_unusable_values_give_422(fake_llm):
 
 
 def test_parse_without_key_gives_503(monkeypatch):
+    monkeypatch.setenv("REALSIM_LLM_PROVIDER", "anthropic")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
     r = post_parse()
@@ -162,5 +163,18 @@ def test_parse_llm_failure_gives_502(monkeypatch):
 
 
 def test_health_reports_llm_status(monkeypatch):
+    monkeypatch.setenv("REALSIM_LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    assert client.get("/api/health").json() == {"status": "ok", "llm_configured": True}
+    assert client.get("/api/health").json() == {
+        "status": "ok",
+        "llm_provider": "anthropic",
+        "llm_configured": True,
+        "llm_detail": None,
+    }
+
+
+def test_health_explains_why_reader_is_offline(monkeypatch):
+    monkeypatch.setattr(llm, "status", lambda: "The local model isn't downloaded yet. Run: ollama pull qwen2.5:3b")
+    body = client.get("/api/health").json()
+    assert body["llm_configured"] is False
+    assert "ollama pull" in body["llm_detail"]
