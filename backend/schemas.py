@@ -171,6 +171,65 @@ class FlightFit(BaseModel):
     fps: float
 
 
+class Prediction(BaseModel):
+    """The inputs of the plotted prediction, as the student last set them."""
+
+    table_height_m: float = Field(gt=0, le=1000)
+    launch_speed_m_s: float = Field(ge=0, le=1000)
+    g_m_s2: float = Field(gt=0, le=100)
+    g_assumed: bool = True
+    launch_speed_source: LaunchSpeedSource | Literal["entered"] = "entered"
+    ramp_height_m: float | None = Field(default=None, gt=0, le=100)
+
+
+class CompareRequest(BaseModel):
+    prediction: Prediction
+    trials: list[FlightFit] = Field(min_length=1, max_length=20)
+
+
+class CombinedValue(BaseModel):
+    value: float
+    sigma: float
+    n: int  # number of trials
+    spread: float | None  # trial-to-trial standard deviation (None for one trial)
+    chi2_dof: float | None
+    note: str
+
+
+class ComparisonRow(BaseModel):
+    id: str
+    quantity: str
+    unit: str
+    predicted: float
+    predicted_sigma: float
+    predicted_basis: str  # where the predicted value comes from
+    measured: CombinedValue
+    difference: float  # measured - predicted
+    relative: float | None
+    z: float  # difference in units of the combined uncertainty
+    verdict: Literal["agrees", "marginal", "differs"]
+    uses_measured_inputs: bool  # the "prediction" was fed measured values
+
+
+class Check(BaseModel):
+    id: str
+    status: Literal["ok", "flag", "info"]
+    title: str
+    detail: str
+
+
+class Evidence(BaseModel):
+    id: str
+    text: str
+
+
+class CompareResponse(BaseModel):
+    rows: list[ComparisonRow]
+    checks: list[Check]
+    limitations: list[Evidence]  # set-up limitations and model idealisations
+    n_trials: int
+
+
 class MeasureResponse(BaseModel):
     frames_total: int
     frames_found: int

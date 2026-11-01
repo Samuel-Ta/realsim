@@ -7,11 +7,14 @@ from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 import analysis
+import comparison
 import llm
 import physics
 import videos
 from calibration import Calibration, origin_below_edge
 from schemas import (
+    CompareRequest,
+    CompareResponse,
     FlightFit,
     Health,
     Impact,
@@ -123,13 +126,7 @@ def simulate(req: SimulateRequest) -> SimulateResponse:
 
 # --- Video measurement ---------------------------------------------------------
 
-LIMITATIONS = [
-    "Assumes the camera looks square-on at the plane of motion with level image rows.",
-    "Assumes the ruler lies in the same plane as the ball's path.",
-    "Lens distortion is not corrected; keep the motion near the centre of the frame.",
-    "The tracked point is the ball's centre, which is one ball radius above the table and floor.",
-    "Timestamps come from the video's frame rate (frame index / fps).",
-]
+LIMITATIONS = list(comparison.SETUP_LIMITATIONS.values())
 
 
 def _video_error(e: videos.VideoError) -> HTTPException:
@@ -224,3 +221,9 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         fit=fit,
         fit_error=fit_error,
     )
+
+
+@app.post("/api/compare")
+def compare(req: CompareRequest) -> CompareResponse:
+    """Line up the prediction with one or more measured trials."""
+    return comparison.compare(req.prediction, req.trials)
