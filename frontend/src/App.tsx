@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
-import { ApiError, getHealth, parseProblem, simulate } from './api'
+import { useEffect, useMemo, useState } from 'react'
+import { ApiError, compare, getHealth, parseProblem, simulate } from './api'
+import CompareCard from './components/CompareCard'
+import InvestigatePanel from './components/InvestigatePanel'
 import ParameterPanel, { type Field, type Provenance, type Values } from './components/ParameterPanel'
 import ProblemInput from './components/ProblemInput'
 import ResultsCard from './components/ResultsCard'
 import TrajectoryPlot from './components/TrajectoryPlot'
 import VideoPanel from './components/VideoPanel'
-import type { MeasureResponse, ParsedProblem, SimulateResponse } from './types'
+import type { CompareRequest, CompareResponse, MeasureResponse, ParsedProblem, Prediction, SimulateResponse, Trial } from './types'
 import './App.css'
 
 const DEFAULTS: Values = { h: '0.80', v0: '1.5', g: '9.81' }
@@ -32,7 +34,8 @@ export default function App() {
   const [llmStatus, setLlmStatus] = useState<string | null>('Checking backend…')
   const [sim, setSim] = useState<SimulateResponse | null>(null)
   const [simError, setSimError] = useState<string | null>(null)
-  const [measured, setMeasured] = useState<MeasureResponse | null>(null)
+  const [trials, setTrials] = useState<Trial[]>([])
+  const [comparison, setComparison] = useState<{ req: CompareRequest; res?: CompareResponse; error?: string } | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -62,6 +65,55 @@ export default function App() {
       ctrl.abort()
     }
   }, [values])
+
+  // The plotted prediction's inputs and where each came from, for the comparison.
+  const prediction = useMemo<Prediction | null>(() => {
+    const { nums } = validate(values)
+    if (!nums) return null
+    const fromRamp = provenance.v0 === 'ramp' && parsed !== null
+    return {
+      table_height_m: nums.h,
+      launch_speed_m_s: nums.v0,
+      g_m_s2: nums.g,
+      g_source: provenance.g === 'problem' ? 'given' : provenance.g === 'edited' ? 'entered' : 'assumed',
+      launch_speed_source: provenance.v0 === 'problem' ? 'given' : fromRamp ? parsed.launch_speed_source : 'entered',
+      ramp_height_m: fromRamp ? parsed.ramp_height_m : null,
+    }
+  }, [values, provenance, parsed])
+
+  const compareReq = useMemo<CompareRequest | null>(() => {
+    const fits = trials.flatMap((t) => (t.m.fit ? [t.m.fit] : []))
+    return prediction && fits.length ? { prediction, trials: fits } : null
+  }, [prediction, trials])
+
+  // Prediction meets measurement: re-compare whenever either side changes.
+  useEffect(() => {
+    if (!compareReq) return
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => {
+      compare(compareReq, ctrl.signal)
+        .then((res) => setComparison({ req: compareReq, res }))
+        .catch((e: Error) => {
+          if (e.name !== 'AbortError') setComparison({ req: compareReq, error: e.message })
+        })
+    }, 150)
+    return () => {
+      clearTimeout(timer)
+      ctrl.abort()
+    }
+  }, [compareReq])
+  const current = comparison && comparison.req === compareReq ? comparison : null
+
+  // One tracked video = one trial; re-tracking the same video replaces its trial.
+  const onMeasured = (videoId: string, m: MeasureResponse | null) => {
+    setTrials((ts) => {
+      const i = ts.findIndex((t) => t.videoId === videoId)
+      if (!m) return i < 0 ? ts : ts.filter((t) => t.videoId !== videoId)
+      const trial = { videoId, n: i >= 0 ? ts[i].n : Math.max(0, ...ts.map((t) => t.n)) + 1, m }
+      return i >= 0 ? ts.map((t, j) => (j === i ? trial : t)) : [...ts, trial]
+    })
+    if (m) document.querySelector('.plot-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const onChange = (field: Field, value: string) => {
     setValues((v) => ({ ...v, [field]: value }))
@@ -110,7 +162,7 @@ export default function App() {
           <section className="card plot-card">
             <h2>Predicted trajectory</h2>
             {sim ? (
-              <TrajectoryPlot sim={sim} measured={measured ? { x: measured.x_m, y: measured.y_m } : undefined} />
+              <TrajectoryPlot sim={sim} trials={trials} />
             ) : (
               <p className="muted">{simError ?? (nums ? 'Computing…' : 'Fix the highlighted parameters.')}</p>
             )}
@@ -119,19 +171,25 @@ export default function App() {
           {sim && <ResultsCard sim={sim} askedFor={parsed?.spec.asked_for ?? []} />}
         </div>
         <div className="wide">
-          <VideoPanel
-            measured={measured}
-            statedHeight={nums ? nums.h : null}
-            onMeasured={(m) => {
-              setMeasured(m)
-              if (m) document.querySelector('.plot-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
+          <VideoPanel trials={trials} statedHeight={nums ? nums.h : null} onMeasured={onMeasured} />
+        </div>
+        <div className="wide">
+          <CompareCard
+            trials={trials}
+            comparison={current?.res ?? null}
+            error={current?.error ?? null}
+            predictionReady={prediction !== null}
+            onRemoveTrial={(id) => onMeasured(id, null)}
           />
+        </div>
+        <div className="wide">
+          <InvestigatePanel request={compareReq} comparison={current?.res ?? null} llmStatus={llmStatus} />
         </div>
       </main>
 
       <footer className="muted small">
-        Step 4 (investigate the gap between prediction and measurement) arrives in a later milestone.
+        Physics, tracking, fitting and uncertainties are computed by deterministic code. The AI only reads the problem and
+        explains the measured evidence.
       </footer>
     </div>
   )

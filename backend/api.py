@@ -147,7 +147,7 @@ def upload_video(file: UploadFile) -> VideoInfo:
 
 @app.post("/api/videos/sample")
 def sample_video() -> VideoInfo:
-    return VideoInfo(**videos.info(videos.create_sample()), synthetic=True)
+    return VideoInfo(**videos.info(videos.create_sample()))
 
 
 @app.get("/api/videos/{video_id}/frames/{index}.jpg")
@@ -206,6 +206,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         fit = FlightFit(**asdict(f), table_height_m=table_height, scale_rel_sigma=cal.scale_rel_sigma, fps=track.fps)
     except analysis.AnalysisError as e:
         fit_error = str(e)
+        found, total = int(track.found.sum()), len(track.t)
+        if found < 0.6 * total:
+            fit_error += (
+                f" Note: the ball was found in only {found} of {total} frames, so the colour taken from the ball mark "
+                "may not match the ball well. Redo the ball mark on the middle of the ball."
+            )
 
     return MeasureResponse(
         frames_total=len(track.t),

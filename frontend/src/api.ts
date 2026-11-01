@@ -1,5 +1,19 @@
 // Thin typed wrappers around the backend. In dev, Vite proxies /api to :8000.
-import type { Health, MeasureRequest, MeasureResponse, ParsedProblem, SimulateRequest, SimulateResponse, VideoInfo } from './types'
+import type {
+  AnswerResult,
+  CompareRequest,
+  CompareResponse,
+  Health,
+  Investigation,
+  InvestigationResult,
+  MeasureRequest,
+  MeasureResponse,
+  ParsedProblem,
+  QA,
+  SimulateRequest,
+  SimulateResponse,
+  VideoInfo,
+} from './types'
 
 export class ApiError extends Error {
   status: number
@@ -62,3 +76,15 @@ export const frameUrl = (videoId: string, index: number) => `/api/videos/${video
 
 export const measureVideo = (videoId: string, req: MeasureRequest) =>
   request<MeasureResponse>(`/api/videos/${videoId}/measure`, { method: 'POST', body: JSON.stringify(req) })
+
+export const compare = (req: CompareRequest, signal?: AbortSignal) =>
+  request<CompareResponse>('/api/compare', { method: 'POST', body: JSON.stringify(req), signal })
+
+export const investigate = (req: CompareRequest) =>
+  request<InvestigationResult>('/api/investigate', { method: 'POST', body: JSON.stringify(req) })
+
+export const askFollowUp = (compare: CompareRequest, investigation: Investigation | null, history: QA[], question: string) =>
+  request<AnswerResult>('/api/investigate/ask', {
+    method: 'POST',
+    body: JSON.stringify({ compare, investigation, history, question }),
+  })

@@ -1,11 +1,15 @@
 """Storage for uploaded experiment videos, and single-frame access for marking."""
 
+import json
+import math
 import re
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import BinaryIO
 
 import cv2
+import numpy as np
 
 from synthetic import SceneConfig, generate
 
@@ -22,7 +26,7 @@ class VideoError(ValueError):
 def path_for(video_id: str) -> Path:
     if not _ID.match(video_id):
         raise VideoError("unknown video")
-    matches = list(UPLOAD_DIR.glob(f"{video_id}.*"))
+    matches = [p for p in UPLOAD_DIR.glob(f"{video_id}.*") if p.suffix.lower() in ALLOWED_SUFFIXES]
     if not matches:
         raise VideoError("unknown video")
     return matches[0]
@@ -52,13 +56,49 @@ def save_upload(stream: BinaryIO, filename: str) -> str:
     return video_id
 
 
-def create_sample() -> str:
-    """A synthetic experiment video (known motion) for trying the app without a recording."""
+SAMPLE = SceneConfig(v0=1.45, h=0.78, fps=60, noise_sigma=5, blur=0.5)
+
+
+def create_sample(seed: int | None = None) -> str:
+    """A synthetic experiment video (known motion) for trying the app without a recording.
+
+    Each sample is a slightly different throw, like a real repeat: the launch
+    speed varies by about 1.5%, and so do the noise and the launch timing.
+    The true values are stored next to the video.
+    """
     UPLOAD_DIR.mkdir(exist_ok=True)
     video_id = uuid.uuid4().hex
-    cfg = SceneConfig(v0=1.45, h=0.78, fps=60, noise_sigma=5, blur=0.5, seed=11)
+    cfg = sample_config(seed)
     generate(cfg, UPLOAD_DIR / f"{video_id}.mp4")
+    _truth_path(video_id).write_text(json.dumps({"g": cfg.g, "v0": cfg.v0, "h": cfg.h}))
     return video_id
+
+
+def sample_config(seed: int | None = None) -> SceneConfig:
+    rng = np.random.default_rng(seed)
+    v0 = round(SAMPLE.v0 * (1 + rng.normal(0, 0.015)), 3)
+    # Keep the filmed scene identical across repeats (same camera, same set-up):
+    # the scene's width is set by where the ball ends up, so adjust the time on
+    # the floor to make that the same for every launch speed.
+    t_flight = math.sqrt(2 * SAMPLE.h / SAMPLE.g)
+    end_x = SAMPLE.v0 * (t_flight + SAMPLE.post_landing)
+    return replace(
+        SAMPLE,
+        v0=v0,
+        post_landing=end_x / v0 - t_flight,
+        launch_phase=float(rng.uniform(0, 1)),
+        seed=int(rng.integers(2**31)),
+    )
+
+
+def _truth_path(video_id: str) -> Path:
+    return UPLOAD_DIR / f"{video_id}.truth.json"
+
+
+def truth(video_id: str) -> dict | None:
+    """The true g, v0 and h of a synthetic sample; None for real videos."""
+    p = _truth_path(video_id)
+    return json.loads(p.read_text()) if p.exists() else None
 
 
 def info(video_id: str) -> dict:
@@ -75,7 +115,17 @@ def info(video_id: str) -> dict:
         cap.release()
     if not ok or fps <= 0 or width <= 0:
         raise VideoError("this file could not be read as a video")
-    return dict(video_id=video_id, fps=fps, frame_count=frames, width=width, height=height, duration_s=frames / fps)
+    known = truth(video_id)
+    return dict(
+        video_id=video_id,
+        fps=fps,
+        frame_count=frames,
+        width=width,
+        height=height,
+        duration_s=frames / fps,
+        synthetic=known is not None,
+        truth=known,
+    )
 
 
 def read_frame(video_id: str, index: int):

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { frameUrl, measureVideo, sampleVideo, uploadVideo } from '../api'
-import type { MarkKey, MeasureResponse, Point, VideoInfo } from '../types'
+import { withSigma } from '../format'
+import type { MarkKey, MeasureResponse, Point, Trial, VideoInfo } from '../types'
 import MarkFrame from './MarkFrame'
 import './VideoPanel.css'
 
@@ -13,12 +14,12 @@ const STEPS: { key: MarkKey; title: string; hint: string }[] = [
 ]
 
 interface Props {
-  measured: MeasureResponse | null
+  trials: Trial[]
   statedHeight: number | null
-  onMeasured: (m: MeasureResponse | null) => void
+  onMeasured: (videoId: string, m: MeasureResponse | null) => void
 }
 
-export default function VideoPanel({ measured, statedHeight, onMeasured }: Props) {
+export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) {
   const [video, setVideo] = useState<VideoInfo | null>(null)
   const [frame, setFrame] = useState(0)
   const [ballFrame, setBallFrame] = useState(0)
@@ -27,6 +28,8 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const trial = video ? trials.find((t) => t.videoId === video.video_id) : undefined
+  const measured = trial?.m ?? null
   const active = STEPS.find((s) => !marks[s.key]) ?? null
   const length = Number(rulerLength)
   const ready = !active && length > 0
@@ -39,7 +42,6 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
       setVideo(v)
       setMarks({})
       setRulerLength('0.50')
-      onMeasured(null)
       // Start mid-video: the ball is usually in flight there, which makes it easy to mark.
       const mid = Math.floor(v.frame_count / 3)
       setFrame(mid)
@@ -55,7 +57,7 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
     if (!active) return
     if (active.key === 'ball') setBallFrame(frame)
     setMarks((m) => ({ ...m, [active.key]: p }))
-    onMeasured(null)
+    if (video) onMeasured(video.video_id, null)
   }
 
   const clear = (key: MarkKey) => {
@@ -64,7 +66,7 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
       delete next[key]
       return next
     })
-    onMeasured(null)
+    if (video) onMeasured(video.video_id, null)
   }
 
   const run = async () => {
@@ -73,7 +75,7 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
     setError(null)
     try {
       const m = marks as Record<MarkKey, Point>
-      onMeasured(await measureVideo(video.video_id, { ...m, frame_index: ballFrame, ruler_length_m: length }))
+      onMeasured(video.video_id, await measureVideo(video.video_id, { ...m, frame_index: ballFrame, ruler_length_m: length }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -84,6 +86,11 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
   return (
     <section className="card video-card">
       <h2>2. Record</h2>
+      {trials.length > 0 && (
+        <p className="small muted">
+          {trials.length} trial{trials.length > 1 ? 's' : ''} so far. Upload another throw of the same set-up to add a trial.
+        </p>
+      )}
       <div className="row">
         <label className="file-button">
           <input
@@ -113,7 +120,9 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
       {video && (
         <>
           <p className="muted small">
-            {video.synthetic ? 'Synthetic sample: motion known exactly. ' : ''}
+            {video.truth &&
+              `Synthetic sample, made with g = ${video.truth.g} m/s², v₀ = ${video.truth.v0} m/s, h = ${video.truth.h} m. ` +
+                'Check that the measurement agrees with these within its uncertainty. '}
             {video.width}×{video.height}, {video.fps.toFixed(video.fps % 1 ? 2 : 0)} fps, {video.frame_count} frames (
             {video.duration_s.toFixed(2)} s)
           </p>
@@ -168,7 +177,7 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
                     value={rulerLength}
                     onChange={(e) => {
                       setRulerLength(e.target.value)
-                      onMeasured(null)
+                      if (video) onMeasured(video.video_id, null)
                     }}
                   />
                   <span>m</span>
@@ -179,7 +188,14 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
                   Track ball
                 </button>
                 {Object.keys(marks).length > 0 && (
-                  <button type="button" className="link" onClick={() => setMarks({})}>
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setMarks({})
+                      if (video) onMeasured(video.video_id, null)
+                    }}
+                  >
                     clear marks
                   </button>
                 )}
@@ -187,17 +203,19 @@ export default function VideoPanel({ measured, statedHeight, onMeasured }: Props
             </div>
           </div>
 
-          {measured && <MeasuredSummary m={measured} statedHeight={statedHeight} />}
+          {measured && trial && <MeasuredSummary m={measured} n={trial.n} statedHeight={statedHeight} />}
         </>
       )}
     </section>
   )
 }
 
-function MeasuredSummary({ m, statedHeight }: { m: MeasureResponse; statedHeight: number | null }) {
+function MeasuredSummary({ m, n, statedHeight }: { m: MeasureResponse; n: number; statedHeight: number | null }) {
   const h = m.table_height_m
+  const fit = m.fit
   return (
     <div className="measured-summary">
+      <h3>Trial {n}</h3>
       <dl className="results">
         <div>
           <dt>Ball found</dt>
@@ -219,7 +237,35 @@ function MeasuredSummary({ m, statedHeight }: { m: MeasureResponse; statedHeight
             {h.value.toFixed(3)} <small>± {h.sigma.toFixed(3)} m</small>
           </dd>
         </div>
+        {fit && (
+          <>
+            <div>
+              <dt>
+                g from the fit <span className="badge badge-measured">measured</span>
+              </dt>
+              <dd>
+                {withSigma(fit.g.value, fit.g.sigma)} <small>m/s²</small>
+              </dd>
+            </div>
+            <div>
+              <dt>
+                Launch speed v₀ <span className="badge badge-measured">measured</span>
+              </dt>
+              <dd>
+                {withSigma(fit.v0.value, fit.v0.sigma)} <small>m/s</small>
+              </dd>
+            </div>
+          </>
+        )}
       </dl>
+      {fit ? (
+        <p className="small muted">
+          Fitted to {fit.n_points} in-flight frames (filled dots in the plot); points sit {fit.residual_rms_px.toFixed(2)} px from
+          the fitted parabola on average. {fit.notes.join(' ')}
+        </p>
+      ) : (
+        <p className="warn small">The flight could not be fitted: {m.fit_error}</p>
+      )}
       {statedHeight !== null && (
         <p className="small muted">
           Stated table height: {statedHeight.toFixed(3)} m. The prediction keeps using the stated value; measured values

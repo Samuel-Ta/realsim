@@ -74,6 +74,7 @@ export interface VideoInfo {
   height: number
   duration_s: number
   synthetic: boolean
+  truth: { g: number; v0: number; h: number } | null // the values a synthetic sample was made with
 }
 
 export interface Point {
@@ -102,4 +103,135 @@ export interface MeasureResponse {
   table_height_m: { value: number; sigma: number }
   color_hsv: { lower: number[]; upper: number[] }
   limitations: string[]
+  fit: FlightFit | null // null if the flight could not be fitted; see fit_error
+  fit_error: string | null
+}
+
+// --- Fitting, comparison, investigation ---
+
+export interface Estimate {
+  value: number
+  sigma: number // 1-sigma, budget combined in quadrature
+  budget: Record<string, number> // fit, calibration, origin
+}
+
+export interface FlightFit {
+  g: Estimate
+  v0: Estimate
+  x_accel: Estimate
+  launch_height: Estimate
+  launch_vy: Estimate
+  landing_x: Estimate
+  ball_radius_m: number
+  n_points: number
+  frames_used: number[]
+  frames_rejected: number[]
+  residual_rms_px: number
+  t_launch: number
+  curve_x: number[]
+  curve_y: number[]
+  notes: string[]
+  table_height_m: { value: number; sigma: number }
+  scale_rel_sigma: number
+  fps: number
+}
+
+export interface Prediction {
+  table_height_m: number
+  launch_speed_m_s: number
+  g_m_s2: number
+  g_source: 'assumed' | 'given' | 'entered'
+  launch_speed_source: LaunchSpeedSource | 'entered'
+  ramp_height_m: number | null
+}
+
+export interface CompareRequest {
+  prediction: Prediction
+  trials: FlightFit[]
+}
+
+export interface CombinedValue {
+  value: number
+  sigma: number
+  n: number
+  spread: number | null
+  chi2_dof: number | null
+  note: string
+}
+
+export interface ComparisonRow {
+  id: string
+  quantity: string
+  unit: string
+  predicted: number
+  predicted_sigma: number
+  predicted_basis: string
+  measured: CombinedValue
+  difference: number
+  relative: number | null
+  z: number
+  verdict: 'agrees' | 'marginal' | 'differs'
+  uses_measured_inputs: boolean
+}
+
+export interface Check {
+  id: string
+  status: 'ok' | 'flag' | 'info'
+  title: string
+  detail: string
+}
+
+export interface CandidateCause {
+  id: string
+  cause: string
+  evidence: string[]
+  strength: 'direct' | 'weak'
+}
+
+export interface CompareResponse {
+  rows: ComparisonRow[]
+  checks: Check[]
+  limitations: { id: string; text: string }[]
+  n_trials: number
+  candidates: CandidateCause[]
+}
+
+export interface Cause {
+  title: string
+  likelihood: 'likely' | 'possible' | 'unlikely'
+  explanation: string
+  evidence: string[]
+  test: string
+}
+
+export interface Investigation {
+  summary: string
+  causes: Cause[]
+  next_trial: string
+  caveat: string
+}
+
+export interface InvestigationResult {
+  investigation: Investigation
+  dropped_causes: number
+  unsupported_numbers: string[]
+  guards: string[]
+}
+
+export interface QA {
+  question: string
+  answer: string
+}
+
+export interface AnswerResult {
+  answer: string
+  evidence: string[]
+  unsupported_numbers: string[]
+}
+
+// Frontend only: one tracked video = one trial.
+export interface Trial {
+  videoId: string
+  n: number // trial number shown to the student
+  m: MeasureResponse
 }

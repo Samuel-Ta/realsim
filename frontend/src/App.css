@@ -386,3 +386,14 @@ footer {
   margin-top: 24px;
   text-align: center;
 }
+.legend {
+  column-gap: 14px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-item .swatch {
+  margin-left: 0;
+}

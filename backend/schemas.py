@@ -118,6 +118,7 @@ class VideoInfo(BaseModel):
     height: int
     duration_s: float
     synthetic: bool = False
+    truth: dict[str, float] | None = None  # g, v0, h used to make a synthetic sample
 
 
 class Point(BaseModel):
@@ -177,7 +178,7 @@ class Prediction(BaseModel):
     table_height_m: float = Field(gt=0, le=1000)
     launch_speed_m_s: float = Field(ge=0, le=1000)
     g_m_s2: float = Field(gt=0, le=100)
-    g_assumed: bool = True
+    g_source: Literal["assumed", "given", "entered"] = "assumed"
     launch_speed_source: LaunchSpeedSource | Literal["entered"] = "entered"
     ramp_height_m: float | None = Field(default=None, gt=0, le=100)
 
@@ -223,11 +224,19 @@ class Evidence(BaseModel):
     text: str
 
 
+class CandidateCause(BaseModel):
+    id: str
+    cause: str
+    evidence: list[str]
+    strength: Literal["direct", "weak"]
+
+
 class CompareResponse(BaseModel):
     rows: list[ComparisonRow]
     checks: list[Check]
     limitations: list[Evidence]  # set-up limitations and model idealisations
     n_trials: int
+    candidates: list[CandidateCause] = []  # causes the evidence can support (worked out by code)
 
 
 class MeasureResponse(BaseModel):
@@ -263,13 +272,18 @@ class Cause(BaseModel):
     test: str = Field(description="What to change or measure in the next trial to confirm or rule this out.")
 
 
-class Investigation(BaseModel):
-    summary: str = Field(
-        description="Two or three sentences: which predictions the measurement agrees with and which it does not."
-    )
+class InvestigationDraft(BaseModel):
+    """What the LLM writes."""
+
     causes: list[Cause] = Field(description="Possible causes of the disagreements, most plausible first; empty if all agree.")
     next_trial: str = Field(description="The single most useful next trial, described concretely.")
     caveat: str = Field(description="What this data cannot tell, e.g. one trial only or wide uncertainties.")
+
+
+class Investigation(InvestigationDraft):
+    """What the student sees: the draft after RealSim's checks, plus a summary written by code."""
+
+    summary: str = Field(description="What the measurement shows, written by RealSim from the comparison rows.")
 
 
 class InvestigationResult(BaseModel):

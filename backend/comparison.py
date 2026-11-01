@@ -11,7 +11,7 @@ import math
 
 import analysis
 import physics
-from schemas import Check, CombinedValue, ComparisonRow, CompareResponse, Evidence, FlightFit, Prediction
+from schemas import CandidateCause, Check, CombinedValue, ComparisonRow, CompareResponse, Evidence, FlightFit, Prediction
 
 # Known limitations of the measurement set-up (shown with every measurement).
 SETUP_LIMITATIONS = {
@@ -150,7 +150,7 @@ def compare(pred: Prediction, trials: list[FlightFit]) -> CompareResponse:
             "m/s²",
             g,
             0.0,
-            "assumed standard value" if pred.g_assumed else "stated in the problem",
+            {"assumed": "assumed standard value", "given": "stated in the problem", "entered": "entered by hand"}[pred.g_source],
             m["g"],
         )
     ]
@@ -189,12 +189,14 @@ def compare(pred: Prediction, trials: list[FlightFit]) -> CompareResponse:
             )
         )
 
-    return CompareResponse(
+    res = CompareResponse(
         rows=rows,
         checks=_checks(pred, trials, m, rows),
         limitations=[Evidence(id=k, text=v) for k, v in {**SETUP_LIMITATIONS, **MODEL_ASSUMPTIONS}.items()],
         n_trials=len(trials),
     )
+    res.candidates = [CandidateCause(**c) for c in candidate_causes(res)]
+    return res
 
 
 def _z(c: CombinedValue) -> float:

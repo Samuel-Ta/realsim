@@ -25,7 +25,16 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
 from comparison import candidate_causes, direct_evidence_ids
-from schemas import QA, Answer, AnswerResult, CompareResponse, Investigation, InvestigationResult, ProblemSpec
+from schemas import (
+    QA,
+    Answer,
+    AnswerResult,
+    CompareResponse,
+    Investigation,
+    InvestigationDraft,
+    InvestigationResult,
+    ProblemSpec,
+)
 from units import find_quantities, to_si_acceleration, to_si_length, to_si_speed
 
 load_dotenv(Path(__file__).parent / ".env")
@@ -242,10 +251,10 @@ uncertainty), say so.
 INVESTIGATOR_SYSTEM_PROMPT = (
     _INVESTIGATOR_RULES
     + """
-Explain the gap between theory and measurement. Start the summary with the \
-largest disagreements (the comparisons come sorted by |z|) and use their \
-`in_words` direction. Then rank the possible causes, most plausible first, at \
-most 4, choosing from candidate_causes (or, rarely, a limitation). Cite the \
+Explain the gap between theory and measurement. Focus on the largest \
+disagreements (the comparisons come sorted by |z|; `in_words` gives the \
+direction). Rank the possible causes, most plausible first, at most 4, \
+choosing from candidate_causes (or, rarely, a limitation). Cite the \
 candidate's evidence ids. Suggest the single most useful next trial, one that would tell \
 the top causes apart. Put what the data cannot tell in `caveat`.
 """
@@ -262,7 +271,7 @@ Politely decline questions that are not about this experiment or its physics.
 )
 
 OLLAMA_INVESTIGATION_GUIDE = """
-Answer as JSON with: summary (2-3 sentences), causes (list of {title, \
+Answer as JSON with: causes (list of {title, \
 likelihood: "likely"|"possible"|"unlikely", explanation, evidence: [ids], \
 test}), next_trial, caveat.
 """
@@ -388,15 +397,33 @@ def unsupported_numbers(text: str, allowed: list[float]) -> list[str]:
     return bad
 
 
-def ground_investigation(inv: Investigation, comp: CompareResponse) -> InvestigationResult:
+def facts_summary(comp: CompareResponse) -> str:
+    """What the measurement shows, in words, straight from the comparison rows."""
+    flagged = [c.title.lower() for c in comp.checks if c.status == "flag" and c.id not in DATA_SUFFICIENCY_CHECKS]
+    flag_note = f" The checks on the measurement flagged: {', '.join(flagged)}." if flagged else ""
+    off = sorted((r for r in comp.rows if r.verdict != "agrees"), key=lambda r: -abs(r.z))
+    if not off:
+        return ALL_AGREE_SUMMARY + flag_note
+    parts = []
+    for r in off:
+        pct = f" by {abs(100 * r.relative):.1f}%" if r.relative is not None else ""
+        how = "marginally " if r.verdict == "marginal" else ""
+        parts.append(f"{r.quantity}: measured {how}{'lower' if r.difference < 0 else 'higher'} than predicted{pct} ({abs(r.z):.1f}σ).")
+    agree = [r.quantity for r in comp.rows if r.verdict == "agrees"]
+    tail = f" Agree within the uncertainty: {'; '.join(agree)}." if agree else ""
+    return " ".join(parts) + tail + flag_note
+
+
+def ground_investigation(inv: InvestigationDraft, comp: CompareResponse) -> InvestigationResult:
     """Apply the investigator's rules in code, whatever the model wrote:
 
     - a cause must cite real evidence ids, or it is removed;
     - 'likely' needs direct evidence (a differing comparison or a flagged check);
     - when every comparison agrees there is no gap to explain: causes that
-      don't rest on a flagged measurement check are removed and the summary
-      says so plainly;
+      don't rest on a flagged measurement check are removed;
     - at most MAX_CAUSES causes;
+    - the summary of what was measured is written by code (facts_summary),
+      so it can never contradict the comparison table;
     - numbers that are not in the evidence are flagged.
     """
     direct = direct_evidence_ids(comp)
@@ -420,13 +447,8 @@ def ground_investigation(inv: Investigation, comp: CompareResponse) -> Investiga
         kept.append(cause.model_copy(update={"evidence": cited, "likelihood": likelihood, "title": title}))
 
     guards = []
-    summary = inv.summary
-    if all_agree:
-        summary = ALL_AGREE_SUMMARY
-        if flagged:
-            names = ", ".join(c.title.lower() for c in comp.checks if c.id in flagged)
-            summary += f" The automatic checks still flagged: {names}."
-        guards.append("Every comparison agrees within its uncertainty, so the summary is stated by RealSim itself.")
+    if all_agree and dropped:
+        guards.append("Every comparison agrees within its uncertainty, so there is no gap for a cause to explain.")
     if dropped:
         guards.append(f"Removed {dropped} suggested cause(s) that no evidence supports.")
     if downgraded:
@@ -435,7 +457,7 @@ def ground_investigation(inv: Investigation, comp: CompareResponse) -> Investiga
         guards.append(f"Kept the {MAX_CAUSES} most plausible of {len(kept)} causes.")
         kept = kept[:MAX_CAUSES]
 
-    inv = inv.model_copy(update={"causes": kept, "summary": summary})
+    inv = Investigation(summary=facts_summary(comp), causes=kept, next_trial=inv.next_trial, caveat=inv.caveat)
     allowed = _evidence_numbers(evidence_for_llm(comp))
     texts = [inv.summary, inv.next_trial, inv.caveat] + [s for c in kept for s in (c.title, c.explanation, c.test)]
     unsupported = list(dict.fromkeys(n for t in texts for n in unsupported_numbers(t, allowed)))
@@ -445,7 +467,7 @@ def ground_investigation(inv: Investigation, comp: CompareResponse) -> Investiga
 def investigate(comp: CompareResponse) -> InvestigationResult:
     evidence = json.dumps(evidence_for_llm(comp), ensure_ascii=False)
     messages = [{"role": "user", "content": f"Evidence:\n{evidence}"}]
-    inv = _structured(INVESTIGATOR_SYSTEM_PROMPT, OLLAMA_INVESTIGATION_GUIDE, messages, Investigation, "investigator")
+    inv = _structured(INVESTIGATOR_SYSTEM_PROMPT, OLLAMA_INVESTIGATION_GUIDE, messages, InvestigationDraft, "investigator")
     return ground_investigation(inv, comp)
 
 

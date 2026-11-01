@@ -1,0 +1,254 @@
+.card h3 {
+  margin: 18px 0 8px;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+/* Trials */
+.trials {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.88rem;
+}
+.trials li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.headline {
+  margin-top: 4px;
+}
+.headline dd small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Prediction vs measurement table */
+.table-scroll {
+  overflow-x: auto;
+  margin: 10px 0 4px;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  min-width: 620px;
+}
+.compare-table th,
+.compare-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.compare-table thead th {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.compare-table tbody th {
+  font-weight: 600;
+}
+.compare-table tbody th .badge {
+  margin-left: 6px;
+}
+.compare-table td small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.compare-table td.num small {
+  display: inline;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.verdict {
+  display: inline-block;
+  font-weight: 650;
+  font-size: 0.8rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.verdict small {
+  font-weight: 500;
+}
+.verdict-agrees {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.verdict-marginal {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.verdict-differs {
+  background: var(--error);
+  color: #fff;
+}
+
+/* Automatic checks */
+.checks {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.87rem;
+}
+.checks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.check-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin-top: 1px;
+}
+.check-ok .check-icon {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+.check-flag .check-icon {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.check-info .check-icon {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.budget td {
+  padding: 3px 14px 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+details summary {
+  cursor: pointer;
+}
+
+/* Investigation */
+.investigation .summary {
+  font-size: 1rem;
+  margin: 0 0 10px;
+}
+.causes {
+  margin: 0;
+  padding-left: 1.3em;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.causes li p {
+  margin: 3px 0;
+}
+.cause-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+}
+.likelihood-likely {
+  background: var(--accent);
+  color: #fff;
+}
+.likelihood-possible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.likelihood-unlikely {
+  background: var(--grid);
+  color: var(--muted);
+}
+.evidence {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+.evidence-chip {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-trial {
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+}
+.guards {
+  font-style: italic;
+}
+.follow-up {
+  margin-top: 16px;
+  border-top: 1px solid var(--grid);
+  padding-top: 12px;
+}
+.qa {
+  margin-bottom: 12px;
+}
+.qa p {
+  margin: 2px 0;
+}
+.qa .q {
+  font-weight: 600;
+}
+.qa .q::before {
+  content: 'Q: ';
+  color: var(--muted);
+}
+.ask {
+  display: flex;
+  gap: 8px;
+}
+.ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.candidates {
+  margin-top: 14px;
+}
+.candidates ul {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.compare-table td .verdict small {
+  display: inline;
+  color: inherit;
+  opacity: 0.85;
+}
+.badge.likelihood-likely {
+  background: var(--accent);
+  color: #fff;
+}
+.badge.likelihood-possible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

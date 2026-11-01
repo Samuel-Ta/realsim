@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { SimulateResponse } from '../types'
+import type { SimulateResponse, Trial } from '../types'
 
 // Draws the predicted path in metres with equal x/y scale, so the parabola's
 // shape is true to life. All positions come from the backend's samples; the
@@ -11,8 +11,9 @@ const CAMERA_FPS = 30
 
 interface Props {
   sim: SimulateResponse
-  // Measured ball-centre positions (m) from the video; drawn, never fitted to.
-  measured?: { x: (number | null)[]; y: (number | null)[] }
+  // Measured trials from video: ball-centre positions (m) and the fit to them.
+  // Drawn next to the prediction; neither side ever adjusts the other.
+  trials?: Trial[]
 }
 
 function niceStep(raw: number): number {
@@ -40,7 +41,7 @@ function positionAt(sim: SimulateResponse, t: number): [number, number] {
 
 const fmt = (v: number, d = 3) => Number(v.toPrecision(d)).toString()
 
-export default function TrajectoryPlot({ sim, measured }: Props) {
+export default function TrajectoryPlot({ sim, trials = [] }: Props) {
   const h = sim.y[0] // the path starts at the table edge, so this is the simulated height
   const R = sim.range_m
 
@@ -56,14 +57,23 @@ export default function TrajectoryPlot({ sim, measured }: Props) {
   }, [])
   const VB_H = Math.round(Math.min(460, Math.max(280, VB_W * 0.62)))
 
-  const measuredPts = useMemo(() => {
-    const pts: [number, number][] = []
-    measured?.x.forEach((x, i) => {
-      const y = measured.y[i]
-      if (x !== null && y !== null) pts.push([x, y])
-    })
-    return pts
-  }, [measured])
+  // Per trial: tracked points (flagged if used in the fit) and the fitted curve.
+  const measured = useMemo(
+    () =>
+      trials.map((t) => {
+        const used = new Set(t.m.fit?.frames_used ?? [])
+        const pts: { x: number; y: number; used: boolean }[] = []
+        t.m.x_m.forEach((x, i) => {
+          const y = t.m.y_m[i]
+          if (x !== null && y !== null) pts.push({ x, y, used: used.has(i) })
+        })
+        const curve = t.m.fit ? t.m.fit.curve_x.map((x, i) => [x, t.m.fit!.curve_y[i]] as [number, number]) : null
+        return { key: t.videoId, pts, curve }
+      }),
+    [trials],
+  )
+  const measuredPts = useMemo(() => measured.flatMap((t) => t.pts.map((p) => [p.x, p.y] as [number, number])), [measured])
+  const hasFit = measured.some((t) => t.curve)
 
   const view = useMemo(() => {
     const PLOT_W = VB_W - M.left - M.right
@@ -189,13 +199,16 @@ export default function TrajectoryPlot({ sim, measured }: Props) {
           ))}
         </g>
 
-        {measuredPts.length > 0 && (
-          <g className="measured">
-            {measuredPts.map(([x, y], i) => (
-              <circle key={i} cx={px(x)} cy={py(y)} r={3.4} />
+        {measured.map((t) => (
+          <g key={t.key} className="measured">
+            {t.curve && (
+              <polyline className="fit" points={t.curve.map(([x, y]) => `${px(x).toFixed(1)},${py(y).toFixed(1)}`).join(' ')} />
+            )}
+            {t.pts.map((p, i) => (
+              <circle key={i} className={p.used ? 'used' : 'unused'} cx={px(p.x)} cy={py(p.y)} r={p.used ? 3.4 : 2.6} />
             ))}
           </g>
-        )}
+        ))}
 
         {/* range dimension + landing point */}
         {R > 0 && (
@@ -212,12 +225,21 @@ export default function TrajectoryPlot({ sim, measured }: Props) {
       </svg>
       <figcaption>
         <span className="legend">
-          <span className="swatch path-swatch" /> predicted path
-          <span className="swatch strobe-swatch" /> position every 1/{CAMERA_FPS} s (one 30 fps video frame)
+          <span className="legend-item">
+            <span className="swatch path-swatch" /> predicted path
+          </span>
+          <span className="legend-item">
+            <span className="swatch strobe-swatch" /> predicted position every 1/{CAMERA_FPS} s
+          </span>
           {measuredPts.length > 0 && (
-            <>
-              <span className="swatch measured-swatch" /> measured ball centre (video)
-            </>
+            <span className="legend-item">
+              <span className="swatch measured-swatch" /> measured ball centre (hollow: not used in the fit)
+            </span>
+          )}
+          {hasFit && (
+            <span className="legend-item">
+              <span className="swatch fit-swatch" /> fit to the measured flight
+            </span>
           )}
         </span>
         <span className="play">

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 import api
 import llm
 from comparison import candidate_causes, compare
-from schemas import Cause, Investigation, Prediction
+from schemas import Cause, Investigation, InvestigationDraft, Prediction
 from test_comparison import measured_trial
 
 URL = "http://ollama.test"
@@ -130,7 +130,7 @@ def test_at_most_four_causes(slow_ball):
 def test_numbers_not_in_the_evidence_are_flagged(slow_ball):
     v0 = next(r for r in slow_ball.rows if r.id == "v0")
     good = f"The ball left at {v0.measured.value:.3f} m/s, {abs(v0.relative) * 100:.1f}% slower than 1.5 m/s."
-    inv = Investigation.model_validate(investigation(summary=good + " Air drag removed 0.37 m/s.", caveat="3 trials would help."))
+    inv = Investigation.model_validate(investigation(next_trial=good + " Air drag removed 0.37 m/s.", caveat="3 trials would help."))
     assert llm.ground_investigation(inv, slow_ball).unsupported_numbers == ["0.37"]
 
 
@@ -146,7 +146,7 @@ def test_investigate_sends_only_evidence(monkeypatch, slow_ball):
     calls = fake_ollama(monkeypatch, investigation(cause()))
     res = llm.investigate(slow_ball)
     sent = calls[0]
-    assert sent["format"] == Investigation.model_json_schema()
+    assert sent["format"] == InvestigationDraft.model_json_schema()
     assert sent["messages"][0]["role"] == "system" and "Never state a cause as fact" in sent["messages"][0]["content"]
     evidence = json.loads(sent["messages"][1]["content"].removeprefix("Evidence:\n"))
     assert evidence == llm.evidence_for_llm(slow_ball)
@@ -229,3 +229,11 @@ def test_flagged_check_still_explained_when_rows_agree(agreeing):
 def test_limitation_id_as_title_becomes_its_text(slow_ball):
     inv = Investigation.model_validate(investigation(cause(title="no_air_resistance", evidence=["v0"])))
     assert llm.ground_investigation(inv, slow_ball).investigation.causes[0].title == "The model neglects air resistance."
+
+
+def test_summary_is_written_by_code_not_the_model(slow_ball):
+    inv = Investigation.model_validate(investigation(cause(), summary="Everything agrees perfectly."))
+    summary = llm.ground_investigation(inv, slow_ball).investigation.summary
+    assert "Everything agrees" not in summary
+    assert summary.startswith("Landing distance") or summary.startswith("Launch speed")
+    assert "lower than predicted" in summary and "Agree within the uncertainty" in summary

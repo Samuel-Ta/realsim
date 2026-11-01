@@ -137,3 +137,32 @@ def test_measure_rejects_degenerate_ruler(known_video):
     a = {"x": truth.ruler_px[0][0], "y": truth.ruler_px[0][1]}
     r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, ruler_b=a))
     assert r.status_code == 422
+
+
+def test_samples_vary_like_real_repeats_and_state_their_truth(upload_dir):
+    a, b = (client.post("/api/videos/sample").json() for _ in range(2))
+    assert a["truth"]["v0"] != b["truth"]["v0"]
+    for s in (a, b):
+        assert s["synthetic"] is True
+        assert s["truth"]["v0"] == pytest.approx(1.45, rel=0.08)
+        assert s["truth"]["g"] == 9.81 and s["truth"]["h"] == 0.78
+    # The truth file sits next to the video but is never served as the video.
+    assert client.get(f"/api/videos/{a['video_id']}/frames/0.jpg").status_code == 200
+
+
+def test_uploads_have_no_truth(known_video, upload_dir):
+    video_id, _, _ = known_video
+    data = (upload_dir / f"{video_id}.mp4").read_bytes()
+    info = client.post("/api/videos", files={"file": ("throw.mp4", data, "video/mp4")}).json()
+    assert info["synthetic"] is False and info["truth"] is None
+
+
+def test_samples_share_one_scene(tmp_path):
+    """Repeats are filmed with the same set-up: only the throw changes, so
+    the ruler, table edge and floor sit at the same pixels in every sample."""
+    a, b = (generate(videos.sample_config(seed), tmp_path / f"{seed}.mp4") for seed in (1, 99))
+    assert a.config["v0"] != b.config["v0"]
+    assert a.px_per_m == pytest.approx(b.px_per_m)
+    for key in ("origin_px", "table_edge_px"):
+        assert getattr(a, key) == pytest.approx(getattr(b, key))
+    assert np.allclose(a.ruler_px, b.ruler_px)
