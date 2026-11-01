@@ -288,8 +288,9 @@ button.primary {
   stroke-linejoin: round;
 }
 .plot .strobe circle {
-  fill: var(--accent);
-  opacity: 0.45;
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
 .plot .landing {
   fill: var(--accent);
@@ -328,11 +329,10 @@ button.primary {
   background: var(--accent);
 }
 .strobe-swatch {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.45;
+  border: 1.5px solid var(--accent);
 }
 .play {
   display: flex;

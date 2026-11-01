@@ -5,11 +5,7 @@ import type { SimulateResponse } from '../types'
 // shape is true to life. All positions come from the backend's samples; the
 // frontend only interpolates between them, it never evaluates physics.
 
-const VB_W = 720
-const VB_H = 440
 const M = { left: 52, right: 20, top: 20, bottom: 40 }
-const PLOT_W = VB_W - M.left - M.right
-const PLOT_H = VB_H - M.top - M.bottom
 const BALL_R = 7
 const CAMERA_FPS = 30
 
@@ -46,7 +42,21 @@ export default function TrajectoryPlot({ sim }: Props) {
   const h = sim.y[0] // the path starts at the table edge, so this is the simulated height
   const R = sim.range_m
 
+  // Size the SVG to its container (1 unit = 1 CSS px) so text stays readable on phones.
+  const figRef = useRef<HTMLElement>(null)
+  const [VB_W, setWidth] = useState(720)
+  useEffect(() => {
+    const el = figRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(300, Math.round(entry.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const VB_H = Math.round(Math.min(460, Math.max(280, VB_W * 0.62)))
+
   const view = useMemo(() => {
+    const PLOT_W = VB_W - M.left - M.right
+    const PLOT_H = VB_H - M.top - M.bottom
     const span = Math.max(h, R, 0.1)
     const tableW = 0.35 * span
     const xMin = -tableW - 0.08 * span
@@ -64,7 +74,7 @@ export default function TrajectoryPlot({ sim }: Props) {
     const yTicks: number[] = []
     for (let v = 0; v <= yMax + 1e-9; v += step) yTicks.push(v)
     return { px, py, tableW, xTicks, yTicks, step }
-  }, [h, R])
+  }, [h, R, VB_W, VB_H])
 
   const { px, py, tableW, xTicks, yTicks, step } = view
   const decimals = Math.max(0, -Math.floor(Math.log10(step)))
@@ -108,7 +118,7 @@ export default function TrajectoryPlot({ sim }: Props) {
   const topY = py(h)
 
   return (
-    <figure className="plot">
+    <figure className="plot" ref={figRef}>
       <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label={`Predicted path: lands ${fmt(R)} m from the table`}>
         {/* grid */}
         <g className="grid">
@@ -151,7 +161,7 @@ export default function TrajectoryPlot({ sim }: Props) {
         {/* height dimension */}
         <g className="dim">
           <line x1={edgeX} x2={edgeX} y1={topY} y2={floorY} />
-          <text x={edgeX - 14} y={(topY + floorY) / 2} textAnchor="end">
+          <text x={(px(-tableW) + edgeX) / 2} y={(topY + floorY) / 2} textAnchor="middle">
             h = {fmt(h)} m
           </text>
         </g>
@@ -160,7 +170,7 @@ export default function TrajectoryPlot({ sim }: Props) {
         <polyline className="path" points={pathPoints} />
         <g className="strobe">
           {strobe.map(([x, y], i) => (
-            <circle key={i} cx={px(x)} cy={py(y)} r={2.6} />
+            <circle key={i} cx={px(x)} cy={py(y)} r={3.2} />
           ))}
         </g>
 
