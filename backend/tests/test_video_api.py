@@ -166,3 +166,16 @@ def test_samples_share_one_scene(tmp_path):
     for key in ("origin_px", "table_edge_px"):
         assert getattr(a, key) == pytest.approx(getattr(b, key))
     assert np.allclose(a.ruler_px, b.ruler_px)
+
+
+def test_old_uploads_are_removed(upload_dir):
+    import os
+    import time
+
+    old, new = upload_dir / f"{'a' * 32}.mp4", upload_dir / f"{'b' * 32}.mp4"
+    old.write_bytes(b"x")
+    new.write_bytes(b"x")
+    two_days_ago = time.time() - 48 * 3600
+    os.utime(old, (two_days_ago, two_days_ago))
+    assert videos.remove_old(24 * 3600) == 1
+    assert not old.exists() and new.exists()

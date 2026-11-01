@@ -1,6 +1,64 @@
 # RealSim
 
-Where textbook physics meets the real world. See [CLAUDE.md](CLAUDE.md) for the project brief.
+**Where textbook physics meets the real world.**
+
+A student types a projectile problem, films the real experiment on a phone, and RealSim shows where theory and
+reality agree, where they don't, and by how much, with honest uncertainties. Then an AI investigator, limited to
+the measured evidence, suggests what might explain the gap and what to try next.
+
+1. **Predict:** type a problem in plain English ("A marble rolls off an 80 cm table at 1.5 m/s…"). An LLM extracts
+   the stated values; code converts units and draws the trajectory from the equations of motion.
+2. **Record:** upload a video of the ball leaving the table, with a ruler in the shot. Mark the ball, the ruler's
+   ends, the table edge and the floor (a magnifier helps).
+3. **Compare:** RealSim tracks the ball in every frame, converts pixels to metres, fits the flight and reports
+   **g** and **v₀** with uncertainties. A table puts each prediction next to the measurement, with a verdict in σ,
+   and automatic checks look for camera tilt, a non-horizontal launch, poor tracking and too few frames. Repeat
+   throws become trials and are combined.
+4. **Investigate:** an AI suggests and ranks possible causes for each disagreement and proposes the next trial;
+   follow-up questions are welcome.
+
+No video handy? **Try a sample video**: a synthetic throw whose true values are shown, so you can check that
+RealSim's measurement contains them.
+
+## Why the numbers can be trusted
+
+- **Physics is code, never the LLM.** Trajectories, tracking (OpenCV colour tracking), calibration, fitting
+  (`scipy.optimize.curve_fit`) and uncertainties are deterministic and unit-tested.
+- **Prediction and measurement are independent.** They meet only in the comparison step. A prediction fed with
+  measured values is labelled "uses measured inputs".
+- **Uncertainty is computed, not assumed.** Each result carries an error budget, combined in quadrature: fit
+  (covariance scaled by the real scatter), ruler calibration (propagated click and length errors) and the marked
+  origin. Repeat trials are combined without hiding their spread; with one trial, RealSim says the spread is
+  unknown.
+- **Checked against known answers.** Synthetic videos of a ball on an exact parabola (with noise, motion blur and
+  compression) go through the whole pipeline. g, v₀, launch height and landing point are recovered within the
+  reported uncertainty, and over 300 noisy repeats the truth falls within 1σ about 68% of the time and within 2σ
+  about 95%, so the error bars are neither too small nor padded. A deliberately wrong ruler length is caught.
+- **The AI investigator can't invent causes.** It sees only the comparison: values, uncertainties, checks, known
+  limitations, and candidate causes worked out by code. Code then checks its answer:
+  - a cause that cites no real evidence is removed;
+  - "likely" requires a differing comparison or a flagged check;
+  - nothing is explained away when everything agrees;
+  - numbers that don't appear in the evidence are flagged;
+  - the summary of what was measured is written by code, so it can't contradict the table.
+
+## Project layout
+
+```
+backend/    Python 3.11+, FastAPI
+  physics.py      theoretical model (pure functions)
+  units.py        unit conversion; finds quantities in problem text
+  tracking.py     HSV colour tracking, sub-pixel centroid per frame
+  calibration.py  pixels -> metres from a ruler, with uncertainty
+  analysis.py     flight segmentation, curve fitting, error budgets, trial combination
+  comparison.py   prediction vs measurement, checks, candidate causes
+  llm.py          the only module that talks to an LLM: problem reader + investigator
+  synthetic.py    synthetic experiment videos with known motion
+  videos.py       upload storage, sample videos, frames
+  api.py          HTTP endpoints; also serves the built frontend
+  tests/          pytest
+frontend/   Vite + React + TypeScript; the trajectory is drawn as SVG from the backend's samples
+```
 
 ## Setup
 
@@ -13,16 +71,16 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Problem reader (free, runs locally): install [Ollama](https://ollama.com), then
+AI (free, runs locally): install [Ollama](https://ollama.com), then `ollama pull qwen2.5:3b` (about 2 GB, once).
+Settings live in `backend/.env` (copy `.env.example`); the defaults need no file.
 
-```bash
-ollama pull qwen2.5:3b        # ~2 GB, one time
-```
+| `REALSIM_LLM_PROVIDER` | What it uses                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| `ollama` (default)     | Local model, free. About 1 minute per investigation on a laptop CPU; fine for parsing, weaker at reasoning. |
+| `anthropic`            | Claude via the API (`ANTHROPIC_API_KEY`, `REALSIM_MODEL`). Paid; the best explanations.                     |
+| `none`                 | AI switched off: enter values by hand; RealSim's own candidate causes are shown.                            |
 
-Settings live in `backend/.env` (copy `../.env.example`); the defaults need no file.
-To use Claude instead, set `REALSIM_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
-
-Frontend (Node 20+):
+Frontend (Node 20.19+):
 
 ```bash
 cd frontend
@@ -31,10 +89,34 @@ npm install
 
 ## Run
 
-- Backend: `cd backend && uvicorn api:app --reload --reload-exclude .venv --reload-exclude uploads` (http://localhost:8000)
-- Frontend: `cd frontend && npm run dev` (http://localhost:5173, proxies `/api` to the backend)
-- Tests: `cd backend && pytest -q` (about a minute; includes synthetic-video round trips)
-- Synthetic test video: `cd backend && python synthetic.py out.mp4 --noise 5 --blur 0.5` (writes `out.json` with the true positions)
-- Problem reader accuracy (uses the real model, ~1 min): `cd backend && python eval_parser.py`
+- Backend: `cd backend && uvicorn api:app --reload --reload-exclude .venv --reload-exclude uploads` (port 8000)
+- Frontend: `cd frontend && npm run dev`, then open http://localhost:5173 (it proxies `/api` to the backend)
+- Tests: `cd backend && pytest -q` (about 2–3 minutes; includes synthetic-video round trips)
+- Synthetic test video: `cd backend && python synthetic.py out.mp4 --noise 5 --blur 0.5` (writes `out.json` with
+  the true positions)
+- Problem-reader accuracy with the real model: `cd backend && python eval_parser.py`
 
-If the problem reader is unavailable, parameters can still be entered by hand.
+## Deploy
+
+One container serves both the app and the API:
+
+```bash
+docker build -t realsim .
+docker run -p 8000:8000 realsim     # AI off by default; see the table above
+```
+
+- **Render** (free web service): New → Web Service → this repo → Docker. Render sets `PORT`; nothing else needed.
+- **Hugging Face Spaces** (free CPU): create a Docker Space and add `app_port: 8000` to the Space's README header.
+- **AI on a server:** set `REALSIM_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` as secret environment variables
+  (never commit them). Ollama needs a machine with enough RAM, so it suits local use.
+- Uploaded videos are deleted after `REALSIM_UPLOAD_TTL_HOURS` (default 24). If the frontend is hosted on another
+  origin, list it in `REALSIM_CORS_ORIGINS` (comma-separated).
+
+Without Docker: `cd frontend && npm run build`, then `cd backend && uvicorn api:app --host 0.0.0.0`. The backend
+serves `frontend/dist` automatically when it exists.
+
+## Filming tips
+
+Bright, plain-coloured ball; phone on a stand, side-on and level; a ruler (ideally a metre stick) standing upright
+in the plane of the ball's path; good light, not against a window; 60 fps or more. The ruler marks dominate the
+uncertainty, so a long ruler marked carefully pays off.

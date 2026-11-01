@@ -2,7 +2,9 @@
 
 import json
 import math
+import os
 import re
+import time
 import uuid
 from dataclasses import replace
 from pathlib import Path
@@ -17,6 +19,8 @@ UPLOAD_DIR = Path(__file__).parent / "uploads"
 MAX_BYTES = 300 * 1024 * 1024
 ALLOWED_SUFFIXES = {".mp4", ".mov", ".m4v", ".avi", ".webm", ".mkv"}
 _ID = re.compile(r"^[0-9a-f]{32}$")
+# Uploads older than this are deleted when new ones arrive, so a server's disk can't fill up.
+MAX_AGE_S = float(os.getenv("REALSIM_UPLOAD_TTL_HOURS", "24")) * 3600
 
 
 class VideoError(ValueError):
@@ -32,11 +36,26 @@ def path_for(video_id: str) -> Path:
     return matches[0]
 
 
+def remove_old(max_age_s: float | None = None) -> int:
+    """Delete stored videos (and their truth files) older than max_age_s. Returns the count."""
+    max_age_s = MAX_AGE_S if max_age_s is None else max_age_s
+    if not UPLOAD_DIR.exists():
+        return 0
+    cutoff = time.time() - max_age_s
+    removed = 0
+    for p in UPLOAD_DIR.iterdir():
+        if p.is_file() and p.stat().st_mtime < cutoff:
+            p.unlink(missing_ok=True)
+            removed += 1
+    return removed
+
+
 def save_upload(stream: BinaryIO, filename: str) -> str:
     suffix = Path(filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
         raise VideoError(f"unsupported file type {suffix or '(none)'}; upload a video such as .mp4 or .mov")
     UPLOAD_DIR.mkdir(exist_ok=True)
+    remove_old()
     video_id = uuid.uuid4().hex
     path = UPLOAD_DIR / f"{video_id}{suffix}"
     written = 0
@@ -67,6 +86,7 @@ def create_sample(seed: int | None = None) -> str:
     The true values are stored next to the video.
     """
     UPLOAD_DIR.mkdir(exist_ok=True)
+    remove_old()
     video_id = uuid.uuid4().hex
     cfg = sample_config(seed)
     generate(cfg, UPLOAD_DIR / f"{video_id}.mp4")

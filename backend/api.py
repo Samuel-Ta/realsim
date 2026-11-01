@@ -1,10 +1,13 @@
 """HTTP API. Glues the LLM reader, unit conversion and the physics model."""
 
 import math
+import os
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 import analysis
 import comparison
@@ -39,7 +42,7 @@ from units import to_si_acceleration, to_si_length, to_si_speed
 app = FastAPI(title="RealSim")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=os.getenv("REALSIM_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -259,3 +262,10 @@ def ask(req: AskRequest) -> AnswerResult:
         return llm.answer_question(comp, req.investigation, req.history, req.question)
     except llm.LLMError as e:
         raise _llm_http_error(e) from e
+
+
+# The built frontend, if present (deployment: one service serves app and API).
+# Mounted last so every /api route above takes precedence.
+_FRONTEND = Path(os.getenv("REALSIM_FRONTEND_DIR", Path(__file__).parent.parent / "frontend" / "dist"))
+if (_FRONTEND / "index.html").exists():
+    app.mount("/", StaticFiles(directory=_FRONTEND, html=True), name="frontend")

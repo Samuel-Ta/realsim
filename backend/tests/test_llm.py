@@ -193,3 +193,10 @@ def test_parse_problem_applies_grounding(monkeypatch):
     invented = spec_with(g=Acceleration(value=9.8, unit="m/s^2")).model_dump_json()
     fake_post(monkeypatch, response(200, {"message": {"content": invented}}))
     assert llm.parse_problem(TEXT).g is None
+
+
+def test_provider_none_switches_ai_off(monkeypatch):
+    monkeypatch.setenv("REALSIM_LLM_PROVIDER", "none")
+    assert "switched off" in llm.status()
+    with pytest.raises(llm.LLMNotConfigured, match="switched off"):
+        llm.parse_problem("A ball rolls off a 1 m table at 2 m/s.")

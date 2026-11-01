@@ -92,7 +92,11 @@ export default function InvestigatePanel({ request, comparison, llmStatus }: Pro
             </button>
             {busy && <span className="muted small">{busy}</span>}
           </div>
-          {llmStatus && <p className="warn small">AI unavailable: {llmStatus}</p>}
+          {llmStatus && (
+            <p className="warn small" title={llmStatus}>
+              The AI investigator isn't available here. RealSim's own list of possible causes is below.
+            </p>
+          )}
           {error && <p className="error small">{error}</p>}
 
           {current && (

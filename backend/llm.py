@@ -11,6 +11,8 @@ the evidence are flagged.
 Providers (REALSIM_LLM_PROVIDER):
   ollama    - free, local model served by Ollama (default)
   anthropic - Claude via the Anthropic API (needs ANTHROPIC_API_KEY)
+  none      - AI switched off (e.g. a free hosted demo): parameters are entered
+              by hand and RealSim's own candidate causes are shown
 """
 
 import json
@@ -152,7 +154,9 @@ def status() -> str | None:
         return "No ANTHROPIC_API_KEY set; enter the parameters by hand."
     if provider() == "ollama":
         return _ollama_status()
-    return f"Unknown REALSIM_LLM_PROVIDER {provider()!r}; use 'ollama' or 'anthropic'."
+    if provider() == "none":
+        return "The AI is switched off on this server. Enter the parameters by hand."
+    return f"Unknown REALSIM_LLM_PROVIDER {provider()!r}; use 'ollama', 'anthropic' or 'none'."
 
 
 def is_configured() -> bool:
