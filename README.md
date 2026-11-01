@@ -11,8 +11,16 @@ cd backend
 python -m venv .venv
 .venv/Scripts/activate        # Windows; use `source .venv/bin/activate` on macOS/Linux
 pip install -r requirements.txt
-cp ../.env.example .env       # then add your ANTHROPIC_API_KEY
 ```
+
+Problem reader (free, runs locally): install [Ollama](https://ollama.com), then
+
+```bash
+ollama pull qwen2.5:3b        # ~2 GB, one time
+```
+
+Settings live in `backend/.env` (copy `../.env.example`); the defaults need no file.
+To use Claude instead, set `REALSIM_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
 
 Frontend (Node 20+):
 
@@ -26,5 +34,6 @@ npm install
 - Backend: `cd backend && uvicorn api:app --reload` (http://localhost:8000)
 - Frontend: `cd frontend && npm run dev` (http://localhost:5173, proxies `/api` to the backend)
 - Tests: `cd backend && pytest -q`
+- Problem reader accuracy (uses the real model, ~1 min): `cd backend && python eval_parser.py`
 
-Without an API key the problem reader is disabled, but parameters can still be entered by hand.
+If the problem reader is unavailable, parameters can still be entered by hand.

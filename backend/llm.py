@@ -18,6 +18,7 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from schemas import ProblemSpec
+from units import find_quantities, to_si_acceleration, to_si_length, to_si_speed
 
 load_dotenv(Path(__file__).parent / ".env")
 
@@ -37,9 +38,17 @@ does every calculation afterwards, so:
 compute anything (not even an intermediate value such as a speed from a ramp).
 - If a quantity is not stated, set it to null and name it in `missing`. \
 Never guess a value. Leave `g` null unless the problem gives a number for it.
-- `motion`: "rolling_ball" only if the text says the object rolls (or is a \
-ball/marble that rolls); "sliding" only if it slides or is frictionless; \
-otherwise "unspecified".
+- `table_height` is the vertical height of the table, bench or desk. A \
+horizontal distance (for example where the object lands) is never a height, \
+and has no field in the schema.
+- `motion`: "rolling_ball" only if the text says the object rolls; "sliding" \
+only if it says the object slides or the surface is frictionless; otherwise \
+"unspecified" (for example "moves", "comes down", "drives", "is pushed").
+- `scenario`: "ramp_launch" whenever the object goes down a ramp or incline \
+before leaving the table.
+- `asked_for`: every quantity the question asks for. "how far" or "where does \
+it land" -> range; "how long" or "time in the air" -> time_of_flight; "speed \
+when it hits" -> impact_speed; "angle" -> impact_angle.
 - `assumptions`: idealisations the problem states or clearly implies (e.g. \
 "air resistance neglected", "launch is horizontal").
 - Supported scenarios: an object leaving a table edge horizontally, optionally \
@@ -65,22 +74,42 @@ Length units: m, cm, mm, ft, in. Speed units: m/s, cm/s, km/h, ft/s, mph. \
 Acceleration units: m/s^2, ft/s^2.
 """
 
-EXAMPLE_PROBLEM = (
-    "A steel ball rolls down a ramp that drops 15 cm, then rolls off a bench "
-    "1.1 m high. Take g = 9.8 m/s^2. How long is it in the air and where does it land?"
-)
-EXAMPLE_ANSWER = ProblemSpec(
-    scenario="ramp_launch",
-    motion="rolling_ball",
-    table_height={"value": 1.1, "unit": "m"},
-    launch_speed=None,
-    ramp_height={"value": 15, "unit": "cm"},
-    g={"value": 9.8, "unit": "m/s^2"},
-    asked_for=["time_of_flight", "range"],
-    assumptions=["air resistance neglected", "ball leaves the bench horizontally"],
-    missing=[],
-    unsupported_reason=None,
-)
+# Worked examples for the local model. Deliberately unlike the cases in
+# eval_parser.py, so a good score there means the model generalises.
+EXAMPLES = [
+    (
+        "A wooden block slides down a frictionless incline that drops 20 cm, then "
+        "leaves a 1.2 m high bench horizontally. Find its speed just before it hits the floor.",
+        ProblemSpec(
+            scenario="ramp_launch",
+            motion="sliding",
+            table_height={"value": 1.2, "unit": "m"},
+            launch_speed=None,
+            ramp_height={"value": 20, "unit": "cm"},
+            g=None,
+            asked_for=["impact_speed"],
+            assumptions=["air resistance neglected", "no friction on the incline"],
+            missing=[],
+            unsupported_reason=None,
+        ),
+    ),
+    (
+        "On the Moon, where g = 1.62 m/s^2, a cart is pushed off a 40 cm high crate "
+        "at 2 m/s. How long is it in the air?",
+        ProblemSpec(
+            scenario="horizontal_launch",
+            motion="unspecified",
+            table_height={"value": 40, "unit": "cm"},
+            launch_speed={"value": 2, "unit": "m/s"},
+            ramp_height=None,
+            g={"value": 1.62, "unit": "m/s^2"},
+            asked_for=["time_of_flight"],
+            assumptions=["launch is horizontal"],
+            missing=[],
+            unsupported_reason=None,
+        ),
+    ),
+]
 
 
 class LLMError(Exception):
@@ -112,10 +141,54 @@ def is_configured() -> bool:
 
 def parse_problem(text: str) -> ProblemSpec:
     if provider() == "anthropic":
-        return _parse_with_anthropic(text)
-    if provider() == "ollama":
-        return _parse_with_ollama(text)
-    raise LLMNotConfigured(status() or "Unknown provider.")
+        spec = _parse_with_anthropic(text)
+    elif provider() == "ollama":
+        spec = _parse_with_ollama(text)
+    else:
+        raise LLMNotConfigured(status() or "Unknown provider.")
+    return drop_ungrounded_values(spec, text)
+
+
+# field -> (dimension, SI converter, label used when reporting it missing)
+_QUANTITY_FIELDS = {
+    "table_height": ("length", to_si_length, "table height"),
+    "launch_speed": ("speed", to_si_speed, "launch speed"),
+    "ramp_height": ("length", to_si_length, "ramp height"),
+    "g": ("acceleration", to_si_acceleration, None),
+}
+
+
+def _close(a: float, b: float) -> bool:
+    return abs(a - b) <= 1e-6 * max(1.0, abs(b))
+
+
+def drop_ungrounded_values(spec: ProblemSpec, text: str) -> ProblemSpec:
+    """Remove any value that is not actually written in the problem.
+
+    Every quantity must match, after conversion to SI, a number-with-unit found
+    in the text by code (so "10 cm" may come back as 0.1 m, but not as 10 m),
+    or a bare number in the text given in exactly that value. Anything else was
+    invented: the field is cleared and, except for g (which falls back to 9.81
+    as a labelled assumption), listed as missing.
+    """
+    quantities, bare = find_quantities(text)
+    updates: dict = {}
+    missing = list(spec.missing)
+    for field, (dimension, to_si, label) in _QUANTITY_FIELDS.items():
+        q = getattr(spec, field)
+        if q is None:
+            continue
+        si = to_si(q)
+        grounded = any(d == dimension and _close(si, v) for d, v in quantities) or any(
+            _close(q.value, n) for n in bare
+        )
+        if not grounded:
+            updates[field] = None
+            if label and label not in missing:
+                missing.append(label)
+    if not updates:
+        return spec
+    return spec.model_copy(update={**updates, "missing": missing})
 
 
 # --- Ollama (local) ---------------------------------------------------------
@@ -148,8 +221,14 @@ def _parse_with_ollama(text: str) -> ProblemSpec:
         "model": model,
         "messages": [
             {"role": "system", "content": PARSER_SYSTEM_PROMPT + OLLAMA_FIELD_GUIDE},
-            {"role": "user", "content": EXAMPLE_PROBLEM},
-            {"role": "assistant", "content": EXAMPLE_ANSWER.model_dump_json()},
+            *(
+                message
+                for problem, answer in EXAMPLES
+                for message in (
+                    {"role": "user", "content": problem},
+                    {"role": "assistant", "content": answer.model_dump_json()},
+                )
+            ),
             {"role": "user", "content": text},
         ],
         "format": ProblemSpec.model_json_schema(),

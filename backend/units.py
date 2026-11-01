@@ -1,7 +1,8 @@
 """Unit conversion to SI. The LLM reports values in the units the problem used;
 conversion happens here, deterministically."""
 
-from typing import Protocol
+import re
+from typing import Literal, Protocol
 
 LENGTH_UNITS: dict[str, float] = {"m": 1.0, "cm": 0.01, "mm": 0.001, "ft": 0.3048, "in": 0.0254}
 SPEED_UNITS: dict[str, float] = {
@@ -37,3 +38,46 @@ def to_si_speed(q: HasValueUnit) -> float:
 
 def to_si_acceleration(q: HasValueUnit) -> float:
     return _convert(q, ACCELERATION_UNITS, "acceleration")
+
+
+# --- Quantities written in problem text ---------------------------------------
+
+Dimension = Literal["length", "speed", "acceleration"]
+
+# How units are written in problems -> (dimension, factor to SI)
+_TEXT_UNITS: dict[str, tuple[Dimension, float]] = {
+    **{u: ("acceleration", f) for u, f in ACCELERATION_UNITS.items()},
+    "m/s2": ("acceleration", 1.0), "m/s²": ("acceleration", 1.0),
+    "ft/s2": ("acceleration", 0.3048), "ft/s²": ("acceleration", 0.3048),
+    **{u: ("speed", f) for u, f in SPEED_UNITS.items()},
+    "km/hr": ("speed", 1.0 / 3.6), "kph": ("speed", 1.0 / 3.6),
+    "meters per second": ("speed", 1.0), "metres per second": ("speed", 1.0),
+    **{u: ("length", f) for u, f in LENGTH_UNITS.items()},
+    "meters": ("length", 1.0), "metres": ("length", 1.0), "meter": ("length", 1.0), "metre": ("length", 1.0),
+    "centimeters": ("length", 0.01), "centimetres": ("length", 0.01),
+    "centimeter": ("length", 0.01), "centimetre": ("length", 0.01),
+    "millimeters": ("length", 0.001), "millimetres": ("length", 0.001),
+    "feet": ("length", 0.3048), "foot": ("length", 0.3048),
+    "inches": ("length", 0.0254), "inch": ("length", 0.0254),
+}
+# Longest first so "m/s^2" wins over "m/s" and "mm" over "m".
+_UNIT_ALTERNATIVES = "|".join(re.escape(u) for u in sorted(_TEXT_UNITS, key=len, reverse=True))
+_QUANTITY = re.compile(rf"(\d+(?:\.\d+)?)\s*(?:({_UNIT_ALTERNATIVES})(?![A-Za-z0-9/^²]))?", re.IGNORECASE)
+
+
+def find_quantities(text: str) -> tuple[list[tuple[Dimension, float]], list[float]]:
+    """Find the quantities written in a problem.
+
+    Returns (quantities, bare_numbers): quantities as (dimension, SI value) for
+    every number followed by a known unit, and the numbers that had no unit.
+    """
+    quantities: list[tuple[Dimension, float]] = []
+    bare: list[float] = []
+    for number, unit in _QUANTITY.findall(text):
+        value = float(number)
+        if unit:
+            dimension, factor = _TEXT_UNITS[unit.lower()]
+            quantities.append((dimension, value * factor))
+        else:
+            bare.append(value)
+    return quantities, bare
