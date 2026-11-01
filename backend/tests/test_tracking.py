@@ -1,0 +1,61 @@
+"""Tracking on hand-drawn frames (no video needed)."""
+
+import cv2
+import numpy as np
+import pytest
+
+from tracking import PRESETS, ColorRange, color_mask, find_ball
+
+
+def frame_with(*circles, size=(240, 320)):
+    """Grey frame with filled circles: (x, y, r, bgr)."""
+    img = np.full((*size, 3), 190, np.uint8)
+    for x, y, r, bgr in circles:
+        cv2.circle(img, (x, y), r, bgr, -1)
+    return img
+
+
+ORANGE = (0, 130, 255)
+
+
+def test_finds_orange_ball_centre():
+    hit = find_ball(color_mask(frame_with((120, 80, 10, ORANGE)), PRESETS["orange"]))
+    assert hit is not None
+    x, y, area = hit
+    assert (x, y) == pytest.approx((120, 80), abs=0.2)
+    assert area == pytest.approx(np.pi * 10**2, rel=0.1)
+
+
+def test_no_ball_returns_none():
+    assert find_ball(color_mask(frame_with(), PRESETS["orange"])) is None
+
+
+def test_ignores_other_colours():
+    img = frame_with((60, 60, 12, (255, 0, 0)), (200, 150, 8, ORANGE))  # big blue, small orange
+    x, y, _ = find_ball(color_mask(img, PRESETS["orange"]))
+    assert (x, y) == pytest.approx((200, 150), abs=0.2)
+
+
+def test_largest_blob_wins_over_specks():
+    img = frame_with((50, 50, 3, ORANGE), (250, 180, 9, ORANGE))
+    x, y, _ = find_ball(color_mask(img, PRESETS["orange"]))
+    assert (x, y) == pytest.approx((250, 180), abs=0.2)
+
+
+def test_specks_below_min_area_are_ignored():
+    img = frame_with((50, 50, 2, ORANGE))
+    assert find_ball(color_mask(img, PRESETS["orange"]), min_area=40) is None
+
+
+def test_red_hue_wraps_around_zero():
+    # Pure red sits at hue 0; a slightly purple red at hue ~175. Both must match.
+    for bgr in [(0, 0, 230), (40, 0, 230)]:
+        hit = find_ball(color_mask(frame_with((100, 100, 10, bgr)), PRESETS["red"]))
+        assert hit is not None, bgr
+        assert hit[:2] == pytest.approx((100, 100), abs=0.3)
+
+
+def test_custom_range():
+    green = ColorRange((40, 80, 60), (85, 255, 255))
+    hit = find_ball(color_mask(frame_with((70, 90, 10, (40, 200, 40))), green))
+    assert hit[:2] == pytest.approx((70, 90), abs=0.2)
