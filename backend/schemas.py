@@ -1,0 +1,105 @@
+"""Pydantic models shared by the LLM module and the API.
+
+ProblemSpec is what the LLM fills in: values in the units the problem used,
+never converted or computed. Everything after that is deterministic code.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+LengthUnit = Literal["m", "cm", "mm", "ft", "in"]
+SpeedUnit = Literal["m/s", "cm/s", "km/h", "ft/s", "mph"]
+AccelerationUnit = Literal["m/s^2", "ft/s^2"]
+
+
+class Length(BaseModel):
+    value: float
+    unit: LengthUnit
+
+
+class Speed(BaseModel):
+    value: float
+    unit: SpeedUnit
+
+
+class Acceleration(BaseModel):
+    value: float
+    unit: AccelerationUnit
+
+
+AskedFor = Literal["time_of_flight", "range", "impact_speed", "impact_angle", "trajectory"]
+
+
+class ProblemSpec(BaseModel):
+    scenario: Literal["horizontal_launch", "ramp_launch", "unsupported"] = Field(
+        description="horizontal_launch: object leaves a table edge moving horizontally. "
+        "ramp_launch: object rolls or slides down a ramp, then leaves a table horizontally. "
+        "unsupported: anything else."
+    )
+    motion: Literal["rolling_ball", "sliding", "unspecified"] = Field(
+        description="How the object moves along the table/ramp, only if the text says so "
+        "(e.g. 'rolls' -> rolling_ball, 'slides' or 'frictionless block' -> sliding)."
+    )
+    table_height: Length | None = Field(description="Height of the table edge above the floor, as stated.")
+    launch_speed: Speed | None = Field(description="Horizontal speed when leaving the table, as stated.")
+    ramp_height: Length | None = Field(description="Vertical drop of the ramp, as stated.")
+    g: Acceleration | None = Field(description="Gravitational acceleration, only if the text states a value.")
+    asked_for: list[AskedFor] = Field(description="Quantities the problem asks the student to find.")
+    assumptions: list[str] = Field(description="Idealisations the problem states or clearly implies.")
+    missing: list[str] = Field(description="Quantities needed to solve the problem that the text does not give.")
+    unsupported_reason: str | None = Field(description="Why the problem is unsupported, else null.")
+
+
+class RampSpeeds(BaseModel):
+    rolling_sphere_m_s: float
+    sliding_m_s: float
+    used: Literal["rolling_sphere"]
+
+
+LaunchSpeedSource = Literal["given", "ramp_rolling_sphere", "ramp_sliding", "missing"]
+
+
+class ParsedProblem(BaseModel):
+    spec: ProblemSpec
+    table_height_m: float | None
+    launch_speed_m_s: float | None
+    ramp_height_m: float | None
+    g_m_s2: float
+    g_assumed: bool
+    launch_speed_source: LaunchSpeedSource
+    ramp_speeds: RampSpeeds | None = None
+
+
+class ParseRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class SimulateRequest(BaseModel):
+    table_height_m: float = Field(gt=0, le=1000)
+    launch_speed_m_s: float = Field(ge=0, le=1000)
+    g_m_s2: float = Field(default=9.81, gt=0, le=100)
+    n_points: int = Field(default=200, ge=2, le=5000)
+
+
+class Impact(BaseModel):
+    vx_m_s: float
+    vy_m_s: float
+    speed_m_s: float
+    angle_deg: float
+
+
+class SimulateResponse(BaseModel):
+    model: Literal["horizontal_launch"] = "horizontal_launch"
+    t: list[float]
+    x: list[float]
+    y: list[float]
+    time_of_flight_s: float
+    range_m: float
+    impact: Impact
+    equations: list[str]
+
+
+class Health(BaseModel):
+    status: Literal["ok"] = "ok"
+    llm_configured: bool
