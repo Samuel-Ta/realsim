@@ -104,6 +104,25 @@ def test_measure_recovers_true_path(known_video):
     assert 0 < m["scale_rel_sigma"] < 0.02
     assert any("plane" in s for s in m["limitations"])
 
+    fit = m["fit"]
+    assert m["fit_error"] is None and fit is not None
+    for name, true in (("g", cfg.g), ("v0", cfg.v0)):
+        e = fit[name]
+        assert abs(e["value"] - true) < 3 * e["sigma"]
+        assert set(e["budget"]) == {"fit", "calibration"}
+    assert set(fit["landing_x"]["budget"]) == {"fit", "calibration", "origin"}
+    assert fit["table_height_m"] == m["table_height_m"]
+    assert len(fit["curve_x"]) == len(fit["curve_y"]) > 10
+
+
+def test_measure_reports_unfittable_flight(known_video):
+    """Marks that put the table edge beyond the whole path: tracking works, fitting can't."""
+    video_id, _, truth = known_video
+    r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, table_edge={"x": 955, "y": 100}))
+    assert r.status_code == 200
+    m = r.json()
+    assert m["fit"] is None and "table edge" in m["fit_error"]
+
 
 def test_measure_rejects_ball_mark_on_background(known_video):
     video_id, _, truth = known_video

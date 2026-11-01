@@ -141,6 +141,36 @@ class ValueWithSigma(BaseModel):
     sigma: float
 
 
+class Estimate(BaseModel):
+    value: float
+    sigma: float  # 1-sigma, the budget combined in quadrature
+    budget: dict[str, float]  # 1-sigma contribution by source: fit, calibration, origin
+
+
+class FlightFit(BaseModel):
+    """Projectile fit to one trial's in-flight frames (analysis.fit_flight)."""
+
+    g: Estimate
+    v0: Estimate
+    x_accel: Estimate
+    launch_height: Estimate
+    launch_vy: Estimate
+    landing_x: Estimate
+    ball_radius_m: float
+    n_points: int
+    frames_used: list[int]
+    frames_rejected: list[int]
+    residual_rms_px: float
+    t_launch: float
+    curve_x: list[float]
+    curve_y: list[float]
+    notes: list[str]
+    # Context from the same trial, so a fit can be compared on its own.
+    table_height_m: ValueWithSigma
+    scale_rel_sigma: float
+    fps: float
+
+
 class MeasureResponse(BaseModel):
     frames_total: int
     frames_found: int
@@ -155,3 +185,5 @@ class MeasureResponse(BaseModel):
     table_height_m: ValueWithSigma
     color_hsv: dict[str, list[int]]
     limitations: list[str]
+    fit: FlightFit | None  # None if the flight could not be fitted; see fit_error
+    fit_error: str | None

@@ -1,15 +1,18 @@
 """HTTP API. Glues the LLM reader, unit conversion and the physics model."""
 
 import math
+from dataclasses import asdict
 
 from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+import analysis
 import llm
 import physics
 import videos
 from calibration import Calibration, origin_below_edge
 from schemas import (
+    FlightFit,
     Health,
     Impact,
     MeasureRequest,
@@ -187,6 +190,23 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         )
     x, y = cal.to_world(track.x_px, track.y_px)
     h, h_sigma = cal.length_m(_xy(req.table_edge), origin)
+    table_height = ValueWithSigma(value=h, sigma=h_sigma)
+
+    fit, fit_error = None, None
+    try:
+        f = analysis.fit_flight(
+            track.t,
+            x,
+            y,
+            cal.m_per_px,
+            cal.scale_rel_sigma,
+            origin_sigma_m=cal.click_sigma_px * cal.m_per_px,
+            ball_radius_m=analysis.ball_radius_from_area(track.area_px, cal.m_per_px),
+        )
+        fit = FlightFit(**asdict(f), table_height_m=table_height, scale_rel_sigma=cal.scale_rel_sigma, fps=track.fps)
+    except analysis.AnalysisError as e:
+        fit_error = str(e)
+
     return MeasureResponse(
         frames_total=len(track.t),
         frames_found=int(track.found.sum()),
@@ -198,7 +218,9 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         y_px=_none_if_nan(track.y_px),
         m_per_px=cal.m_per_px,
         scale_rel_sigma=cal.scale_rel_sigma,
-        table_height_m=ValueWithSigma(value=h, sigma=h_sigma),
+        table_height_m=table_height,
         color_hsv={"lower": list(color.lower), "upper": list(color.upper)},
         limitations=LIMITATIONS,
+        fit=fit,
+        fit_error=fit_error,
     )
