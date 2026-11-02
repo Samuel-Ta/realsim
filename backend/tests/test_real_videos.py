@@ -10,9 +10,9 @@ import cv2
 import numpy as np
 import pytest
 
-from analysis import ball_radius_from_area, fit_flight
+from analysis import ball_radius_from_area, fit_flight, travel_direction
 from calibration import Calibration, origin_below_edge
-from tracking import color_from_sample, track_ball
+from tracking import blob_area_at, color_from_sample, track_ball
 
 SAMPLES = Path(__file__).parent.parent.parent / "samples" / "internet"
 SERC = SAMPLES / "serc_tennis" / "video_clip_tennis_ball.v3.mov"
@@ -83,3 +83,68 @@ def test_serc_shows_why_scale_uncertainty_must_be_an_input(serc):
     standard gravity look 'wrong' by several sigma: a false alarm."""
     _, f = serc_fit(serc, 0.0005)
     assert abs(f.g.value - 9.81) > 3 * f.g.sigma
+
+
+# --- Tracker mechanics pack (Open Source Physics) ------------------------------
+# No scale is in these shots, so only scale-free results are checked: which ball
+# is followed, the direction of travel, how well the path fits a parabola, and
+# the launch angle (a ratio of velocities).
+
+TRACKER = SAMPLES / "tracker_mechanics"
+
+
+def tracker_clip(name, frame_index, point):
+    path = TRACKER / name
+    if not path.exists():
+        pytest.skip(f"download mechanics_videos.zip (see samples/internet/README.md) for {name}")
+    img = frame(path, frame_index)
+    color = color_from_sample(img, point)
+    return track_ball(path, color, ref_area=blob_area_at(img, color, point), seed=(frame_index, point))
+
+
+def scale_free_fit(track, edge_x, height):
+    cal = Calibration(m_per_px=0.001, m_per_px_sigma=0.0, origin_px=(edge_x, height), click_sigma_px=1.0)
+    x, y = cal.to_world(track.x_px, track.y_px)
+    direction = travel_direction(x)
+    return direction, fit_flight(track.t, direction * x, y, 0.001, 0.0, 0.001, ball_radius_from_area(track.area_px, 0.001))
+
+
+def test_which_lands_first_follows_each_ball_without_swapping():
+    dropped = tracker_clip("WhichLandsFirst.mp4", 7, (255, 82))
+    launched = tracker_clip("WhichLandsFirst.mp4", 7, (172, 82))
+    assert np.nanmax(np.abs(dropped.x_px - 255)) < 3  # the dropped ball never moves sideways
+    xs = launched.x_px[launched.found]
+    assert len(xs) >= 12 and np.all(np.diff(xs) < 0)  # the launched ball only ever moves left
+
+
+def test_which_lands_first_launch_is_horizontal_and_right_to_left():
+    track = tracker_clip("WhichLandsFirst.mp4", 7, (172, 82))
+    direction, f = scale_free_fit(track, edge_x=262, height=240)
+    assert direction == -1
+    assert f.n_points >= 10 and f.residual_rms_px < 0.5
+    angle = np.degrees(np.arctan2(f.launch_vy.value, f.v0.value))
+    assert abs(angle) < 5  # a horizontal launch, as the demonstration intends
+    assert abs(f.x_accel.value / f.g.value) < 0.05
+
+
+def test_ball_toss_out_white_ball_in_front_of_a_white_striped_rod():
+    track = tracker_clip("BallTossOut.mp4", 16, (263, 99))
+    assert track.found[9:30].sum() >= 19  # the whole arc
+    assert not track.found[:9].any()  # never the rod while the ball is still in the hand
+    _, f = scale_free_fit(track, edge_x=70, height=480)
+    assert f.residual_rms_px < 1.5
+    assert 50 < np.degrees(np.arctan2(f.launch_vy.value, f.v0.value)) < 70  # tossed upwards
+
+
+def test_serc_shiny_floor_reflection_is_not_followed_into_the_flight():
+    """Tracking seeded at the click follows the reflection through the bounce;
+    the fit must still use only frames 5-42."""
+    if not SERC.exists():
+        pytest.skip("video not downloaded")
+    point = (526.8, 269.9)
+    img = frame(SERC, 20)
+    color = color_from_sample(img, point)
+    track = track_ball(SERC, color, ref_area=blob_area_at(img, color, point), seed=(20, point))
+    _, f = serc_fit(track, 0.1)
+    assert f.frames_used[0] == 5 and f.frames_used[-1] == 42
+    assert f.residual_rms_px < 1.5

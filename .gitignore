@@ -15,6 +15,7 @@ dist/
 samples/**/*.mp4
 samples/**/*.mov
 samples/**/*.avi
+samples/**/*.zip
 
 # Editors / OS
 .vscode/

@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking import PRESETS, ColorRange, color_from_sample, color_mask, find_ball, track_ball
+from tracking import PRESETS, ColorRange, blob_area_at, color_from_sample, color_mask, find_ball, track_ball
 
 
 def frame_with(*circles, size=(240, 320)):
@@ -74,9 +74,14 @@ def test_color_from_sample_red_wraps():
     assert find_ball(color_mask(img, color))[:2] == pytest.approx((100, 100), abs=0.3)
 
 
-def test_color_from_sample_rejects_grey_spot():
-    with pytest.raises(ValueError, match="coloured"):
-        color_from_sample(frame_with(), (50, 50))
+def test_color_from_sample_rejects_dark_grey_spot():
+    with pytest.raises(ValueError, match="coloured or bright"):
+        color_from_sample(frame_with((50, 50, 10, (90, 90, 90))), (50, 50))
+
+
+def test_color_from_sample_light_spot_means_brightness_mode():
+    c = color_from_sample(frame_with(), (50, 50))  # light grey: could be a white ball
+    assert c.lower[0] == 0 and c.upper[0] == 179 and c.lower[1] == 0
 
 
 def test_specks_are_not_the_ball():
@@ -112,3 +117,73 @@ def test_static_objects_of_the_ball_colour_are_ignored(tmp_path):
     tx = np.array([f["x_px"] for f in truth.frames])
     assert np.nanmax(np.abs(with_motion.x_px - tx)) < 2  # always the ball
     assert np.nanmax(np.abs(without.x_px - tx)) > 100  # the patch wins without the motion check
+
+
+def test_white_ball_is_tracked_by_brightness(tmp_path):
+    """A white ball (ping-pong, golf) in front of a white ruler: only the moving one counts."""
+    import synthetic
+    from synthetic import SceneConfig, generate
+
+    old = synthetic.BALL_BGR
+    synthetic.BALL_BGR = (245, 245, 245)
+    try:
+        truth = generate(SceneConfig(noise_sigma=4, blur=0.3), tmp_path / "w.mp4")
+    finally:
+        synthetic.BALL_BGR = old
+    k = len(truth.frames) // 3
+    cap = cv2.VideoCapture(str(tmp_path / "w.mp4"))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, k)
+    _, frame = cap.read()
+    cap.release()
+    color = color_from_sample(frame, (truth.frames[k]["x_px"], truth.frames[k]["y_px"]))
+    assert color.lower[1] == 0  # brightness mode: any hue, low saturation
+    track = track_ball(tmp_path / "w.mp4", color)
+    tx = np.array([f["x_px"] for f in truth.frames])
+    ty = np.array([f["y_px"] for f in truth.frames])
+    err = np.hypot(track.x_px - tx, track.y_px - ty)
+    assert track.found.mean() > 0.9
+    assert np.nanmax(err) < 2  # never the (static, white) ruler
+
+
+def test_follows_the_clicked_ball_when_two_are_moving(tmp_path):
+    """A second ball of the same colour and size moves elsewhere in the shot."""
+    from synthetic import BALL_BGR, SceneConfig, generate
+
+    cfg = SceneConfig(noise_sigma=4, blur=0.3)
+    truth = generate(cfg, tmp_path / "v.mp4")
+    r = int(round(cfg.ball_radius * truth.px_per_m))
+    n = len(truth.frames)
+    other = [(40.0, 60.0 + 400.0 * i / n) for i in range(n)]  # falls down the left edge
+    cap = cv2.VideoCapture(str(tmp_path / "v.mp4"))
+    out = cv2.VideoWriter(str(tmp_path / "two.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
+    for i in range(n):
+        ok, f = cap.read()
+        cv2.circle(f, (int(other[i][0]), int(other[i][1])), r, BALL_BGR, -1, cv2.LINE_AA)
+        out.write(f)
+    cap.release()
+    out.release()
+
+    k = n // 3
+    cap = cv2.VideoCapture(str(tmp_path / "two.mp4"))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, k)
+    _, frame = cap.read()
+    cap.release()
+    for target, path in (
+        ((truth.frames[k]["x_px"], truth.frames[k]["y_px"]), [(f["x_px"], f["y_px"]) for f in truth.frames]),
+        (other[k], other),
+    ):
+        color = color_from_sample(frame, target)
+        track = track_ball(tmp_path / "two.mp4", color, ref_area=blob_area_at(frame, color, target), seed=(k, target))
+        expected = np.array(path)
+        err = np.hypot(track.x_px - expected[:, 0], track.y_px - expected[:, 1])
+        assert track.found.mean() > 0.9
+        assert np.nanmax(err) < 3  # never jumps to the other ball
+
+
+def test_link_from_seed_needs_a_candidate_near_the_click():
+    from tracking import link_from_seed
+
+    frames = [[(100.0, 100.0, 50.0)], [(110.0, 105.0, 50.0)]]
+    assert link_from_seed(frames, 0, (400.0, 400.0), 4.0) is None
+    linked = link_from_seed(frames, 0, (101.0, 99.0), 4.0)
+    assert linked == [(100.0, 100.0, 50.0), (110.0, 105.0, 50.0)]

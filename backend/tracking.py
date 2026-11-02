@@ -1,10 +1,12 @@
 """Find the ball in every frame of a video by colour.
 
-Per frame: BGR -> HSV, keep pixels inside the ball's colour range that also
-differ from the static background (the per-pixel median of frames sampled
-across the video), so fixed objects of a similar colour never count. Remove
-specks with a morphological opening, take the largest remaining blob and
-report its centroid (sub-pixel, from contour moments). Results stay in pixel
+Per frame: BGR -> HSV, keep pixels inside the ball's colour range that differ
+from the static background (the per-pixel median of frames sampled across the
+video), remove specks with a morphological opening, and keep blobs that are
+moving as a whole, so fixed objects of a similar colour never count, even when
+camera jitter makes their edges flicker. Candidates of about the clicked
+ball's size are then linked frame to frame, starting from the student's ball
+mark. Report each chosen blob's centroid (sub-pixel, from contour moments). Results stay in pixel
 coordinates (y down); calibration.py converts to metres.
 
 Timestamps are frame_index / fps from the container. Phones may record with a
@@ -12,6 +14,7 @@ variable frame rate, and slow-motion files can carry a playback fps rather
 than the capture fps; both are checked when real videos arrive.
 """
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -42,7 +45,8 @@ PRESETS: dict[str, ColorRange] = {
 
 BACKGROUND_SAMPLES = 25  # frames sampled across the video for the static background
 MOTION_THRESHOLD = 20  # grey levels a pixel must differ from the background to count as moving
-SPECK_FRACTION = 0.3  # blobs below this fraction of the ball's typical area are not the ball
+SPECK_FRACTION = 0.3
+SIZE_TOLERANCE = 3.5  # a blob this many times bigger or smaller than the clicked ball is something else  # blobs below this fraction of the ball's typical area are not the ball
 
 
 def reject_specks(x: np.ndarray, y: np.ndarray, area: np.ndarray, fraction: float = SPECK_FRACTION) -> int:
@@ -95,7 +99,15 @@ def color_from_sample(frame_bgr: np.ndarray, point: tuple[float, float], radius:
     hue = _circular_median_hue(hsv[:, 0])
     sat, val = float(np.median(hsv[:, 1])), float(np.median(hsv[:, 2]))
     if sat < 70:
-        raise ValueError("the marked spot is not strongly coloured; click the middle of a brightly coloured ball")
+        if val >= 150:
+            # A white or pale ball: track bright, unsaturated pixels of any hue.
+            # The motion check in track_ball keeps static white things (rulers,
+            # walls) out.
+            return ColorRange((0, 0, int(max(130, val * 0.75))), (179, int(min(255, max(70, sat + 50))), 255))
+        raise ValueError(
+            "the marked spot is not strongly coloured or bright; click the middle of the ball "
+            "(a brightly coloured or white ball works best)"
+        )
     lo_h, hi_h = (hue - 10) % 180, (hue + 10) % 180
     return ColorRange((int(lo_h), int(max(60, sat * 0.45)), int(max(50, val * 0.4))), (int(hi_h), 255, 255))
 
@@ -119,20 +131,131 @@ def color_mask(frame_bgr: np.ndarray, color: ColorRange) -> np.ndarray:
     return cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
 
 
-def find_ball(mask: np.ndarray, min_area: float = 12.0) -> tuple[float, float, float] | None:
-    """Centroid (x, y) and area of the largest blob, or None if there is none."""
+Blob = tuple[float, float, float]  # centroid x, centroid y, area (pixels)
+
+
+def find_candidates(
+    mask: np.ndarray, min_area: float = 12.0, motion: np.ndarray | None = None, ref_area: float | None = None
+) -> list[Blob]:
+    """Blobs that could be the ball, best first.
+
+    motion: per-pixel difference from the still background. If given, a blob
+    only counts if its pixels differ from the background on average, so a
+    static object is skipped even when camera jitter makes its edges flicker.
+    ref_area: the ball's area where the student clicked it. If given, blobs
+    closest to that size come first, and blobs more than SIZE_TOLERANCE times
+    bigger or smaller (motion blur stays within that) are dropped; otherwise
+    the largest come first.
+    """
     contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    best, best_area = None, min_area
+    scored = []
     for c in contours:
         area = cv2.contourArea(c)
-        if area >= best_area:
-            best, best_area = c, area
-    if best is None:
+        if area < min_area or (motion is not None and _mean_inside(motion, c) <= MOTION_THRESHOLD):
+            continue
+        if ref_area:
+            score = abs(math.log(area / ref_area))
+            if score > math.log(SIZE_TOLERANCE):
+                continue
+        else:
+            score = -area
+        m = cv2.moments(c)
+        if m["m00"] > 0:
+            scored.append((score, (m["m10"] / m["m00"], m["m01"] / m["m00"], area)))
+    return [blob for _, blob in sorted(scored, key=lambda sb: sb[0])]
+
+
+def find_ball(
+    mask: np.ndarray, min_area: float = 12.0, motion: np.ndarray | None = None, ref_area: float | None = None
+) -> Blob | None:
+    """Centroid (x, y) and area of the best candidate blob, or None if there is none."""
+    candidates = find_candidates(mask, min_area, motion, ref_area)
+    return candidates[0] if candidates else None
+
+
+MAX_MISSES = 5  # frames the linker keeps predicting through before giving up
+
+
+def link_from_seed(
+    candidates: list[list[Blob]],
+    seed_frame: int,
+    seed_point: tuple[float, float],
+    radius_px: float,
+    max_step_px: float = 150.0,
+) -> list[Blob | None] | None:
+    """Follow one ball through the frames, starting from where the student clicked it.
+
+    In each frame, going forwards and then backwards from the seed, take the
+    candidate nearest to where the ball should be: its last position moved on
+    at its last velocity. The search radius grows with the ball's speed, so a
+    bounce (a sudden change of direction) stays inside it. Other moving things
+    of the same colour (a second ball, a hand) are ignored unless the ball is
+    lost. Until a second position gives a velocity, the search reaches
+    max_step_px per frame. Returns one Blob or None per frame, or None if no
+    candidate is near the click.
+    """
+    n = len(candidates)
+    if not 0 <= seed_frame < n:
         return None
-    m = cv2.moments(best)
-    if m["m00"] == 0:
+
+    def nearest(i: int, pred: tuple[float, float], gate: float) -> Blob | None:
+        best, best_d = None, gate
+        for blob in candidates[i]:
+            d = math.hypot(blob[0] - pred[0], blob[1] - pred[1])
+            if d < best_d:
+                best, best_d = blob, d
+        return best
+
+    seed = nearest(seed_frame, seed_point, max(3 * radius_px, 10.0))
+    if seed is None:
         return None
-    return m["m10"] / m["m00"], m["m01"] / m["m00"], best_area
+    out: list[Blob | None] = [None] * n
+    out[seed_frame] = seed
+    for step in (1, -1):
+        history = [(seed_frame, seed)]
+        i, misses = seed_frame + step, 0
+        while 0 <= i < n and misses <= MAX_MISSES:
+            j, last = history[-1]
+            vx = vy = 0.0
+            if len(history) >= 2:
+                j0, prev = history[-2]
+                vx, vy = (last[0] - prev[0]) / (j - j0), (last[1] - prev[1]) / (j - j0)
+            k = i - j
+            pred = (last[0] + vx * k, last[1] + vy * k)
+            if len(history) >= 2:
+                gate = math.hypot(vx, vy) * abs(k) + 4 * radius_px + 4.0
+            else:
+                gate = max_step_px * abs(k)
+            hit = nearest(i, pred, gate)
+            if hit is None:
+                misses += 1
+            else:
+                out[i] = hit
+                history.append((i, hit))
+                misses = 0
+            i += step
+    return out
+
+
+def blob_area_at(frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float]) -> float | None:
+    """Area of the colour blob under (or within a few pixels of) the student's ball mark."""
+    contours, _ = cv2.findContours(color_mask(frame_bgr, color), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    best, best_dist = None, 6.0
+    for c in contours:
+        dist = -cv2.pointPolygonTest(c, (float(point[0]), float(point[1])), True)  # <= 0 inside
+        if dist <= best_dist:
+            best, best_dist = c, dist
+    return cv2.contourArea(best) if best is not None and cv2.contourArea(best) > 0 else None
+
+
+_GROW = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+
+
+def _mean_inside(values: np.ndarray, contour: np.ndarray) -> float:
+    x, y, w, h = cv2.boundingRect(contour)
+    inside = np.zeros((h, w), np.uint8)
+    cv2.drawContours(inside, [contour - (x, y)], -1, 255, -1)
+    return float(values[y : y + h, x : x + w][inside > 0].mean()) if inside.any() else 0.0
 
 
 def static_background(video: str | Path, samples: int = BACKGROUND_SAMPLES) -> np.ndarray | None:
@@ -162,11 +285,13 @@ def static_background(video: str | Path, samples: int = BACKGROUND_SAMPLES) -> n
     return np.median(np.stack(greys), axis=0).astype(np.uint8)
 
 
-def motion_mask(frame_bgr: np.ndarray, background: np.ndarray) -> np.ndarray:
-    diff = cv2.absdiff(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY), background)
-    moving = (diff > MOTION_THRESHOLD).astype(np.uint8) * 255
-    # Grow the region a little so the ball's soft (blurred, anti-aliased) edge is kept.
-    return cv2.dilate(moving, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+def is_moving(frame_bgr: np.ndarray, background: np.ndarray, point: tuple[float, float], radius: int = 3) -> bool:
+    """Does the marked spot differ from the still background in this frame (i.e. is it the moving ball)?"""
+    h, w = frame_bgr.shape[:2]
+    disc = np.zeros((h, w), np.uint8)
+    cv2.circle(disc, (int(round(point[0])), int(round(point[1]))), radius, 255, -1)
+    diff = cv2.absdiff(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY), background)[disc > 0]
+    return len(diff) > 0 and float(np.median(diff)) > MOTION_THRESHOLD
 
 
 def track_ball(
@@ -175,13 +300,24 @@ def track_ball(
     min_area: float = 12.0,
     roi: tuple[int, int, int, int] | None = None,
     use_motion: bool = True,
+    background: np.ndarray | None = None,
+    ref_area: float | None = None,
+    seed: tuple[int, tuple[float, float]] | None = None,
 ) -> TrackResult:
     """Track the ball through a video.
 
     roi: optional (x, y, w, h) in pixels; only that region is searched.
-    use_motion: only accept pixels that differ from the static background.
+    use_motion: only accept blobs that differ from the static background
+    (computed here unless passed in).
+    ref_area: the ball's blob area where it was clicked (see blob_area_at).
+    seed: (frame index, (x, y)) of the student's ball mark. If given, the ball
+    is followed from there (link_from_seed); otherwise each frame takes its
+    best candidate on its own.
     """
-    background = static_background(video) if use_motion else None
+    if use_motion and background is None:
+        background = static_background(video)
+    if not use_motion:
+        background = None
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         raise ValueError(f"cannot open video {video}")
@@ -191,31 +327,42 @@ def track_ball(
             raise ValueError("video has no usable frame rate")
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        xs, ys, areas = [], [], []
+        per_frame: list[list[Blob]] = []
         while True:
             ok, frame = cap.read()
             if not ok:
                 break
             mask = color_mask(frame, color)
+            motion = None
             if background is not None and background.shape == mask.shape:
-                mask &= motion_mask(frame, background)
+                motion = cv2.absdiff(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), background)
+                # Cut the ball out of anything of a similar colour behind it (a white
+                # ball against a light wall), keeping its soft blurred edge.
+                mask &= cv2.dilate((motion > MOTION_THRESHOLD).astype(np.uint8) * 255, _GROW)
             ox = oy = 0
             if roi is not None:
                 ox, oy, w, h = roi
                 mask = mask[oy : oy + h, ox : ox + w]
-            hit = find_ball(mask, min_area)
-            if hit is None:
-                xs.append(np.nan), ys.append(np.nan), areas.append(0.0)
-            else:
-                xs.append(hit[0] + ox), ys.append(hit[1] + oy), areas.append(hit[2])
+                motion = motion[oy : oy + h, ox : ox + w] if motion is not None else None
+            per_frame.append([(x + ox, y + oy, a) for x, y, a in find_candidates(mask, min_area, motion, ref_area)])
     finally:
         cap.release()
 
-    if not xs:
+    if not per_frame:
         raise ValueError("video contains no readable frames")
-    n = len(xs)
-    x_px, y_px, area_px = np.array(xs), np.array(ys), np.array(areas)
+    n = len(per_frame)
     notes = []
+    chosen = None
+    if seed is not None:
+        radius = math.sqrt(ref_area / math.pi) if ref_area else 5.0
+        chosen = link_from_seed(per_frame, seed[0], seed[1], radius, max_step_px=0.15 * max(width, height))
+        if chosen is None:
+            notes.append("No moving ball was found at the ball mark; each frame took its best match instead.")
+    if chosen is None:
+        chosen = [c[0] if c else None for c in per_frame]
+    x_px = np.array([b[0] if b else np.nan for b in chosen])
+    y_px = np.array([b[1] if b else np.nan for b in chosen])
+    area_px = np.array([b[2] if b else 0.0 for b in chosen])
     if dropped := reject_specks(x_px, y_px, area_px):
         notes.append(f"Ignored {dropped} frame(s) where only a small speck of the ball's colour was found.")
     return TrackResult(

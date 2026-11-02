@@ -129,7 +129,15 @@ def test_measure_rejects_ball_mark_on_background(known_video):
     body = marks_from(truth, ball={"x": 900, "y": 40})  # plain wall
     r = client.post(f"/api/videos/{video_id}/measure", json=body)
     assert r.status_code == 422
-    assert "coloured" in r.json()["detail"]
+    assert "doesn't move" in r.json()["detail"]
+
+
+def test_measure_rejects_ball_mark_on_a_dark_static_object(known_video):
+    video_id, _, truth = known_video
+    ox, oy = truth.origin_px  # the grey floor: neither coloured nor bright
+    r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, ball={"x": ox + 150, "y": oy + 12}))
+    assert r.status_code == 422
+    assert "coloured or bright" in r.json()["detail"]
 
 
 def test_measure_rejects_degenerate_ruler(known_video):
@@ -179,3 +187,33 @@ def test_old_uploads_are_removed(upload_dir):
     os.utime(old, (two_days_ago, two_days_ago))
     assert videos.remove_old(24 * 3600) == 1
     assert not old.exists() and new.exists()
+
+
+def test_ball_moving_right_to_left(upload_dir):
+    """The same throw filmed from the other side: mirror the video and the marks."""
+    cfg = SceneConfig(v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=8)
+    truth = generate(cfg, upload_dir / "src.mp4")
+    video_id = uuid.uuid4().hex
+    cap = cv2.VideoCapture(str(upload_dir / "src.mp4"))
+    out = cv2.VideoWriter(str(upload_dir / f"{video_id}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        out.write(cv2.flip(f, 1))
+    cap.release()
+    out.release()
+
+    def mirror(p):
+        return {"x": cfg.width - 1 - p["x"], "y": p["y"]}
+
+    body = marks_from(truth)
+    for key in ("ball", "ruler_a", "ruler_b", "table_edge", "floor"):
+        body[key] = mirror(body[key])
+    m = client.post(f"/api/videos/{video_id}/measure", json=body).json()
+    fit = m["fit"]
+    assert fit is not None, m["fit_error"]
+    assert any("right to left" in n for n in fit["notes"])
+    for name, true in (("g", cfg.g), ("v0", cfg.v0)):
+        assert abs(fit[name]["value"] - true) < 3 * fit[name]["sigma"]
+    assert fit["landing_x"]["value"] > 0

@@ -204,3 +204,30 @@ def test_short_tracking_gaps_stay_inside_one_flight():
     x[gap] = y[gap] = np.nan
     idx = flight_indices(x, y, R)
     assert idx[0] == np.flatnonzero(in_flight)[0] and len(idx) >= in_flight.sum() - 5
+
+
+def test_reflection_below_the_floor_is_not_flight():
+    """A shiny floor: after landing, the tracker follows the ball's mirror image,
+    which seems to keep falling through the floor along the same parabola."""
+    t, x, y, in_flight = path(noise=0.0003, post=0.1)
+    tau = t - 0.15
+    after = tau > math.sqrt(2 * H / G)
+    y = np.where(after, H + R - 0.5 * G * tau**2, y)  # continues below the floor
+    f = fit(t, x, y)
+    used_y = y[f.frames_used]
+    assert used_y.min() > -R  # nothing more than a radius below the floor is fitted
+    assert any("below the marked floor" in n for n in f.notes)
+    assert abs(f.g.value - G) < 3 * f.g.sigma
+
+
+def test_low_point_just_after_a_bounce_is_not_a_landing():
+    """The flight starts just after a bounce, low and rising: that low point is
+    the start of the flight, not where it lands."""
+    t, x, y, in_flight = path(noise=0.0003, pre=0.0, post=0.0)
+    tau = t - 0.0
+    vy0 = 1.2  # leaves the floor upwards after a bounce
+    y = R + 0.02 + vy0 * tau - 0.5 * G * tau**2
+    keep = y > R
+    x, y = np.where(keep, x, np.nan), np.where(keep, y, np.nan)
+    f = fit(t, x, y)
+    assert f.frames_used[0] == np.flatnonzero(keep & (x > 0))[0]

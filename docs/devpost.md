@@ -78,6 +78,16 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
   shorter) and called flagged checks "consistent". Rather than trust a bigger model, we moved facts into code:
   directions in words, candidate causes, the "likely" rule and a summary written by code. The model now ranks and
   explains rather than deciding.
+- **Real footage is messy.** Synthetic videos passed, so we ran real third-party lab videos. They broke things
+  synthetic video never could:
+  - orange cardboard posts and their reflections were tracked as the ball;
+  - a shiny floor's mirror image seemed to fall on through the floor;
+  - a swaying white rod beat a white ball;
+  - two identical balls made the tracker swap between them;
+  - a scale stated as ±0.1 m was treated as ±0.5 mm, turning standard gravity into a false 6.7σ "disagreement".
+
+  Each became a fix with a test: only moving blobs of the clicked ball's size count; the ball is followed from
+  the student's click; points below the floor are rejected; and the ruler's uncertainty is an input.
 - **What counts as flight.** The fit must use only free-flight frames: not rolling on the table, not bouncing on
   the floor, and not mis-detections. The fit also rejects outliers and reports which frames it ignored.
 

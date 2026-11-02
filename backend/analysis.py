@@ -77,43 +77,65 @@ def ball_radius_from_area(area_px: np.ndarray, m_per_px: float) -> float:
     return math.sqrt(np.percentile(areas, 25) / math.pi) * m_per_px
 
 
+def travel_direction(x: np.ndarray) -> int:
+    """+1 if the ball mostly moves towards +x across the video, -1 if towards -x."""
+    found = np.asarray(x, float)
+    found = found[~np.isnan(found)]
+    if len(found) < 2:
+        return 1
+    return -1 if np.median(np.diff(found)) < 0 else 1
+
+
 def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float) -> np.ndarray:
     """Frames where the ball is in free flight.
 
-    Flight starts at the first frame past the table edge (x > 0) and ends
-    before the ball first comes within half a radius of its floor level. The
-    lowest point only counts as the floor if the ball is seen to land there:
-    it stays near that level for 3+ frames (rolling) or rises again after it
-    (a bounce). If it leaves the view while falling, every frame past the edge
-    counts. The flight is the first continuous run of such frames (gaps of up
-    to MAX_GAP_FRAMES missing frames); later runs (bounces) and stray
+    Flight starts at the first frame past the table edge (x > 0). After the
+    highest point it ends at the landing, whichever shows first:
+    - the ball reaches the marked floor (centre under 1.5 radii above it; it
+      touches at one radius), or
+    - the ball stops falling: once clearly descending, its descent suddenly
+      slows by more than half (rolling) or reverses (a bounce). This catches
+      the landing even when the floor looks tilted (a rotated camera).
+    A low point while still rising (just after a bounce) is part of the flight.
+    The flight is the first continuous run of such frames (gaps of up to
+    MAX_GAP_FRAMES missing frames); later runs (bounces, rolling) and stray
     detections elsewhere in the video are not part of it.
     """
     found = np.flatnonzero(~np.isnan(x) & ~np.isnan(y))
     past_edge = found[x[found] > 0]
     if len(past_edge) == 0:
         raise AnalysisError("The ball is never seen past the marked table edge. Check the 'Table edge' mark.")
-    ys = y[past_edge]
-    lowest = int(np.argmin(ys))
-    contact = ys[lowest] + max(0.5 * ball_radius_m, 0.005)
-    landed = np.sum(ys <= contact) >= 3 or np.any(ys[lowest:] > contact)
-    if not landed:
-        contact = -math.inf
+    apex_frame = past_edge[int(np.argmax(y[past_edge]))]
+    contact = max(1.5 * ball_radius_m, ball_radius_m + 0.005)
+    falling = 0.25 * max(ball_radius_m, 0.004)  # m per frame: clearly descending
 
-    # Runs of consecutive in-flight frames: any other detection (on the table,
-    # on the floor) or a long gap ends a run. The flight is the first run long
-    # enough to fit; anything later is a bounce or a stray detection.
     runs: list[list[int]] = []
     current: list[int] = []
-    for i in found:
-        if x[i] > 0 and y[i] > contact:
-            if current and i - current[-1] > MAX_GAP_FRAMES + 1:
+    last_dy: float | None = None  # vertical step per frame between the run's last two frames
+    for n, i in enumerate(found):
+        in_flight = x[i] > 0 and (i < apex_frame or y[i] > contact)
+        if in_flight and current:
+            j = current[-1]
+            dy = (y[i] - y[j]) / (i - j)
+            landed = i > apex_frame and last_dy is not None and last_dy < -falling and dy > 0.5 * last_dy
+            if landed and n + 1 < len(found):
+                # A real landing persists. If the next frame is back on the falling
+                # path, this one was a glitch (a mis-detection): keep it in the
+                # flight so the fit's outlier check removes and reports it.
+                k = found[n + 1]
+                if (y[k] - y[j]) / (k - j) <= 0.5 * last_dy and k - j <= MAX_GAP_FRAMES + 1:
+                    current.append(i)
+                    continue
+            if i - j > MAX_GAP_FRAMES + 1 or landed:
                 runs.append(current)
-                current = []
+                current, last_dy = [], None
+            else:
+                last_dy = dy
+        if in_flight:
             current.append(i)
         elif current:
             runs.append(current)
-            current = []
+            current, last_dy = [], None
     if current:
         runs.append(current)
     long_enough = [r for r in runs if len(r) >= MIN_FLIGHT_POINTS]
@@ -151,8 +173,18 @@ def fit_flight(
 ) -> FlightFit:
     """Fit the in-flight part of a measured path. Positions in metres, y up, NaN where not found."""
     t, x, y = (np.asarray(a, float) for a in (t, x, y))
-    idx = flight_indices(x, y, ball_radius_m)
     notes: list[str] = []
+    # The ball's centre is never far below the floor. A point there is a
+    # reflection in a shiny floor (whose mirror image seems to fall on through
+    # the floor) or a bounce nearer the camera seen in perspective.
+    below = ~np.isnan(y) & (y < -max(ball_radius_m, 0.01))
+    if below.any():
+        x, y = np.where(below, np.nan, x), np.where(below, np.nan, y)
+        notes.append(
+            f"Ignored {int(below.sum())} frame(s) where the tracked point is below the marked floor "
+            "(a reflection, or a bounce nearer the camera)."
+        )
+    idx = flight_indices(x, y, ball_radius_m)
     if len(idx) < MIN_FLIGHT_POINTS:
         raise AnalysisError(
             f"Only {len(idx)} frames show the ball in flight; at least {MIN_FLIGHT_POINTS} are needed. "

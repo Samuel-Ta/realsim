@@ -30,6 +30,11 @@ RealSim's measurement contains them.
   (covariance scaled by the real scatter), ruler calibration (propagated click and length errors) and the marked
   origin. Repeat trials are combined without hiding their spread; with one trial, RealSim says the spread is
   unknown.
+- **Tested on real footage too.** Third-party lab videos (see `samples/internet/README.md`) drove the tracker's
+  defences: only moving blobs count (fixed objects of the ball's colour are ignored), blobs must be about the
+  size of the clicked ball, the ball is followed from the click so a second ball or a hand doesn't steal the
+  track, reflections below the floor are ignored, white balls and right-to-left throws work, and the scale's own
+  uncertainty is an input. On a real tennis-ball video with a stated scale of 2.7 ± 0.1 m, g = 9.57 ± 0.36 m/s².
 - **Checked against known answers.** Synthetic videos of a ball on an exact parabola (with noise, motion blur and
   compression) go through the whole pipeline. g, v₀, launch height and landing point are recovered within the
   reported uncertainty, and over 300 noisy repeats the truth falls within 1σ about 68% of the time and within 2σ

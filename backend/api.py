@@ -36,7 +36,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import color_from_sample, track_ball
+from tracking import blob_area_at, color_from_sample, is_moving, static_background, track_ball
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -176,6 +176,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
     try:
         frame = videos.read_frame(video_id, req.frame_index)
         color = color_from_sample(frame, _xy(req.ball))
+        background = static_background(videos.path_for(video_id))
+        if background is not None and not is_moving(frame, background, _xy(req.ball)):
+            raise ValueError(
+                "The ball mark is on something that doesn't move during the video. "
+                "Click the middle of the ball in a frame where it is moving."
+            )
         origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
         cal = Calibration.from_ruler(
             _xy(req.ruler_a),
@@ -185,7 +191,13 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             length_sigma_m=req.ruler_sigma_m,
             click_sigma_px=req.click_sigma_px,
         )
-        track = track_ball(videos.path_for(video_id), color)
+        track = track_ball(
+            videos.path_for(video_id),
+            color,
+            background=background,
+            ref_area=blob_area_at(frame, color, _xy(req.ball)),
+            seed=(req.frame_index, _xy(req.ball)),
+        )
     except videos.VideoError as e:
         raise _video_error(e) from e
     except ValueError as e:
@@ -197,6 +209,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             detail="The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background.",
         )
     x, y = cal.to_world(track.x_px, track.y_px)
+    # Measure distances in the direction the ball travels, so a throw filmed
+    # from the other side (moving right to left) works the same way.
+    direction_notes = []
+    if analysis.travel_direction(x) < 0:
+        x = -x
+        direction_notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
     h, h_sigma = cal.length_m(_xy(req.table_edge), origin)
     table_height = ValueWithSigma(value=h, sigma=h_sigma)
 
@@ -212,7 +230,7 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             ball_radius_m=analysis.ball_radius_from_area(track.area_px, cal.m_per_px),
         )
         fit = FlightFit(
-            **{**asdict(f), "notes": track.notes + f.notes},
+            **{**asdict(f), "notes": track.notes + direction_notes + f.notes},
             table_height_m=table_height,
             scale_rel_sigma=cal.scale_rel_sigma,
             fps=track.fps,

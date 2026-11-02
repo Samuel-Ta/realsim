@@ -17,3 +17,15 @@ download them into the folders below. `backend/tests/test_real_videos.py` skips 
   at (794, 307) in frame 31.
 - **Limits:** this is a bounce, not a launch off a table, so the horizontal-launch checks don't apply. Whether
   the ball moves in the posts' plane is unknown.
+
+## tracker_mechanics/*.mp4 (Tracker "mechanics_videos.zip")
+
+- **Source:** the Open Source Physics Tracker website, "Sample videos":
+  https://opensourcephysics.github.io/tracker-website/download/mechanics_videos.zip (2.2 MB; the page says 7.3 MB).
+  Unzip the `.mp4` files into `tracker_mechanics/`.
+- **Licence:** none stated for the videos (Tracker itself is GPL). `WhichLandsFirst.mp4` is marked
+  "© 1999 Flashmedia". **Use for local testing only, not in the demo or write-up.**
+- **Used in tests:** `WhichLandsFirst.mp4` (320×240, 30 fps, 15 frames: one ball dropped, one launched
+  horizontally to the left at the same moment) and `BallTossOut.mp4` (634×480, 30 fps: a white ball tossed
+  upwards in front of a white striped rod). No scale is in either shot, so the tests check only scale-free
+  results: which ball is followed, direction of travel, fit scatter and launch angle.
