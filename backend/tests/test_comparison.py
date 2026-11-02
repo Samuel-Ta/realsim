@@ -110,9 +110,16 @@ def test_camera_tilt_flagged():
     assert angle == pytest.approx(4, abs=0.6)
 
 
-def test_low_frame_rate_flagged():
+def test_few_flight_frames_flagged():
+    res = compare(Prediction(table_height_m=0.8, launch_speed_m_s=1.5, g_m_s2=9.81), [measured_trial(fps=20)])
+    c = checks_by_id(res)["frames"]
+    assert c.status == "flag" and "60 fps" in c.detail
+
+
+def test_low_frame_rate_with_enough_points_is_only_advice():
     res = compare(Prediction(table_height_m=0.8, launch_speed_m_s=1.5, g_m_s2=9.81), [measured_trial(fps=30)])
-    assert checks_by_id(res)["frames"].status == "flag"
+    c = checks_by_id(res)["frames"]
+    assert c.status == "ok" and "60 fps" in c.detail
 
 
 def test_several_trials_combine():

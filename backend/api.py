@@ -178,7 +178,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         color = color_from_sample(frame, _xy(req.ball))
         origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
         cal = Calibration.from_ruler(
-            _xy(req.ruler_a), _xy(req.ruler_b), req.ruler_length_m, origin, click_sigma_px=req.click_sigma_px
+            _xy(req.ruler_a),
+            _xy(req.ruler_b),
+            req.ruler_length_m,
+            origin,
+            length_sigma_m=req.ruler_sigma_m,
+            click_sigma_px=req.click_sigma_px,
         )
         track = track_ball(videos.path_for(video_id), color)
     except videos.VideoError as e:
@@ -206,7 +211,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             origin_sigma_m=cal.click_sigma_px * cal.m_per_px,
             ball_radius_m=analysis.ball_radius_from_area(track.area_px, cal.m_per_px),
         )
-        fit = FlightFit(**asdict(f), table_height_m=table_height, scale_rel_sigma=cal.scale_rel_sigma, fps=track.fps)
+        fit = FlightFit(
+            **{**asdict(f), "notes": track.notes + f.notes},
+            table_height_m=table_height,
+            scale_rel_sigma=cal.scale_rel_sigma,
+            fps=track.fps,
+        )
     except analysis.AnalysisError as e:
         fit_error = str(e)
         found, total = int(track.found.sum()), len(track.t)

@@ -25,6 +25,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
   const [ballFrame, setBallFrame] = useState(0)
   const [marks, setMarks] = useState<Partial<Record<MarkKey, Point>>>({})
   const [rulerLength, setRulerLength] = useState('0.50')
+  const [rulerSigma, setRulerSigma] = useState('0.0005')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,7 +33,8 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
   const measured = trial?.m ?? null
   const active = STEPS.find((s) => !marks[s.key]) ?? null
   const length = Number(rulerLength)
-  const ready = !active && length > 0
+  const sigma = Number(rulerSigma)
+  const ready = !active && length > 0 && sigma > 0
 
   const load = async (get: () => Promise<VideoInfo>, label: string) => {
     setBusy(label)
@@ -42,6 +44,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
       setVideo(v)
       setMarks({})
       setRulerLength('0.50')
+      setRulerSigma('0.0005')
       // Start mid-video: the ball is usually in flight there, which makes it easy to mark.
       const mid = Math.floor(v.frame_count / 3)
       setFrame(mid)
@@ -75,7 +78,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
     setError(null)
     try {
       const m = marks as Record<MarkKey, Point>
-      onMeasured(video.video_id, await measureVideo(video.video_id, { ...m, frame_index: ballFrame, ruler_length_m: length }))
+      onMeasured(video.video_id, await measureVideo(video.video_id, { ...m, frame_index: ballFrame, ruler_length_m: length, ruler_sigma_m: sigma }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -182,6 +185,24 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
                   />
                   <span>m</span>
                 </div>
+              </div>
+              <div className="param">
+                <label htmlFor="ruler-sigma">± uncertainty of that length</label>
+                <div className="input-unit">
+                  <input
+                    id="ruler-sigma"
+                    type="number"
+                    step="0.0005"
+                    min="0"
+                    value={rulerSigma}
+                    onChange={(e) => {
+                      setRulerSigma(e.target.value)
+                      if (video) onMeasured(video.video_id, null)
+                    }}
+                  />
+                  <span>m</span>
+                </div>
+                <p className="small muted">0.0005 m for a metre stick. Use the stated uncertainty for a scale given in a video.</p>
               </div>
               <div className="row">
                 <button type="button" className="primary" disabled={!ready || !!busy} onClick={run}>

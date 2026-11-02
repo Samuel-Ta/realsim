@@ -1,6 +1,8 @@
 """Find the ball in every frame of a video by colour.
 
-Per frame: BGR -> HSV, keep pixels inside the ball's colour range, remove
+Per frame: BGR -> HSV, keep pixels inside the ball's colour range that also
+differ from the static background (the per-pixel median of frames sampled
+across the video), so fixed objects of a similar colour never count. Remove
 specks with a morphological opening, take the largest remaining blob and
 report its centroid (sub-pixel, from contour moments). Results stay in pixel
 coordinates (y down); calibration.py converts to metres.
@@ -36,6 +38,27 @@ PRESETS: dict[str, ColorRange] = {
     "pink": ColorRange((150, 80, 110), (172, 255, 255)),
     "red": ColorRange((170, 120, 90), (6, 255, 255)),
 }
+
+
+BACKGROUND_SAMPLES = 25  # frames sampled across the video for the static background
+MOTION_THRESHOLD = 20  # grey levels a pixel must differ from the background to count as moving
+SPECK_FRACTION = 0.3  # blobs below this fraction of the ball's typical area are not the ball
+
+
+def reject_specks(x: np.ndarray, y: np.ndarray, area: np.ndarray, fraction: float = SPECK_FRACTION) -> int:
+    """Drop detections far smaller than the ball's typical (median) area, in place.
+
+    When the ball is out of view, the largest blob of its colour is often a
+    small speck elsewhere in the scene. Returns how many frames were dropped.
+    """
+    found = area > 0
+    if found.sum() < 3:
+        return 0
+    small = found & (area < fraction * np.median(area[found]))
+    x[small] = np.nan
+    y[small] = np.nan
+    area[small] = 0
+    return int(small.sum())
 
 
 @dataclass
@@ -112,16 +135,53 @@ def find_ball(mask: np.ndarray, min_area: float = 12.0) -> tuple[float, float, f
     return m["m10"] / m["m00"], m["m01"] / m["m00"], best_area
 
 
+def static_background(video: str | Path, samples: int = BACKGROUND_SAMPLES) -> np.ndarray | None:
+    """Per-pixel median (greyscale) of frames spread across the video.
+
+    A moving ball is somewhere else in most samples, so it vanishes from the
+    median; posts, tables and marks on the floor remain.
+    """
+    cap = cv2.VideoCapture(str(video))
+    try:
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        step = max(1, n // samples) if n > 0 else 1
+        greys, i = [], 0
+        while True:
+            ok = cap.grab()
+            if not ok:
+                break
+            if i % step == 0:
+                ok, frame = cap.retrieve()
+                if ok:
+                    greys.append(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+            i += 1
+    finally:
+        cap.release()
+    if len(greys) < 5:
+        return None
+    return np.median(np.stack(greys), axis=0).astype(np.uint8)
+
+
+def motion_mask(frame_bgr: np.ndarray, background: np.ndarray) -> np.ndarray:
+    diff = cv2.absdiff(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY), background)
+    moving = (diff > MOTION_THRESHOLD).astype(np.uint8) * 255
+    # Grow the region a little so the ball's soft (blurred, anti-aliased) edge is kept.
+    return cv2.dilate(moving, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)))
+
+
 def track_ball(
     video: str | Path,
     color: ColorRange = PRESETS["orange"],
     min_area: float = 12.0,
     roi: tuple[int, int, int, int] | None = None,
+    use_motion: bool = True,
 ) -> TrackResult:
     """Track the ball through a video.
 
     roi: optional (x, y, w, h) in pixels; only that region is searched.
+    use_motion: only accept pixels that differ from the static background.
     """
+    background = static_background(video) if use_motion else None
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         raise ValueError(f"cannot open video {video}")
@@ -136,11 +196,14 @@ def track_ball(
             ok, frame = cap.read()
             if not ok:
                 break
+            mask = color_mask(frame, color)
+            if background is not None and background.shape == mask.shape:
+                mask &= motion_mask(frame, background)
             ox = oy = 0
             if roi is not None:
                 ox, oy, w, h = roi
-                frame = frame[oy : oy + h, ox : ox + w]
-            hit = find_ball(color_mask(frame, color), min_area)
+                mask = mask[oy : oy + h, ox : ox + w]
+            hit = find_ball(mask, min_area)
             if hit is None:
                 xs.append(np.nan), ys.append(np.nan), areas.append(0.0)
             else:
@@ -151,12 +214,17 @@ def track_ball(
     if not xs:
         raise ValueError("video contains no readable frames")
     n = len(xs)
+    x_px, y_px, area_px = np.array(xs), np.array(ys), np.array(areas)
+    notes = []
+    if dropped := reject_specks(x_px, y_px, area_px):
+        notes.append(f"Ignored {dropped} frame(s) where only a small speck of the ball's colour was found.")
     return TrackResult(
         fps=fps,
         width=width,
         height=height,
         t=np.arange(n) / fps,
-        x_px=np.array(xs),
-        y_px=np.array(ys),
-        area_px=np.array(areas),
+        x_px=x_px,
+        y_px=y_px,
+        area_px=area_px,
+        notes=notes,
     )

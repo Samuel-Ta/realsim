@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from tracking import PRESETS, ColorRange, color_from_sample, color_mask, find_ball
+from tracking import PRESETS, ColorRange, color_from_sample, color_mask, find_ball, track_ball
 
 
 def frame_with(*circles, size=(240, 320)):
@@ -77,3 +77,38 @@ def test_color_from_sample_red_wraps():
 def test_color_from_sample_rejects_grey_spot():
     with pytest.raises(ValueError, match="coloured"):
         color_from_sample(frame_with(), (50, 50))
+
+
+def test_specks_are_not_the_ball():
+    from tracking import reject_specks
+
+    area = np.array([0, 18, 90, 85, 100, 95, 20, 0, 88], float)
+    x = np.where(area > 0, np.arange(9.0), np.nan)
+    y = x.copy()
+    assert reject_specks(x, y, area) == 2
+    assert np.isnan(x[[1, 6]]).all() and not np.isnan(x[[2, 3, 4, 5, 8]]).any()
+    assert area[1] == area[6] == 0
+
+
+def test_static_objects_of_the_ball_colour_are_ignored(tmp_path):
+    """A fixed orange patch bigger than the ball (a post, a sticker) must not be tracked."""
+    from synthetic import SceneConfig, generate
+
+    cfg = SceneConfig(noise_sigma=4)
+    truth = generate(cfg, tmp_path / "v.mp4")
+    cap = cv2.VideoCapture(str(tmp_path / "v.mp4"))
+    out = cv2.VideoWriter(str(tmp_path / "p.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        cv2.rectangle(f, (880, 40), (930, 120), (0, 130, 255), -1)  # same colour as the ball, never moves
+        out.write(f)
+    cap.release()
+    out.release()
+
+    with_motion = track_ball(tmp_path / "p.mp4")
+    without = track_ball(tmp_path / "p.mp4", use_motion=False)
+    tx = np.array([f["x_px"] for f in truth.frames])
+    assert np.nanmax(np.abs(with_motion.x_px - tx)) < 2  # always the ball
+    assert np.nanmax(np.abs(without.x_px - tx)) > 100  # the patch wins without the motion check

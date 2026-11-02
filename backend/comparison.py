@@ -106,6 +106,8 @@ def direct_evidence_ids(comp: "CompareResponse") -> set[str]:
     return {r.id for r in comp.rows if r.verdict == "differs"} | {c.id for c in comp.checks if c.status == "flag"}
 
 AGREE_Z, MARGINAL_Z = 2.0, 3.0
+MAX_GOOD_RMS_PX = 2.0  # tracked points further than this from the fit, on average, get flagged
+MIN_GOOD_POINTS = 10
 
 
 def verdict(z: float) -> str:
@@ -272,14 +274,16 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
         )
     )
 
+    # About 1 px of scatter is normal for real, compressed phone video; clean
+    # synthetic video gives ~0.15 px.
     rms = max(t.residual_rms_px for t in trials)
     checks.append(
         Check(
             id="fit_quality",
-            status="flag" if rms > 1.0 else "ok",
+            status="flag" if rms > MAX_GOOD_RMS_PX else "ok",
             title="Fit quality",
             detail=f"Tracked points lie on average {rms:.2f} px from the fitted parabola"
-            + (" — more scatter than clean tracking gives (mis-detections, blur, rolling shutter)." if rms > 1.0 else "."),
+            + (" — more scatter than clean tracking gives (mis-detections, blur, rolling shutter)." if rms > MAX_GOOD_RMS_PX else "."),
         )
     )
 
@@ -288,10 +292,11 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
     checks.append(
         Check(
             id="frames",
-            status="flag" if pts < 10 or fps < 50 else "ok",
+            status="flag" if pts < MIN_GOOD_POINTS else "ok",
             title="Frames in flight",
             detail=f"{pts} in-flight frames at {fps:.0f} fps"
-            + (" — few points; filming at 60 fps or more would tighten the fit." if pts < 10 or fps < 50 else "."),
+            + (" — few points for a precise fit." if pts < MIN_GOOD_POINTS else ".")
+            + (" Filming at 60 fps or more would give more points." if fps < 50 else ""),
         )
     )
 

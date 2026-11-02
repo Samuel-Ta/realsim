@@ -185,3 +185,22 @@ def test_combine_inconsistent_trials_uses_the_spread():
     c = combine_trials(es)
     assert c.sigma == pytest.approx(np.std([9.2, 9.9, 9.5, 10.2], ddof=1) / 2)
     assert c.chi2_dof > 3 and "disagree" in c.note
+
+
+def test_stray_detection_far_from_the_flight_is_not_flight():
+    """A stray detection past the edge, well before the throw, must not join the flight."""
+    t, x, y, in_flight = path(noise=0)
+    x, y = x.copy(), y.copy()
+    x[0], y[0] = 0.9, 0.7  # a speck on the far side of the scene in frame 0
+    idx = flight_indices(x, y, R)
+    assert 0 not in idx
+    assert in_flight[idx].all()
+
+
+def test_short_tracking_gaps_stay_inside_one_flight():
+    t, x, y, in_flight = path(noise=0)
+    x, y = x.copy(), y.copy()
+    gap = np.flatnonzero(in_flight)[8:11]  # three missing frames mid-flight
+    x[gap] = y[gap] = np.nan
+    idx = flight_indices(x, y, R)
+    assert idx[0] == np.flatnonzero(in_flight)[0] and len(idx) >= in_flight.sum() - 5

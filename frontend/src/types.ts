@@ -87,6 +87,7 @@ export type MarkKey = 'ball' | 'ruler_a' | 'ruler_b' | 'table_edge' | 'floor'
 export interface MeasureRequest extends Record<MarkKey, Point> {
   frame_index: number
   ruler_length_m: number
+  ruler_sigma_m: number // 1-sigma uncertainty of the ruler length
 }
 
 export interface MeasureResponse {

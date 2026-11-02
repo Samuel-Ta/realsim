@@ -26,6 +26,7 @@ import numpy as np
 from scipy.optimize import curve_fit
 
 MIN_FLIGHT_POINTS = 6
+MAX_GAP_FRAMES = 3  # missing frames tolerated inside one flight
 MC_SAMPLES = 4000
 
 
@@ -84,7 +85,9 @@ def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float) -> np.nda
     lowest point only counts as the floor if the ball is seen to land there:
     it stays near that level for 3+ frames (rolling) or rises again after it
     (a bounce). If it leaves the view while falling, every frame past the edge
-    counts. Frames after the first floor contact are never used.
+    counts. The flight is the first continuous run of such frames (gaps of up
+    to MAX_GAP_FRAMES missing frames); later runs (bounces) and stray
+    detections elsewhere in the video are not part of it.
     """
     found = np.flatnonzero(~np.isnan(x) & ~np.isnan(y))
     past_edge = found[x[found] > 0]
@@ -97,12 +100,24 @@ def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float) -> np.nda
     if not landed:
         contact = -math.inf
 
-    flight = []
-    for i in past_edge:
-        if y[i] <= contact:
-            break
-        flight.append(i)
-    return np.array(flight, int)
+    # Runs of consecutive in-flight frames: any other detection (on the table,
+    # on the floor) or a long gap ends a run. The flight is the first run long
+    # enough to fit; anything later is a bounce or a stray detection.
+    runs: list[list[int]] = []
+    current: list[int] = []
+    for i in found:
+        if x[i] > 0 and y[i] > contact:
+            if current and i - current[-1] > MAX_GAP_FRAMES + 1:
+                runs.append(current)
+                current = []
+            current.append(i)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    long_enough = [r for r in runs if len(r) >= MIN_FLIGHT_POINTS]
+    return np.array(long_enough[0] if long_enough else max(runs, key=len, default=[]), int)
 
 
 def _lin(tau, a, b):
@@ -146,19 +161,27 @@ def fit_flight(
 
     t_mid, tau, px, cx, py, cy = _fit(t[idx], x[idx], y[idx])
 
-    # One pass of outlier rejection: a point far off the fitted path is almost
-    # always a mis-detection (a hand, a reflection), not physics.
-    rx = x[idx] - _lin(tau, *px)
-    ry = y[idx] - _para(tau, *py)
-    dev = np.hypot(rx, ry)
-    robust = 1.4826 * np.median(np.abs(np.concatenate([rx, ry])))
-    bad = dev > max(5 * robust * math.sqrt(2), 3 * m_per_px)
+    # Outlier rejection, one point at a time with a refit after each: a point
+    # far off the fitted path is almost always a mis-detection (a hand, a
+    # reflection, the bounce itself), not physics. Removing only the worst
+    # point each time stops a few bad points from bending the fit and hiding
+    # one another. At most a quarter of the points can go.
     rejected: list[int] = []
-    if bad.any() and (~bad).sum() >= MIN_FLIGHT_POINTS:
-        rejected = idx[bad].tolist()
-        idx = idx[~bad]
-        notes.append(f"Ignored {len(rejected)} in-flight frame(s) far off the fitted path (likely mis-detections).")
+    max_rejected = len(idx) // 4
+    while len(rejected) < max_rejected and len(idx) > MIN_FLIGHT_POINTS:
+        rx = x[idx] - _lin(tau, *px)
+        ry = y[idx] - _para(tau, *py)
+        dev = np.hypot(rx, ry)
+        robust = 1.4826 * np.median(np.abs(np.concatenate([rx, ry])))
+        worst = int(np.argmax(dev))
+        if dev[worst] <= max(5 * robust * math.sqrt(2), 3 * m_per_px):
+            break
+        rejected.append(int(idx[worst]))
+        idx = np.delete(idx, worst)
         t_mid, tau, px, cx, py, cy = _fit(t[idx], x[idx], y[idx])
+    if rejected:
+        rejected.sort()
+        notes.append(f"Ignored {len(rejected)} in-flight frame(s) far off the fitted path (likely mis-detections).")
 
     n = len(idx)
     rx = x[idx] - _lin(tau, *px)

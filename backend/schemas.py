@@ -132,6 +132,7 @@ class MeasureRequest(BaseModel):
     ruler_a: Point
     ruler_b: Point
     ruler_length_m: float = Field(gt=0, le=10)
+    ruler_sigma_m: float = Field(default=0.0005, gt=0, le=1, description="1-sigma uncertainty of the ruler length")
     table_edge: Point
     floor: Point
     click_sigma_px: float = Field(default=1.0, ge=0.25, le=10)
