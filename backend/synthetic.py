@@ -45,6 +45,12 @@ class SceneConfig:
     noise_sigma: float = 0.0  # grey levels of Gaussian sensor noise
     blur: float = 0.0  # exposure time as a fraction of the frame interval
     seed: int = 0
+    # A badly placed phone. The scene is rendered side-on, then each frame is
+    # warped by the homography of a camera turned by these angles (degrees).
+    camera_roll: float = 0.0  # rotated about the viewing axis (horizon tilted)
+    camera_pitch: float = 0.0  # looking down (or up) at the scene
+    camera_yaw: float = 0.0  # not side-on: turned towards one end of the path
+    focal_px: float | None = None  # None: 0.9 x frame width, like a phone's main camera
 
 
 @dataclass
@@ -57,9 +63,42 @@ class GroundTruth:
     launch_time: float  # s, when the ball centre passes x = 0
     landing_time: float  # s, when the ball touches the floor
     frames: list[dict] = field(default_factory=list)  # t, x_m, y_m, x_px, y_px, phase
+    homography: list[list[float]] | None = None  # side-on image -> video, if the camera is turned
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), indent=1))
+
+
+def camera_homography(cfg: SceneConfig) -> np.ndarray | None:
+    """Homography from the side-on image to what a turned camera sees, or None.
+
+    H = T K R K^-1 S: shrink the side-on image a little (S) so the warped
+    scene stays in frame, turn the camera (R about its own axes, K the
+    intrinsics), then shift so the scene's centre stays at the image centre (T).
+    Any view of a plane is a homography of any other, so this is a true
+    perspective view of the scene.
+    """
+    if not (cfg.camera_roll or cfg.camera_pitch or cfg.camera_yaw):
+        return None
+    cx, cy = cfg.width / 2, cfg.height / 2
+    f = cfg.focal_px or 0.9 * cfg.width
+    K = np.array([[f, 0, cx], [0, f, cy], [0, 0, 1.0]])
+    r, p, y = (math.radians(a) for a in (cfg.camera_roll, cfg.camera_pitch, cfg.camera_yaw))
+    Rz = np.array([[math.cos(r), -math.sin(r), 0], [math.sin(r), math.cos(r), 0], [0, 0, 1]])
+    Rx = np.array([[1, 0, 0], [0, math.cos(p), -math.sin(p)], [0, math.sin(p), math.cos(p)]])
+    Ry = np.array([[math.cos(y), 0, math.sin(y)], [0, 1, 0], [-math.sin(y), 0, math.cos(y)]])
+    S = np.array([[0.85, 0, 0.15 * cx], [0, 0.85, 0.15 * cy], [0, 0, 1.0]])
+    H = K @ Rz @ Rx @ Ry @ np.linalg.inv(K) @ S
+    c = H @ np.array([cx, cy, 1.0])
+    T = np.array([[1, 0, cx - c[0] / c[2]], [0, 1, cy - c[1] / c[2]], [0, 0, 1.0]])
+    return T @ H
+
+
+def _apply(H: np.ndarray | None, pt: tuple[float, float]) -> tuple[float, float]:
+    if H is None:
+        return pt
+    v = H @ np.array([pt[0], pt[1], 1.0])
+    return float(v[0] / v[2]), float(v[1] / v[2])
 
 
 def ball_centre(cfg: SceneConfig, t: float) -> tuple[float, float, str]:
@@ -102,6 +141,7 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     ruler_y0 = 0.04
     ruler_px = (to_px(ruler_x, ruler_y0), to_px(ruler_x, ruler_y0 + cfg.ruler_length))
 
+    H = camera_homography(cfg)
     writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
     if not writer.isOpened():
         raise RuntimeError(f"cannot open video writer for {out_path}")
@@ -127,24 +167,27 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
             coverage += mask.astype(np.float32) / (255.0 * samples)
         a = coverage[..., None]
         img = background * (1 - a) + ball * a
+        if H is not None:
+            img = cv2.warpPerspective(img, H, (cfg.width, cfg.height), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         if cfg.noise_sigma > 0:
             img = img + rng.normal(0, cfg.noise_sigma, img.shape)
         writer.write(np.clip(img, 0, 255).astype(np.uint8))
 
         x, y, phase = ball_centre(cfg, t)
-        px, py = to_px(x, y)
+        px, py = _apply(H, to_px(x, y))
         frames.append(dict(t=k * dt, x_m=x, y_m=y, x_px=px, y_px=py, phase=phase))
     writer.release()
 
     return GroundTruth(
         config=asdict(cfg),
         px_per_m=s,
-        origin_px=to_px(0, 0),
-        table_edge_px=to_px(0, cfg.h),
-        ruler_px=ruler_px,
+        origin_px=_apply(H, to_px(0, 0)),
+        table_edge_px=_apply(H, to_px(0, cfg.h)),
+        ruler_px=(_apply(H, ruler_px[0]), _apply(H, ruler_px[1])),
         launch_time=cfg.pre_launch - t_start,
         landing_time=cfg.pre_launch - t_start + t_flight,
         frames=frames,
+        homography=H.tolist() if H is not None else None,
     )
 
 
