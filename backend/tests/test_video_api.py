@@ -148,9 +148,11 @@ def test_measure_rejects_degenerate_ruler(known_video):
 
 
 def test_samples_vary_like_real_repeats_and_state_their_truth(upload_dir):
-    a, b = (client.post("/api/videos/sample").json() for _ in range(2))
-    assert a["truth"]["v0"] != b["truth"]["v0"]
-    for s in (a, b):
+    samples = [client.post("/api/videos/sample").json() for _ in range(3)]
+    # Speeds are random to 1 mm/s, so two can coincide by chance; three can't all.
+    assert len({s["truth"]["v0"] for s in samples}) > 1
+    a = samples[0]
+    for s in samples:
         assert s["synthetic"] is True
         assert s["truth"]["v0"] == pytest.approx(1.45, rel=0.08)
         assert s["truth"]["g"] == 9.81 and s["truth"]["h"] == 0.78
