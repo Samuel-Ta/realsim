@@ -175,7 +175,7 @@ export default function InvestigatePanel({ request, comparison, llmStatus }: Pro
                 >
                   <input
                     type="text"
-                    placeholder="Ask a follow-up, e.g. “Could the ruler have caused this?”"
+                    placeholder="Ask a follow-up, e.g. “Could my phone's angle have caused this?”"
                     value={question}
                     maxLength={1000}
                     onChange={(e) => setQuestion(e.target.value)}

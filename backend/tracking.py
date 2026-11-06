@@ -82,6 +82,9 @@ class TrackResult:
         return ~np.isnan(self.x_px)
 
 
+MOTION_ONLY = ColorRange((0, 0, 0), (179, 255, 255))
+
+
 def ball_hex(frame_bgr: np.ndarray, point: tuple[float, float], radius: int = 3) -> str:
     """The ball's colour as "#rrggbb": the median of a small disc around the click (for drawing it)."""
     h, w = frame_bgr.shape[:2]
@@ -113,10 +116,9 @@ def color_from_sample(frame_bgr: np.ndarray, point: tuple[float, float], radius:
             # The motion check in track_ball keeps static white things (rulers,
             # walls) out.
             return ColorRange((0, 0, int(max(130, val * 0.75))), (179, int(min(255, max(70, sat + 50))), 255))
-        raise ValueError(
-            "the marked spot is not strongly coloured or bright; click the middle of the ball "
-            "(a brightly coloured or white ball works best)"
-        )
+        # A grey or dark ball: no colour to go on, so anything moving of about its
+        # size counts, followed from the click. MOTION_ONLY is the whole colour cube.
+        return MOTION_ONLY
     lo_h, hi_h = (hue - 10) % 180, (hue + 10) % 180
     return ColorRange((int(lo_h), int(max(60, sat * 0.45)), int(max(50, val * 0.4))), (int(hi_h), 255, 255))
 
@@ -246,9 +248,20 @@ def link_from_seed(
     return out
 
 
-def blob_area_at(frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float]) -> float | None:
-    """Area of the colour blob under (or within a few pixels of) the student's ball mark."""
-    contours, _ = cv2.findContours(color_mask(frame_bgr, color), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+def _moving_only(mask: np.ndarray, motion: np.ndarray) -> np.ndarray:
+    """Cut the ball out of anything of a similar colour behind it (a white ball against
+    a light wall; for a grey ball, the whole picture), keeping its soft blurred edge."""
+    return mask & cv2.dilate((motion > MOTION_THRESHOLD).astype(np.uint8) * 255, _GROW)
+
+
+def blob_area_at(
+    frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float], background: np.ndarray | None = None
+) -> float | None:
+    """Area of the blob under (or within a few pixels of) the student's ball mark."""
+    mask = color_mask(frame_bgr, color)
+    if background is not None and background.shape == mask.shape:
+        mask = _moving_only(mask, cv2.absdiff(cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY), background))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     best, best_dist = None, 6.0
     for c in contours:
         dist = -cv2.pointPolygonTest(c, (float(point[0]), float(point[1])), True)  # <= 0 inside
@@ -344,7 +357,7 @@ def ball_diameters_px(video: str | Path, color: ColorRange, track: TrackResult, 
             x0, x1 = max(0, cx - reach), min(frame.shape[1], cx + reach + 1)
             y0, y1 = max(0, cy - reach), min(frame.shape[0], cy + reach + 1)
             diff = np.linalg.norm(frame[y0:y1, x0:x1].astype(np.float32) - background[y0:y1, x0:x1], axis=2)
-            inside = color_mask(frame, color)[y0:y1, x0:x1] > 0
+            inside = (color_mask(frame, color)[y0:y1, x0:x1] > 0) & (diff > MOTION_THRESHOLD)
             if not inside.any():
                 continue
             contrast = np.percentile(diff[inside], 75)
@@ -414,9 +427,7 @@ def track_ball(
             motion = None
             if background is not None and background.shape == mask.shape:
                 motion = cv2.absdiff(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), background)
-                # Cut the ball out of anything of a similar colour behind it (a white
-                # ball against a light wall), keeping its soft blurred edge.
-                mask &= cv2.dilate((motion > MOTION_THRESHOLD).astype(np.uint8) * 255, _GROW)
+                mask = _moving_only(mask, motion)
             ox = oy = 0
             if roi is not None:
                 ox, oy, w, h = roi

@@ -1,10 +1,12 @@
 """Tracking on hand-drawn frames (no video needed)."""
 
+import math
+
 import cv2
 import numpy as np
 import pytest
 
-from tracking import PRESETS, ColorRange, blob_area_at, color_from_sample, color_mask, find_ball, track_ball
+from tracking import MOTION_ONLY, PRESETS, ColorRange, blob_area_at, color_from_sample, color_mask, find_ball, static_background, track_ball
 
 
 def frame_with(*circles, size=(240, 320)):
@@ -74,9 +76,37 @@ def test_color_from_sample_red_wraps():
     assert find_ball(color_mask(img, color))[:2] == pytest.approx((100, 100), abs=0.3)
 
 
-def test_color_from_sample_rejects_dark_grey_spot():
-    with pytest.raises(ValueError, match="coloured or bright"):
-        color_from_sample(frame_with((50, 50, 10, (90, 90, 90))), (50, 50))
+def test_color_from_sample_dark_grey_spot_means_motion_only():
+    assert color_from_sample(frame_with((50, 50, 10, (90, 90, 90))), (50, 50)) == MOTION_ONLY
+
+
+def test_grey_ball_is_tracked_by_motion_alone(tmp_path):
+    """A dull grey ball, no colour to go on, with a static dark table and ruler in the shot."""
+    import synthetic
+    from synthetic import SceneConfig, generate
+
+    old = synthetic.BALL_BGR
+    synthetic.BALL_BGR = (80, 80, 80)
+    try:
+        truth = generate(SceneConfig(noise_sigma=4, blur=0.3), tmp_path / "g.mp4")
+    finally:
+        synthetic.BALL_BGR = old
+    k = len(truth.frames) // 3
+    point = (truth.frames[k]["x_px"], truth.frames[k]["y_px"])
+    cap = cv2.VideoCapture(str(tmp_path / "g.mp4"))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, k)
+    _, frame = cap.read()
+    cap.release()
+    color = color_from_sample(frame, point)
+    assert color == MOTION_ONLY
+    background = static_background(tmp_path / "g.mp4")
+    ref = blob_area_at(frame, color, point, background)
+    assert ref < 3 * math.pi * (0.02 * truth.px_per_m) ** 2  # the ball, not the whole picture
+    track = track_ball(tmp_path / "g.mp4", color, background=background, ref_area=ref, seed=(k, point))
+    flight = [i for i, f in enumerate(truth.frames) if f["phase"] == "flight"]
+    err = np.hypot(track.x_px[flight] - [truth.frames[i]["x_px"] for i in flight], track.y_px[flight] - [truth.frames[i]["y_px"] for i in flight])
+    assert track.found[flight].mean() > 0.9
+    assert np.nanmax(err) < 3
 
 
 def test_color_from_sample_light_spot_means_brightness_mode():

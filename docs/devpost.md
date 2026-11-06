@@ -20,8 +20,9 @@ RealSim walks a student through four steps:
 1. **Predict.** Type a problem in plain English. An LLM extracts the stated values (table height, launch speed,
    ramp height, g) as structured data; code converts units and draws the predicted trajectory. The student can
    edit any value, and every value shows where it came from (problem, assumed, ramp, edited).
-2. **Record.** Upload a phone video of the experiment with a ruler in the shot, and mark five points with a
-   magnifier: the ball, both ends of the ruler, the table edge and the floor.
+2. **Record.** Upload a phone video, propped up side-on, and mark three points with a magnifier: the ball, the table
+   edge and the floor. Say which ball it is, and its known size gives the scale. A ruler in the shot is optional and
+   makes the result tighter.
 3. **Compare.** RealSim tracks the ball in every frame, calibrates pixels to metres, finds the free-flight frames,
    fits the projectile equations and reports **g** and **v₀** with uncertainties. Each prediction is lined up
    against the measurement with a verdict in σ. Automatic checks flag camera tilt, a launch that isn't horizontal,
@@ -39,7 +40,8 @@ the ramp at … m/s, matching the rolling-sphere model (…σ) and not the slidi
 
 - **Backend:** Python, FastAPI, NumPy, SciPy and OpenCV.
   - Tracking: HSV colour threshold, then morphological cleanup, then the largest blob's sub-pixel centroid.
-  - Calibration: from the ruler's two marked ends, propagating the click and length errors.
+  - Scale: from the ball's known size, or a ruler's two marked ends, each with propagated errors.
+  - Camera: a badly placed phone is undone with a virtual side-on view, found from the ball's own path and size.
   - Fitting: `scipy.optimize.curve_fit` on the in-flight frames, with the covariance scaled by the actual scatter.
   - Derived quantities (launch height, launch angle, landing point): Monte Carlo propagation through the fit,
     calibration and origin errors, giving a full error budget.
@@ -93,14 +95,20 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
   the student's click; points below the floor are rejected; and the ruler's uncertainty is an input.
 - **What counts as flight.** The fit must use only free-flight frames: not rolling on the table, not bouncing on
   the floor, and not mis-detections. The fit also rejects outliers and reports which frames it ignored.
+- **Students don't own a lab.** Asking for a metre stick, a dark backdrop and a tripod would lose most of them. So
+  the ball became the ruler, and a badly placed phone became something to correct. A phone turned 15° from side-on
+  made g read 16% high with a tiny error bar, the worst kind of wrong. Now RealSim rebuilds a side-on view from the
+  ball's path and apparent size, and its uncertainty always includes how well it knows the camera's angle. That
+  honesty costs precision: a ruler reports about 3%, not the 0.6% that silently assumed a perfect camera.
 
 ## Accomplishments that we're proud of
 
-- On synthetic videos, g comes back within its reported uncertainty of about ±0.6% (dominated by the ruler
-  calibration, which RealSim tells the student). Tracking error is about 0.3 px.
+- On synthetic videos, including badly placed phones, g comes back within its reported uncertainty: about ±3% with a
+  ruler, and about ±5–8% with no ruler at all. Tracking error is about 0.3 px.
+- On a real tennis-ball video, with only three clicks and no ruler, g = 10.2 ± 0.8 m/s².
 - The comparison separates "your stated input was wrong" from "the model is wrong". With a wrong stated launch
   speed, the stated-input prediction misses by 26σ; the same model fed the measured inputs agrees to 0.2%.
-- The automatic checks catch a 3° camera tilt and a non-horizontal launch from the fit alone.
+- A rotated phone is corrected, and a non-horizontal launch flagged, from the flight alone.
 
 ## What we learned
 
@@ -111,7 +119,7 @@ that comes from. And an LLM is most useful when code does the deciding and the m
 
 - Ramp launches with a ramp-height mark, so the rolling-vs-sliding comparison is measured end to end.
 - Pendulum and inclined-plane experiments.
-- Lens-distortion correction and a phone-tilt check from the video itself.
+- Lens-distortion correction, and combining several throws to pin down the camera's angle more tightly.
 - A teacher view that collects trials from a whole class.
 
 ## Built with

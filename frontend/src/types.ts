@@ -74,7 +74,7 @@ export interface VideoInfo {
   height: number
   duration_s: number
   synthetic: boolean
-  truth: { g: number; v0: number; h: number } | null // the values a synthetic sample was made with
+  truth: { g: number; v0: number; h: number; ball_diameter: number } | null // the values a synthetic sample was made with
 }
 
 export interface Point {
@@ -84,11 +84,16 @@ export interface Point {
 
 export type MarkKey = 'ball' | 'ruler_a' | 'ruler_b' | 'table_edge' | 'floor'
 
-export interface MeasureRequest extends Record<MarkKey, Point> {
+// The scale comes from either a ruler in the shot or the ball's known size.
+export type MeasureRequest = {
   frame_index: number
-  ruler_length_m: number
-  ruler_sigma_m: number // 1-sigma uncertainty of the ruler length
-}
+  ball: Point
+  table_edge: Point
+  floor: Point
+} & (
+  | { ruler_a: Point; ruler_b: Point; ruler_length_m: number; ruler_sigma_m: number }
+  | { ball_diameter_m: number; ball_diameter_sigma_m: number }
+)
 
 export interface MeasureResponse {
   frames_total: number
@@ -129,6 +134,11 @@ export interface FlightFit {
   frames_used: number[]
   frames_rejected: number[]
   residual_rms_px: number
+  camera_roll_deg: number
+  camera_roll_sigma_deg: number
+  camera_tilt_deg: number
+  camera_angle_precision_deg: number
+  scale_source: 'ruler' | 'ball'
   t_launch: number
   curve_x: number[]
   curve_y: number[]

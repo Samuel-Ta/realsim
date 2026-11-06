@@ -8,11 +8,12 @@ the measured evidence, suggests what might explain the gap and what to try next.
 
 1. **Predict:** type a problem in plain English ("A marble rolls off an 80 cm table at 1.5 m/s…"). An LLM extracts
    the stated values; code converts units and draws the trajectory from the equations of motion.
-2. **Record:** upload a video of the ball leaving the table, with a ruler in the shot. Mark the ball, the ruler's
-   ends, the table edge and the floor (a magnifier helps).
+2. **Record:** upload a phone video of the ball leaving the table. Mark the ball, the table edge and the floor (a
+   magnifier helps), and say which ball it is: its known size gives the scale. A ruler in the shot is optional and
+   makes the result tighter.
 3. **Compare:** RealSim tracks the ball in every frame, converts pixels to metres, fits the flight and reports
    **g** and **v₀** with uncertainties. A table puts each prediction next to the measurement, with a verdict in σ,
-   and automatic checks look for camera tilt, a non-horizontal launch, poor tracking and too few frames. Repeat
+   and automatic checks look at the camera's angle, a non-horizontal launch, poor tracking and too few frames. Repeat
    throws become trials and are combined.
 4. **Investigate:** an AI suggests and ranks possible causes for each disagreement and proposes the next trial;
    follow-up questions are welcome.
@@ -27,7 +28,7 @@ RealSim's measurement contains them.
 - **Prediction and measurement are independent.** They meet only in the comparison step. A prediction fed with
   measured values is labelled "uses measured inputs".
 - **Uncertainty is computed, not assumed.** Each result carries an error budget, combined in quadrature: fit
-  (covariance scaled by the real scatter), ruler calibration (propagated click and length errors) and the marked
+  (covariance scaled by the real scatter), scale (a ruler's propagated click and length errors, or the ball's size), the camera's angle and the marked
   origin. Repeat trials are combined without hiding their spread; with one trial, RealSim says the spread is
   unknown.
 - **Tested on real footage too.** Third-party lab videos (see `samples/internet/README.md`) drove the tracker's
@@ -35,6 +36,9 @@ RealSim's measurement contains them.
   size of the clicked ball, the ball is followed from the click so a second ball or a hand doesn't steal the
   track, reflections below the floor are ignored, white balls and right-to-left throws work, and the scale's own
   uncertainty is an input. On a real tennis-ball video with a stated scale of 2.7 ± 0.1 m, g = 9.57 ± 0.36 m/s².
+- **A badly placed phone is handled, not ignored.** Perspective, then rotation, are found from the ball's own path
+  and size, and undone with a virtual side-on view. A phone turned 15° with a ruler used to read g +16% off, at 16σ;
+  now it is under 1% off. The uncertainty always includes how far the throw can vouch for the camera's angle.
 - **Checked against known answers.** Synthetic videos of a ball on an exact parabola (with noise, motion blur and
   compression) go through the whole pipeline. g, v₀, launch height and landing point are recovered within the
   reported uncertainty, and over 300 noisy repeats the truth falls within 1σ about 68% of the time and within 2σ
@@ -54,7 +58,8 @@ backend/    Python 3.11+, FastAPI
   physics.py      theoretical model (pure functions)
   units.py        unit conversion; finds quantities in problem text
   tracking.py     HSV colour tracking, sub-pixel centroid per frame
-  calibration.py  pixels -> metres from a ruler, with uncertainty
+  calibration.py  pixels -> metres from a ruler or the ball's size, with uncertainty
+  camera.py       virtual side-on view of a badly placed phone
   analysis.py     flight segmentation, curve fitting, error budgets, trial combination
   comparison.py   prediction vs measurement, checks, candidate causes
   llm.py          the only module that talks to an LLM: problem reader + investigator
@@ -120,8 +125,17 @@ docker run -p 8000:8000 realsim     # AI off by default; see the table above
 Without Docker: `cd frontend && npm run build`, then `cd backend && uvicorn api:app --host 0.0.0.0`. The backend
 serves `frontend/dist` automatically when it exists.
 
-## Filming tips
+## Filming
 
-Bright, plain-coloured ball; phone on a stand, side-on and level; a ruler (ideally a metre stick) standing upright
-in the plane of the ball's path; good light, not against a window; 60 fps or more. The ruler marks dominate the
-uncertainty, so a long ruler marked carefully pays off.
+**All you need:** prop your phone up side-on, keep the whole flight in view, and roll a ball off a table. Tell RealSim
+which ball it is, and its known size becomes the scale. Any ball works: coloured and white balls are tracked by
+colour or brightness, and others by their motion. A rotated phone is corrected, and a phone looking down or turned
+is detected and rebuilt into a side-on view, with the uncertainty widened to match.
+
+**For a tighter result:**
+- put a ruler (ideally a metre stick) upright in the plane of the ball's path;
+- film squarely from further back, using optical zoom rather than the ultra-wide lens;
+- record several throws without moving the phone;
+- use normal video at 60 fps. Slow-motion files may state the wrong frame rate, which makes g badly wrong.
+
+Typical uncertainty in g: about 5–8% with the ball as the scale, about 3% with a ruler.

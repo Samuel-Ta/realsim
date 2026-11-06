@@ -38,7 +38,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import ball_diameters_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
+from tracking import MOTION_ONLY, ball_diameters_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -330,12 +330,14 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
                 "The ball mark is on something that doesn't move during the video. "
                 "Click the middle of the ball in a frame where it is moving."
             )
+        if color == MOTION_ONLY and (background is None or not is_moving(frame, background, _xy(req.ball))):
+            raise ValueError("Click the middle of the ball in a frame where it is moving.")
         origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
         track = track_ball(
             videos.path_for(video_id),
             color,
             background=background,
-            ref_area=blob_area_at(frame, color, _xy(req.ball)),
+            ref_area=blob_area_at(frame, color, _xy(req.ball), background),
             seed=(req.frame_index, _xy(req.ball)),
         )
         if track.found.sum() < 3:

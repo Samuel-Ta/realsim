@@ -5,12 +5,25 @@ import type { MarkKey, MeasureResponse, Point, Trial, VideoInfo } from '../types
 import MarkFrame from './MarkFrame'
 import './VideoPanel.css'
 
-const STEPS: { key: MarkKey; title: string; hint: string }[] = [
-  { key: 'ball', title: 'Ball', hint: 'Click the middle of the ball. Pick a frame where it is clearly visible.' },
-  { key: 'ruler_a', title: 'Ruler end A', hint: 'Click one end of the ruler. Use the magnifier to be exact.' },
-  { key: 'ruler_b', title: 'Ruler end B', hint: 'Click the other end of the ruler.' },
+const ALL_STEPS: { key: MarkKey; title: string; hint: string; rulerOnly?: boolean }[] = [
+  { key: 'ball', title: 'Ball', hint: 'Click the middle of the ball, in a frame where it is flying.' },
+  { key: 'ruler_a', title: 'Ruler end A', hint: 'Click one end of the ruler. Use the magnifier to be exact.', rulerOnly: true },
+  { key: 'ruler_b', title: 'Ruler end B', hint: 'Click the other end of the ruler.', rulerOnly: true },
   { key: 'table_edge', title: 'Table edge', hint: 'Click the top corner of the table edge the ball leaves from.' },
-  { key: 'floor', title: 'Floor', hint: 'Click the floor, for example where a table leg meets it.' },
+  { key: 'floor', title: 'Floor', hint: 'Click the floor under the ball\'s path, for example where it lands.' },
+]
+
+type ScaleMode = 'ball' | 'ruler'
+
+// Regulation sizes: diameter and a 1-sigma spread between real balls (metres).
+const BALLS: { id: string; name: string; d: number; sigma: number }[] = [
+  { id: 'tennis', name: 'Tennis ball (6.7 cm)', d: 0.067, sigma: 0.001 },
+  { id: 'golf', name: 'Golf ball (4.3 cm)', d: 0.0427, sigma: 0.0002 },
+  { id: 'pingpong', name: 'Ping-pong ball (4.0 cm)', d: 0.04, sigma: 0.0002 },
+  { id: 'baseball', name: 'Baseball (7.4 cm)', d: 0.074, sigma: 0.001 },
+  { id: 'cricket', name: 'Cricket ball (7.2 cm)', d: 0.072, sigma: 0.001 },
+  { id: 'football', name: 'Football, size 5 (22 cm)', d: 0.22, sigma: 0.003 },
+  { id: 'basketball', name: 'Basketball, size 7 (24 cm)', d: 0.24, sigma: 0.003 },
 ]
 
 interface Props {
@@ -24,6 +37,9 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
   const [frame, setFrame] = useState(0)
   const [ballFrame, setBallFrame] = useState(0)
   const [marks, setMarks] = useState<Partial<Record<MarkKey, Point>>>({})
+  const [scaleMode, setScaleMode] = useState<ScaleMode>('ball')
+  const [ballType, setBallType] = useState('tennis')
+  const [customDiameter, setCustomDiameter] = useState('6.0') // cm
   const [rulerLength, setRulerLength] = useState('0.50')
   const [rulerSigma, setRulerSigma] = useState('0.0005')
   const [busy, setBusy] = useState<string | null>(null)
@@ -31,10 +47,18 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
 
   const trial = video ? trials.find((t) => t.videoId === video.video_id) : undefined
   const measured = trial?.m ?? null
+  const STEPS = ALL_STEPS.filter((s) => scaleMode === 'ruler' || !s.rulerOnly)
   const active = STEPS.find((s) => !marks[s.key]) ?? null
+  const shownMarks = Object.fromEntries(STEPS.flatMap((s) => (marks[s.key] ? [[s.key, marks[s.key]]] : []))) as typeof marks
+  const preset = BALLS.find((b) => b.id === ballType)
+  const diameter = preset ? preset.d : Number(customDiameter) / 100
+  const diameterSigma = preset ? preset.sigma : 0.002
   const length = Number(rulerLength)
   const sigma = Number(rulerSigma)
-  const ready = !active && length > 0 && sigma > 0
+  const ready = !active && (scaleMode === 'ruler' ? length > 0 && sigma > 0 : diameter > 0)
+  const invalidate = () => {
+    if (video) onMeasured(video.video_id, null)
+  }
 
   const load = async (get: () => Promise<VideoInfo>, label: string) => {
     setBusy(label)
@@ -45,6 +69,12 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
       setMarks({})
       setRulerLength('0.50')
       setRulerSigma('0.0005')
+      // The sample has a ruler in the shot; for real videos the ball itself is enough.
+      setScaleMode(v.synthetic ? 'ruler' : 'ball')
+      if (v.truth) {
+        setBallType('other')
+        setCustomDiameter(String(v.truth.ball_diameter * 100))
+      }
       // Start mid-video: the ball is usually in flight there, which makes it easy to mark.
       const mid = Math.floor(v.frame_count / 3)
       setFrame(mid)
@@ -78,7 +108,12 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
     setError(null)
     try {
       const m = marks as Record<MarkKey, Point>
-      onMeasured(video.video_id, await measureVideo(video.video_id, { ...m, frame_index: ballFrame, ruler_length_m: length, ruler_sigma_m: sigma }))
+      const common = { frame_index: ballFrame, ball: m.ball, table_edge: m.table_edge, floor: m.floor }
+      const scale =
+        scaleMode === 'ruler'
+          ? { ruler_a: m.ruler_a, ruler_b: m.ruler_b, ruler_length_m: length, ruler_sigma_m: sigma }
+          : { ball_diameter_m: diameter, ball_diameter_sigma_m: diameterSigma }
+      onMeasured(video.video_id, await measureVideo(video.video_id, { ...common, ...scale }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -114,8 +149,8 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
       </div>
       {!video && (
         <p className="muted small">
-          Film the ball leaving the table side-on, with the phone on a stand, a ruler upright in the same plane as the
-          ball's path, and good light. A brightly coloured ball works best.
+          Prop your phone up side-on, keep the whole flight in view, and roll a ball off a table. That's all you need. A
+          ruler in the shot makes the result tighter, and filming from further back helps.
         </p>
       )}
       {error && <p className="error small">{error}</p>}
@@ -135,7 +170,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
                 src={frameUrl(video.video_id, frame)}
                 width={video.width}
                 height={video.height}
-                marks={marks}
+                marks={shownMarks}
                 active={active?.key ?? null}
                 tracked={measured ? { x: measured.x_px, y: measured.y_px } : undefined}
                 onMark={mark}
@@ -169,6 +204,59 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
                   </li>
                 ))}
               </ol>
+              <div className="param scale-choice">
+                <label htmlFor="scale-mode">Get the scale from</label>
+                <select
+                  id="scale-mode"
+                  value={scaleMode}
+                  onChange={(e) => {
+                    setScaleMode(e.target.value as ScaleMode)
+                    invalidate()
+                  }}
+                >
+                  <option value="ball">The ball's size (no ruler needed)</option>
+                  <option value="ruler">A ruler in the shot (more precise)</option>
+                </select>
+              </div>
+              {scaleMode === 'ball' && (
+                <div className="param">
+                  <label htmlFor="ball-type">Which ball?</label>
+                  <select
+                    id="ball-type"
+                    value={ballType}
+                    onChange={(e) => {
+                      setBallType(e.target.value)
+                      invalidate()
+                    }}
+                  >
+                    {BALLS.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                    <option value="other">Another ball…</option>
+                  </select>
+                  {ballType === 'other' && (
+                    <div className="input-unit custom-ball">
+                      <input
+                        id="ball-diameter"
+                        aria-label="Ball diameter"
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        value={customDiameter}
+                        onChange={(e) => {
+                          setCustomDiameter(e.target.value)
+                          invalidate()
+                        }}
+                      />
+                      <span>cm across</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              {scaleMode === 'ruler' && (
+                <>
               <div className="param">
                 <label htmlFor="ruler-len">Ruler length (A to B)</label>
                 <div className="input-unit">
@@ -204,6 +292,8 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
                 </div>
                 <p className="small muted">0.0005 m for a metre stick. Use the stated uncertainty for a scale given in a video.</p>
               </div>
+                </>
+              )}
               <div className="row">
                 <button type="button" className="primary" disabled={!ready || !!busy} onClick={run}>
                   Track ball
@@ -245,7 +335,7 @@ function MeasuredSummary({ m, n, statedHeight }: { m: MeasureResponse; n: number
           </dd>
         </div>
         <div>
-          <dt>Scale (from ruler)</dt>
+          <dt>Scale (from {m.fit?.scale_source === 'ball' ? 'the ball' : 'ruler'})</dt>
           <dd>
             {(m.m_per_px * 1000).toFixed(3)} mm/px <small>± {(m.scale_rel_sigma * 100).toFixed(1)}%</small>
           </dd>

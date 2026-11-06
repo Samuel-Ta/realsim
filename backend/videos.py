@@ -90,7 +90,7 @@ def create_sample(seed: int | None = None) -> str:
     video_id = uuid.uuid4().hex
     cfg = sample_config(seed)
     generate(cfg, UPLOAD_DIR / f"{video_id}.mp4")
-    _truth_path(video_id).write_text(json.dumps({"g": cfg.g, "v0": cfg.v0, "h": cfg.h}))
+    _truth_path(video_id).write_text(json.dumps({"g": cfg.g, "v0": cfg.v0, "h": cfg.h, "ball_diameter": 2 * cfg.ball_radius}))
     return video_id
 
 

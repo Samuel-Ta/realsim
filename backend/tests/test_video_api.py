@@ -139,7 +139,7 @@ def test_measure_rejects_ball_mark_on_a_dark_static_object(known_video):
     ox, oy = truth.origin_px  # the grey floor: neither coloured nor bright
     r = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, ball={"x": ox + 150, "y": oy + 12}))
     assert r.status_code == 422
-    assert "coloured or bright" in r.json()["detail"]
+    assert "doesn't move" in r.json()["detail"] or "moving" in r.json()["detail"]
 
 
 def test_measure_rejects_degenerate_ruler(known_video):
