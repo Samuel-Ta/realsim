@@ -221,3 +221,28 @@ def test_ball_moving_right_to_left(upload_dir):
     for name, true in (("g", cfg.g), ("v0", cfg.v0)):
         assert abs(fit[name]["value"] - true) < 3 * fit[name]["sigma"]
     assert fit["landing_x"]["value"] > 0
+
+
+@pytest.mark.parametrize("roll", [3.0, -6.0, 12.0])
+def test_rotated_phone_is_corrected(upload_dir, roll):
+    """A phone resting crooked: g and v0 come out right, and the student is told."""
+    video_id = uuid.uuid4().hex
+    cfg = SceneConfig(v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=5, camera_roll=roll)
+    truth = generate(cfg, upload_dir / f"{video_id}.mp4")
+    m = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()
+    fit = m["fit"]
+    assert fit is not None, m["fit_error"]
+    assert abs(abs(fit["camera_roll_deg"]) - abs(roll)) < 0.5
+    assert any("rotated" in n for n in fit["notes"])
+    for name, true in (("g", cfg.g), ("v0", cfg.v0), ("launch_vy", 0.0)):
+        e = fit[name]
+        assert abs(e["value"] - true) < 3 * e["sigma"], (name, e)
+    assert "camera" in fit["v0"]["budget"]
+    assert abs(fit["table_height_m"]["value"] - cfg.h) < 3 * fit["table_height_m"]["sigma"]
+
+
+def test_level_phone_is_left_alone(known_video):
+    video_id, _, truth = known_video
+    fit = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
+    assert fit["camera_roll_deg"] == 0
+    assert "camera" not in fit["v0"]["budget"]

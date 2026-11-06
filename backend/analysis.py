@@ -27,6 +27,10 @@ from scipy.optimize import curve_fit
 
 MIN_FLIGHT_POINTS = 6
 MAX_GAP_FRAMES = 3  # missing frames tolerated inside one flight
+# Air drag on a ball at table speeds tilts the acceleration by under about 0.3
+# degrees, so a larger tilt is the camera. Beyond the maximum it isn't a phone
+# resting slightly crooked, and the flight itself is more likely the problem.
+MIN_ROLL_DEG, MAX_ROLL_DEG = 0.5, 30.0
 MC_SAMPLES = 4000
 
 
@@ -154,6 +158,32 @@ def _quad_x(tau, a, b, ax):
     return a + b * tau + 0.5 * ax * tau**2
 
 
+def camera_roll(t: np.ndarray, x_px: np.ndarray, y_px: np.ndarray, idx: np.ndarray) -> tuple[float, float]:
+    """How far the camera is rotated, from the direction the ball falls: (angle, sigma) in radians.
+
+    Gravity points straight down, so in flight the acceleration in the image
+    should point along +y (pixels, y down). The angle is the one that rotates
+    it back there (calibration.rotate_points). (0, inf) if there are too few frames.
+    """
+    if len(idx) < MIN_FLIGHT_POINTS:
+        return 0.0, math.inf
+    tau = t[idx] - np.mean(t[idx])
+    px, cx = curve_fit(_quad_x, tau, x_px[idx])
+    py, cy = curve_fit(_quad_x, tau, y_px[idx])
+    ax, ay = float(px[2]), float(py[2])
+    norm2 = ax * ax + ay * ay
+    if norm2 == 0:
+        return 0.0, math.inf
+    sigma = math.hypot(ay * math.sqrt(cx[2, 2]), ax * math.sqrt(cy[2, 2])) / norm2
+    return math.atan2(ax, ay), sigma
+
+
+def roll_is_real(angle_rad: float, sigma_rad: float) -> bool:
+    """Is this rotation large enough, and measured well enough, to correct?"""
+    deg = abs(math.degrees(angle_rad))
+    return MIN_ROLL_DEG < deg <= MAX_ROLL_DEG and abs(angle_rad) > 3 * sigma_rad
+
+
 def _fit(t, x, y):
     t_mid = float(np.mean(t))
     tau = t - t_mid
@@ -170,8 +200,13 @@ def fit_flight(
     scale_rel_sigma: float,
     origin_sigma_m: float,
     ball_radius_m: float,
+    roll_sigma_rad: float = 0.0,
 ) -> FlightFit:
-    """Fit the in-flight part of a measured path. Positions in metres, y up, NaN where not found."""
+    """Fit the in-flight part of a measured path. Positions in metres, y up, NaN where not found.
+
+    roll_sigma_rad: uncertainty of a camera rotation already corrected in the
+    positions; it enters the budgets as "camera".
+    """
     t, x, y = (np.asarray(a, float) for a in (t, x, y))
     notes: list[str] = []
     # The ball's centre is never far below the floor. A point there is a
@@ -257,9 +292,21 @@ def fit_flight(
     full = derived(True, True, True)
     parts = {name: derived(name == "fit", name == "calibration", name == "origin") for name in ("fit", "calibration", "origin")}
 
+    # A small error d in the corrected rotation turns (x, y) into (x - y d, y + x d)
+    # and the velocity likewise: first order is enough for angles this small.
+    camera = {2: v0, 3: py[0]} if roll_sigma_rad else {}
+
     def estimate(i: int) -> Estimate:
         budget = {name: float(np.std(p[i])) for name, p in parts.items()}
-        return Estimate(float(nominal[i][0]), float(np.std(full[i])), budget)
+        sigma = float(np.std(full[i]))
+        if i in camera:
+            budget["camera"] = abs(float(camera[i])) * roll_sigma_rad
+            sigma = math.hypot(sigma, budget["camera"])
+        return Estimate(float(nominal[i][0]), sigma, budget)
+
+    v0_parts = {"fit": math.sqrt(cx[1, 1]), "calibration": v0 * scale_rel_sigma}
+    if roll_sigma_rad:
+        v0_parts["camera"] = abs(float(py[1])) * roll_sigma_rad  # vertical speed mid-flight leaks into v0
 
     tau_l = float(nominal[0][0])
     c0 = py[0] - ball_radius_m
@@ -268,7 +315,7 @@ def fit_flight(
 
     return FlightFit(
         g=Estimate.from_budget(g, fit=math.sqrt(cy[2, 2]), calibration=g * scale_rel_sigma),
-        v0=Estimate.from_budget(v0, fit=math.sqrt(cx[1, 1]), calibration=v0 * scale_rel_sigma),
+        v0=Estimate.from_budget(v0, **v0_parts),
         x_accel=Estimate.from_budget(
             float(ax_params[2]), fit=math.sqrt(ax_cov[2, 2]), calibration=abs(ax_params[2]) * scale_rel_sigma
         ),

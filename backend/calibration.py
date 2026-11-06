@@ -69,6 +69,13 @@ class Calibration:
         return value, sigma
 
 
+def rotate_points(x_px, y_px, angle_rad: float, centre: Point) -> tuple[np.ndarray, np.ndarray]:
+    """Rotate pixel coordinates about a centre, to undo a rotated camera."""
+    c, s = math.cos(angle_rad), math.sin(angle_rad)
+    dx, dy = np.asarray(x_px, float) - centre[0], np.asarray(y_px, float) - centre[1]
+    return centre[0] + c * dx - s * dy, centre[1] + s * dx + c * dy
+
+
 def origin_below_edge(table_edge_px: Point, floor_px: Point) -> Point:
     """World origin: the floor point directly below the table edge.
 

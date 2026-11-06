@@ -240,7 +240,21 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
         )
 
     ax = m["x_accel"]
-    if abs(_z(ax)) > MARGINAL_Z:
+    rolls = [t.camera_roll_deg for t in trials if t.camera_roll_deg]
+    if rolls:
+        # "Down" was taken from the ball's own fall, so this no longer tests the
+        # horizontal motion: any leftover acceleration has been rotated away.
+        checks.append(
+            Check(
+                id="horizontal_accel",
+                status="info",
+                title="Camera rotation corrected",
+                detail=f"The camera was rotated by about {sum(rolls) / len(rolls):+.1f}° in {len(rolls)} of {n} trial(s). "
+                "RealSim took \"down\" from the direction the ball falls, which also means this flight can't separately "
+                "show a change in horizontal speed. Level the phone to test that.",
+            )
+        )
+    elif abs(_z(ax)) > MARGINAL_Z:
         tilt = math.degrees(math.atan2(ax.value, g.value))
         checks.append(
             Check(

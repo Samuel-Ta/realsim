@@ -231,3 +231,28 @@ def test_low_point_just_after_a_bounce_is_not_a_landing():
     x, y = np.where(keep, x, np.nan), np.where(keep, y, np.nan)
     f = fit(t, x, y)
     assert f.frames_used[0] == np.flatnonzero(keep & (x > 0))[0]
+
+
+def test_camera_roll_from_the_direction_of_the_fall():
+    from analysis import camera_roll, roll_is_real
+    from calibration import rotate_points
+
+    t, x, y, in_flight = path(noise=0)
+    # World metres -> pixels (y down), then a camera rotated by 4 degrees.
+    xp, yp = 500 + 400 * x, 500 - 400 * y
+    xr, yr = rotate_points(xp, yp, math.radians(4), (480, 270))
+    idx = np.flatnonzero(in_flight)
+    angle, _ = camera_roll(t, xr, yr, idx)
+    assert math.degrees(angle) == pytest.approx(-4, abs=1e-6)  # rotating by this undoes it
+    assert roll_is_real(angle, 0.001)
+    bx, by = rotate_points(xr, yr, angle, (480, 270))
+    level, _ = camera_roll(t, bx, by, idx)
+    assert abs(level) < 1e-6
+
+
+def test_small_or_uncertain_roll_is_not_corrected():
+    from analysis import roll_is_real
+
+    assert not roll_is_real(math.radians(0.3), 0.0001)  # small enough to be drag
+    assert not roll_is_real(math.radians(2), math.radians(1))  # not measured well enough
+    assert not roll_is_real(math.radians(50), 0.0001)  # not a phone resting crooked

@@ -167,6 +167,8 @@ class FlightFit(BaseModel):
     curve_x: list[float]
     curve_y: list[float]
     notes: list[str]
+    camera_roll_deg: float = 0.0  # rotation of the camera that was corrected; 0 if none was needed
+    camera_roll_sigma_deg: float = 0.0
     # Context from the same trial, so a fit can be compared on its own.
     table_height_m: ValueWithSigma
     scale_rel_sigma: float

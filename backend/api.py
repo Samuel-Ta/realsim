@@ -2,9 +2,10 @@
 
 import math
 import os
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -14,7 +15,7 @@ import comparison
 import llm
 import physics
 import videos
-from calibration import Calibration, origin_below_edge
+from calibration import Calibration, origin_below_edge, rotate_points
 from schemas import (
     AnswerResult,
     AskRequest,
@@ -212,10 +213,35 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
     # Measure distances in the direction the ball travels, so a throw filmed
     # from the other side (moving right to left) works the same way.
     direction_notes = []
-    if analysis.travel_direction(x) < 0:
-        x = -x
+    direction = analysis.travel_direction(x)
+    if direction < 0:
         direction_notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
-    h, h_sigma = cal.length_m(_xy(req.table_edge), origin)
+    radius_m = analysis.ball_radius_from_area(track.area_px, cal.m_per_px)
+
+    # A rotated phone: the ball's own fall shows which way is down. Only the
+    # metres are corrected; x_px and y_px stay as tracked, for the overlay on the video.
+    edge, floor = _xy(req.table_edge), _xy(req.floor)
+    roll, roll_sigma = 0.0, 0.0
+    try:
+        flight = analysis.flight_indices(direction * x, y, radius_m)
+        measured_roll, measured_sigma = analysis.camera_roll(track.t, track.x_px, track.y_px, flight)
+    except analysis.AnalysisError:
+        measured_roll, measured_sigma = 0.0, math.inf
+    if analysis.roll_is_real(measured_roll, measured_sigma):
+        roll, roll_sigma = measured_roll, measured_sigma
+        centre = (track.width / 2, track.height / 2)
+        rx, ry = rotate_points(track.x_px, track.y_px, roll, centre)
+        (ex, fx), (ey, fy) = rotate_points(np.array([edge[0], floor[0]]), np.array([edge[1], floor[1]]), roll, centre)
+        edge, floor = (float(ex), float(ey)), (float(fx), float(fy))
+        origin = origin_below_edge(edge, floor)
+        cal = replace(cal, origin_px=origin)
+        x, y = cal.to_world(rx, ry)
+        direction_notes.append(
+            f"The camera was rotated by about {math.degrees(roll):+.1f}°. RealSim corrected this using the direction the ball falls."
+        )
+    if direction < 0:
+        x = -x
+    h, h_sigma = cal.length_m(edge, origin)
     table_height = ValueWithSigma(value=h, sigma=h_sigma)
 
     fit, fit_error = None, None
@@ -227,10 +253,13 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             cal.m_per_px,
             cal.scale_rel_sigma,
             origin_sigma_m=cal.click_sigma_px * cal.m_per_px,
-            ball_radius_m=analysis.ball_radius_from_area(track.area_px, cal.m_per_px),
+            ball_radius_m=radius_m,
+            roll_sigma_rad=roll_sigma,
         )
         fit = FlightFit(
             **{**asdict(f), "notes": track.notes + direction_notes + f.notes},
+            camera_roll_deg=math.degrees(roll),
+            camera_roll_sigma_deg=math.degrees(roll_sigma),
             table_height_m=table_height,
             scale_rel_sigma=cal.scale_rel_sigma,
             fps=track.fps,
