@@ -90,7 +90,14 @@ def travel_direction(x: np.ndarray) -> int:
     return -1 if np.median(np.diff(found)) < 0 else 1
 
 
-def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float) -> np.ndarray:
+def _stride(t: np.ndarray | None) -> int:
+    """Frames per 1/60 s: motion over one frame of a high-speed video is lost in tracking noise."""
+    if t is None or len(t) < 2:
+        return 1
+    return max(1, round(1 / (60 * float(np.median(np.diff(t))))))
+
+
+def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float, t: np.ndarray | None = None) -> np.ndarray:
     """Frames where the ball is in free flight.
 
     Flight starts at the first frame past the table edge (x > 0). After the
@@ -111,35 +118,47 @@ def flight_indices(x: np.ndarray, y: np.ndarray, ball_radius_m: float) -> np.nda
         raise AnalysisError("The ball is never seen past the marked table edge. Check the 'Table edge' mark.")
     apex_frame = past_edge[int(np.argmax(y[past_edge]))]
     contact = max(1.5 * ball_radius_m, ball_radius_m + 0.005)
-    falling = 0.25 * max(ball_radius_m, 0.004)  # m per frame: clearly descending
+    stride = _stride(t)
+    # The track's own noise, from how rough it is frame to frame. A landing has to
+    # stand clear of it: just after launch the ball barely falls, and noise could
+    # otherwise look like it had stopped.
+    ordered = y[found]
+    noise = 1.4826 * float(np.median(np.abs(np.diff(ordered, 2)))) / math.sqrt(6) if len(ordered) > 3 else 0.0
+    falling = max(0.25 * max(ball_radius_m, 0.004), 4 * noise) / stride  # m per frame: clearly descending, over 1/60 s
+    sudden = 4 * noise / stride  # m per frame: how large a change of speed must be to mean anything
 
     runs: list[list[int]] = []
     current: list[int] = []
-    last_dy: float | None = None  # vertical step per frame between the run's last two frames
     for n, i in enumerate(found):
         in_flight = x[i] > 0 and (i < apex_frame or y[i] > contact)
         if in_flight and current:
-            j = current[-1]
-            dy = (y[i] - y[j]) / (i - j)
-            landed = i > apex_frame and last_dy is not None and last_dy < -falling and dy > 0.5 * last_dy
-            if landed and n + 1 < len(found):
-                # A real landing persists. If the next frame is back on the falling
+            gap = i - current[-1]
+            landed = False
+            last_dy = None
+            if len(current) >= 2 * stride:
+                # Vertical speed over the latest 1/60 s against the 1/60 s before it:
+                # medians of the frame-to-frame steps, so one glitch can't fake a stop.
+                recent = np.array(current[-stride:] + [i])
+                before = np.array(current[-2 * stride : len(current) - stride + 1])
+                dy = float(np.median(np.diff(y[recent]) / np.diff(recent)))
+                last_dy = float(np.median(np.diff(y[before]) / np.diff(before)))
+                landed = i > apex_frame and last_dy < -falling and dy > 0.5 * last_dy and dy - last_dy > sudden
+            if landed and n + stride < len(found):
+                # A real landing persists. If the ball is soon back on the falling
                 # path, this one was a glitch (a mis-detection): keep it in the
                 # flight so the fit's outlier check removes and reports it.
-                k = found[n + 1]
-                if (y[k] - y[j]) / (k - j) <= 0.5 * last_dy and k - j <= MAX_GAP_FRAMES + 1:
+                k, j = found[n + stride], current[-1]
+                if (y[k] - y[j]) / (k - j) <= 0.5 * last_dy and k - i <= MAX_GAP_FRAMES + stride:
                     current.append(i)
                     continue
-            if i - j > MAX_GAP_FRAMES + 1 or landed:
+            if gap > MAX_GAP_FRAMES + 1 or landed:
                 runs.append(current)
-                current, last_dy = [], None
-            else:
-                last_dy = dy
+                current = []
         if in_flight:
             current.append(i)
         elif current:
             runs.append(current)
-            current, last_dy = [], None
+            current = []
     if current:
         runs.append(current)
     long_enough = [r for r in runs if len(r) >= MIN_FLIGHT_POINTS]
@@ -219,7 +238,7 @@ def fit_flight(
             f"Ignored {int(below.sum())} frame(s) where the tracked point is below the marked floor "
             "(a reflection, or a bounce nearer the camera)."
         )
-    idx = flight_indices(x, y, ball_radius_m)
+    idx = flight_indices(x, y, ball_radius_m, t)
     if len(idx) < MIN_FLIGHT_POINTS:
         raise AnalysisError(
             f"Only {len(idx)} frames show the ball in flight; at least {MIN_FLIGHT_POINTS} are needed. "

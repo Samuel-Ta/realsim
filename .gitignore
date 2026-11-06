@@ -16,6 +16,7 @@ samples/**/*.mp4
 samples/**/*.mov
 samples/**/*.avi
 samples/**/*.zip
+samples/**/*.trz
 samples/**/*.webm
 
 # Editors / OS

@@ -230,3 +230,19 @@ def test_link_follows_a_fast_ball_through_repeated_frames():
     linked = link_from_seed(frames, 0, (100.0, 300.0), 4.0)
     assert all(b is not None and b[0] < 500 for b in linked)
     assert linked[-1][0] == 300.0
+
+
+def test_shiny_ball_is_tracked_by_motion_and_matte_white_by_brightness():
+    from tracking import choose_tracking
+
+    # A disc on a dark background. Matte: bright all over. Shiny: only a small highlight is bright.
+    background = np.full((240, 320), 60, np.uint8)
+    matte = np.full((240, 320, 3), 60, np.uint8)
+    cv2.circle(matte, (100, 100), 15, (235, 235, 235), -1)
+    shiny = np.full((240, 320, 3), 60, np.uint8)
+    cv2.circle(shiny, (100, 100), 15, (130, 130, 130), -1)
+    cv2.circle(shiny, (100, 100), 5, (250, 250, 250), -1)
+    for frame, expected_motion in ((matte, False), (shiny, True)):
+        color = color_from_sample(frame, (100, 100))
+        assert color != MOTION_ONLY  # both look pale at the click
+        assert (choose_tracking(frame, color, (100, 100), background) == MOTION_ONLY) is expected_motion

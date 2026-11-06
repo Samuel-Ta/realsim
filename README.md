@@ -36,6 +36,8 @@ RealSim's measurement contains them.
   size of the clicked ball, the ball is followed from the click so a second ball or a hand doesn't steal the
   track, reflections below the floor are ignored, white balls and right-to-left throws work, and the scale's own
   uncertainty is an input. On a real tennis-ball video with a stated scale of 2.7 ± 0.1 m, g = 9.57 ± 0.36 m/s².
+- **Checked against someone else's analysis.** On a real horizontal launch filmed at 400 fps (credited in
+  `samples/internet/README.md`), g = 9.71 ± 0.35 m/s², and the launch speed is within 2% of the clip author's own Tracker analysis.
 - **A badly placed phone is handled, not ignored.** Perspective, then rotation, are found from the ball's own path
   and size, and undone with a virtual side-on view. A phone turned 15° with a ruler used to read g +16% off, at 16σ;
   now it is under 1% off. The uncertainty always includes how far the throw can vouch for the camera's angle.
@@ -136,6 +138,7 @@ is detected and rebuilt into a side-on view, with the uncertainty widened to mat
 - put a ruler (ideally a metre stick) upright in the plane of the ball's path;
 - film squarely from further back, using optical zoom rather than the ultra-wide lens;
 - record several throws without moving the phone;
-- use normal video at 60 fps. Slow-motion files may state the wrong frame rate, which makes g badly wrong.
+- use normal video at 60 fps. Slow-motion files may state the wrong frame rate, which makes g badly wrong; if you do use slow
+  motion, enter the real rate under "Recorded in slow motion?".
 
 Typical uncertainty in g: about 5–8% with the ball as the scale, about 3% with a ruler.

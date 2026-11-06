@@ -42,6 +42,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
   const [customDiameter, setCustomDiameter] = useState('6.0') // cm
   const [rulerLength, setRulerLength] = useState('0.50')
   const [rulerSigma, setRulerSigma] = useState('0.0005')
+  const [captureFps, setCaptureFps] = useState('') // empty: trust the file
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,7 +56,8 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
   const diameterSigma = preset ? preset.sigma : 0.002
   const length = Number(rulerLength)
   const sigma = Number(rulerSigma)
-  const ready = !active && (scaleMode === 'ruler' ? length > 0 && sigma > 0 : diameter > 0)
+  const fpsOk = captureFps === '' || Number(captureFps) > 0
+  const ready = !active && fpsOk && (scaleMode === 'ruler' ? length > 0 && sigma > 0 : diameter > 0)
   const invalidate = () => {
     if (video) onMeasured(video.video_id, null)
   }
@@ -69,6 +71,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
       setMarks({})
       setRulerLength('0.50')
       setRulerSigma('0.0005')
+      setCaptureFps('')
       // The sample has a ruler in the shot; for real videos the ball itself is enough.
       setScaleMode(v.synthetic ? 'ruler' : 'ball')
       if (v.truth) {
@@ -113,7 +116,8 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
         scaleMode === 'ruler'
           ? { ruler_a: m.ruler_a, ruler_b: m.ruler_b, ruler_length_m: length, ruler_sigma_m: sigma }
           : { ball_diameter_m: diameter, ball_diameter_sigma_m: diameterSigma }
-      onMeasured(video.video_id, await measureVideo(video.video_id, { ...common, ...scale }))
+      const timing = captureFps ? { capture_fps: Number(captureFps) } : {}
+      onMeasured(video.video_id, await measureVideo(video.video_id, { ...common, ...scale, ...timing }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -294,6 +298,29 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
               </div>
                 </>
               )}
+              <details className="small slow-motion" open={captureFps !== ''}>
+                <summary>Recorded in slow motion?</summary>
+                <p className="muted">
+                  The file says {video.fps.toFixed(video.fps % 1 ? 2 : 0)} fps. If it was really recorded faster, enter that rate. A wrong
+                  rate makes g badly wrong.
+                </p>
+                <div className="input-unit">
+                  <input
+                    id="capture-fps"
+                    aria-label="Real recording frame rate"
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder={video.fps.toFixed(0)}
+                    value={captureFps}
+                    onChange={(e) => {
+                      setCaptureFps(e.target.value)
+                      invalidate()
+                    }}
+                  />
+                  <span>fps</span>
+                </div>
+              </details>
               <div className="row">
                 <button type="button" className="primary" disabled={!ready || !!busy} onClick={run}>
                   Track ball

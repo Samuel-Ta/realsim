@@ -38,7 +38,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import MOTION_ONLY, ball_diameters_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
+from tracking import MOTION_ONLY, ball_diameters_px, choose_tracking, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -265,7 +265,7 @@ def _fit_camera_and_flight(req: MeasureRequest, track, size_px, cal0: Calibratio
         notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
     radius0 = req.ball_diameter_m / 2 if req.ball_diameter_m is not None else analysis.ball_radius_from_area(track.area_px, cal0.m_per_px)
     try:
-        flight = analysis.flight_indices(direction * x0, y0, radius0)
+        flight = analysis.flight_indices(direction * x0, y0, radius0, track.t)
     except analysis.AnalysisError:
         flight = None
     usable = flight is not None and len(flight) >= analysis.MIN_FLIGHT_POINTS
@@ -332,6 +332,7 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             )
         if color == MOTION_ONLY and (background is None or not is_moving(frame, background, _xy(req.ball))):
             raise ValueError("Click the middle of the ball in a frame where it is moving.")
+        color = choose_tracking(frame, color, _xy(req.ball), background)
         origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
         track = track_ball(
             videos.path_for(video_id),
@@ -340,6 +341,11 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             ref_area=blob_area_at(frame, color, _xy(req.ball), background),
             seed=(req.frame_index, _xy(req.ball)),
         )
+        if req.capture_fps is not None:
+            # Slow-motion files often state the playback rate, not the recording rate.
+            track.notes.append(f"Time uses the recording rate you gave, {req.capture_fps:g} fps; the file says {track.fps:g} fps.")
+            track.t = np.arange(len(track.t)) / req.capture_fps
+            track.fps = req.capture_fps
         if track.found.sum() < 3:
             raise ValueError(
                 "The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background."

@@ -13,7 +13,6 @@ interface Props {
 }
 
 const M = { left: 16, right: 16, top: 16, bottom: 28 }
-const G_ARROW = 0.2 // metres: the gravity arrow's fixed length
 const SPEEDS = [0.25, 0.5, 1]
 
 interface Motion {
@@ -219,7 +218,7 @@ export default function PhysicsReplay({ trials, sim }: Props) {
               x1={px(bx) - rBall - 10}
               y1={py(by)}
               x2={px(bx) - rBall - 10}
-              y2={py(by) + G_ARROW * s}
+              y2={py(by) + 0.2 * yMax * s}
               label={`gravity, g = ${fmt(g, 2)} m/s²`}
               side="left"
             />

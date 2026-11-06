@@ -86,6 +86,7 @@ export type MarkKey = 'ball' | 'ruler_a' | 'ruler_b' | 'table_edge' | 'floor'
 
 // The scale comes from either a ruler in the shot or the ball's known size.
 export type MeasureRequest = {
+  capture_fps?: number // the real recording rate, when the file's is wrong (slow motion)
   frame_index: number
   ball: Point
   table_edge: Point

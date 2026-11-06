@@ -4,11 +4,16 @@ The videos are third-party and not committed; see samples/internet/README.md
 for where to download them. Each test skips if its video is missing.
 """
 
+import shutil
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
+
+import api
+import videos
 
 from analysis import ball_radius_from_area, fit_flight, travel_direction
 from calibration import Calibration, origin_below_edge
@@ -189,3 +194,41 @@ def test_red_ball_is_followed_past_the_hands_in_a_slowed_down_clip():
     assert 3 < top < len(ys) - 3
     assert np.all(np.diff(ys[: top + 1]) < 0) and np.all(np.diff(ys[top:]) > 0)
     assert np.std(np.diff(ys, 2)) < 4  # constant acceleration, in pixels per frame squared
+
+
+# --- A real horizontal launch, with the author's own Tracker analysis to compare against ---
+
+
+def test_real_horizontal_launch_through_the_whole_pipeline(tmp_path, monkeypatch):
+    """A steel ball launched horizontally, filmed at 400 fps (the file says 25)."""
+    path = SAMPLES / "shpigler_cart" / "cart.mp4"
+    if not path.exists():
+        pytest.skip("video not downloaded (see samples/internet/README.md)")
+    monkeypatch.setattr(videos, "UPLOAD_DIR", tmp_path)
+    video_id = "c" * 32
+    shutil.copy(path, tmp_path / f"{video_id}.mp4")
+    pt = lambda x, y: {"x": x, "y": y}  # noqa: E731
+    body = dict(
+        frame_index=120,
+        ball=pt(832, 187),
+        table_edge=pt(415, 65),
+        floor=pt(1000, 360),
+        ruler_a=pt(393.72, 400),  # the author's 0.6 m calibration stick
+        ruler_b=pt(1314.41, 400),
+        ruler_length_m=0.6,
+        ruler_sigma_m=0.001,
+        capture_fps=400,
+    )
+    r = TestClient(api.app).post(f"/api/videos/{video_id}/measure", json=body)
+    assert r.status_code == 200, r.text
+    fit = r.json()["fit"]
+    assert fit is not None
+    # The flight, from just after the launch to just before the target cart.
+    assert fit["frames_used"][0] <= 72 and fit["frames_used"][-1] >= 130
+    assert fit["residual_rms_px"] < 1.5
+    assert abs(fit["g"]["value"] - 9.81) < 2 * fit["g"]["sigma"]
+    assert fit["g"]["sigma"] < 0.6  # and the result means something
+    # The author's Tracker analysis of this clip: v0 = 1.896 m/s.
+    assert fit["v0"]["value"] == pytest.approx(1.896, rel=0.04)
+    assert fit["table_height_m"]["value"] == pytest.approx(0.19, abs=0.02)
+    assert abs(fit["launch_vy"]["value"]) < 3 * fit["launch_vy"]["sigma"]  # launched horizontally

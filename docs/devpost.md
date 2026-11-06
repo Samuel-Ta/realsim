@@ -1,7 +1,7 @@
 # RealSim: Devpost write-up (draft)
 
-> Draft for the Devpost submission. Items marked **[after filming]** need numbers from the real experiment videos;
-> everything else describes what is built and tested today.
+> Draft for the Devpost submission. Real-footage results use third-party lab videos, credited below; RealSim hasn't yet been
+> run on footage filmed by us.
 
 **Tagline:** Where textbook physics meets the real world.
 
@@ -33,8 +33,9 @@ RealSim walks a student through four steps:
 4. **Investigate.** An AI investigator suggests and ranks possible causes for each disagreement, cites the
    evidence behind each one, proposes the next trial and answers follow-up questions.
 
-**[after filming]** Example from a real experiment: measured g = … ± … m/s² from … trials; the rolling ball left
-the ramp at … m/s, matching the rolling-sphere model (…σ) and not the sliding model (…σ).
+**On real footage:** a steel ball launched horizontally, from a video by Shabtai Shpigler (CC BY-NC-SA 3.0), filmed at 400 fps.
+RealSim measures g = 9.71 ± 0.35 m/s² and a launch speed of 1.93 m/s. The author's own independent analysis of the same clip
+gives 1.90 m/s. On a second real clip, with no ruler and three clicks, g = 10.2 ± 0.8 m/s².
 
 ## How we built it
 
@@ -106,6 +107,8 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
 - On synthetic videos, including badly placed phones, g comes back within its reported uncertainty: about ±3% with a
   ruler, and about ±5–8% with no ruler at all. Tracking error is about 0.3 px.
 - On a real tennis-ball video, with only three clicks and no ruler, g = 10.2 ± 0.8 m/s².
+- On a real horizontal launch filmed at 400 fps, g = 9.71 ± 0.35 m/s², and the launch speed is within 2% of the author's own
+  independent analysis of that clip.
 - The comparison separates "your stated input was wrong" from "the model is wrong". With a wrong stated launch
   speed, the stated-input prediction misses by 26σ; the same model fed the measured inputs agrees to 0.2%.
 - A rotated phone is corrected, and a non-horizontal launch flagged, from the flight alone.
@@ -121,6 +124,11 @@ that comes from. And an LLM is most useful when code does the deciding and the m
 - Pendulum and inclined-plane experiments.
 - Lens-distortion correction, and combining several throws to pin down the camera's angle more tightly.
 - A teacher view that collects trials from a whole class.
+
+## Credits
+
+Real test footage: Shabtai Shpigler, "Tracker analysis of a ball launched horizontally into a cart" (ComPADRE, CC BY-NC-SA 3.0);
+Peter Bohacek, "Tennis ball bounced across stage" (SERC, CC BY-NC-SA 3.0).
 
 ## Built with
 

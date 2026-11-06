@@ -51,3 +51,22 @@ download them into the folders below. `backend/tests/test_real_videos.py` skips 
 
 A crumpled paper bag against a grid, 1920x1080, by Rhetos (Wikimedia Commons, CC BY-SA 4.0). Not used: not a ball, and the
 editor draws white dots over the path, which confuse tracking.
+
+## shpigler_cart/cart.mp4: a real horizontal launch (the best clip)
+
+- **What:** a steel ball rides on a small cart, the cart stops, and the ball flies off horizontally into a target cart. Fixed
+  camera, blue background, rulers in the shot. 1404x420, 281 frames.
+- **Source:** "Tracker analysis of a ball launched horizontally into a cart", Shabtai Shpigler, on ComPADRE:
+  https://www.compadre.org/portal/items/detail.cfm?ID=16203
+  Download: https://www.compadre.org/osp/document/ServeFile.cfm?ID=16203&DocID=5666&TrackerSet=1 (a .trz, which is a zip).
+  Unzip `videos/HaMnmFT.mp4` to `shpigler_cart/cart.mp4`.
+- **Licence:** Creative Commons Attribution-NonCommercial-ShareAlike 3.0, rights holder Shabtai Shpigler. Credit him if any of it
+  appears in the demo or write-up. Check the hackathon's rules against the non-commercial and share-alike terms.
+- **Timing trap:** recorded at 400 fps (the on-screen label and the author's Tracker file agree); the file says 25 fps. Enter 400 as
+  the real frame rate.
+- **Scale:** the author's calibration stick: 0.6 m from x = 393.7 to x = 1314.4 along the bottom ruler (1534 px/m). Tracker's y values
+  sit about 11 px above this file's as OpenCV decodes it; the x values match.
+- **Marks:** ball (832, 187) in frame 120; ruler ends (393.72, 400) and (1314.41, 400), 0.6 +- 0.001 m; launch edge (415, 65); floor,
+  meaning the target track, (1000, 360).
+- **Result:** g = 9.71 +- 0.35 m/s²; v0 = 1.93 m/s (the author's Tracker points: 1.90 m/s). The ball is shiny, so RealSim tracks it by
+  motion. Its "floor" is the target track, not a floor, so the landing distance isn't meaningful here.

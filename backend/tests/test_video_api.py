@@ -330,3 +330,28 @@ def test_turned_phone_with_a_ruler_is_no_longer_confidently_wrong(upload_dir, ya
     truth = generate(cfg, upload_dir / f"{video_id}.mp4")
     fit = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
     assert abs(fit["g"]["value"] - cfg.g) < 3 * fit["g"]["sigma"], fit["g"]
+
+
+def test_real_frame_rate_for_a_slow_motion_file(upload_dir):
+    """A file that says 30 fps but was recorded at 120: g is 16x off unless told the truth."""
+    video_id = uuid.uuid4().hex
+    cfg = SceneConfig(v0=1.4, h=0.8, fps=120, noise_sigma=4, blur=0.3, seed=9)
+    truth = generate(cfg, upload_dir / "src.mp4")
+    cap = cv2.VideoCapture(str(upload_dir / "src.mp4"))
+    out = cv2.VideoWriter(str(upload_dir / f"{video_id}.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30, (cfg.width, cfg.height))
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        out.write(f)
+    cap.release()
+    out.release()
+
+    wrong = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
+    assert wrong["g"]["value"] == pytest.approx(cfg.g / 16, rel=0.1)
+
+    told = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth, capture_fps=120)).json()
+    fit = told["fit"]
+    assert told["fps"] == 120 and any("recording rate" in n for n in fit["notes"])
+    for name, true in (("g", cfg.g), ("v0", cfg.v0)):
+        assert abs(fit[name]["value"] - true) < 3 * fit[name]["sigma"]

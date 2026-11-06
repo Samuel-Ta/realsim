@@ -221,3 +221,10 @@ button.link {
 .custom-ball {
   margin-top: 6px;
 }
+
+.slow-motion {
+  margin-bottom: 10px;
+}
+.slow-motion p {
+  margin: 6px 0;
+}

@@ -256,3 +256,12 @@ def test_small_or_uncertain_roll_is_not_corrected():
     assert not roll_is_real(math.radians(0.3), 0.0001)  # small enough to be drag
     assert not roll_is_real(math.radians(2), math.radians(1))  # not measured well enough
     assert not roll_is_real(math.radians(50), 0.0001)  # not a phone resting crooked
+
+
+def test_high_frame_rate_noise_is_not_a_landing():
+    """At 400 fps the ball moves little per frame, so tracking noise could look like it stopped falling."""
+    t, x, y, in_flight = path(fps=400.0, noise=0.0008, seed=3)
+    idx = flight_indices(x, y, R, t)
+    flying = np.flatnonzero(in_flight)
+    assert idx[0] <= flying[0] + 2
+    assert idx[-1] >= flying[-1] - 8  # reaches the floor; not cut short mid-air

@@ -140,6 +140,9 @@ class MeasureRequest(BaseModel):
     table_edge: Point
     floor: Point
     click_sigma_px: float = Field(default=1.0, ge=0.25, le=10)
+    capture_fps: float | None = Field(
+        default=None, gt=0, le=100000, description="The real recording frame rate, when the file's is wrong (slow motion)"
+    )
 
     @model_validator(mode="after")
     def one_scale(self) -> "MeasureRequest":

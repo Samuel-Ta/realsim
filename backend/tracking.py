@@ -45,6 +45,7 @@ PRESETS: dict[str, ColorRange] = {
 
 BACKGROUND_SAMPLES = 25  # frames sampled across the video for the static background
 MOTION_THRESHOLD = 20  # grey levels a pixel must differ from the background to count as moving
+SHINY_FRACTION = 0.3  # bright pixels under this share of the moving blob: only a highlight
 SPECK_FRACTION = 0.3
 SIZE_TOLERANCE = 3.5  # a blob this many times bigger or smaller than the clicked ball is something else  # blobs below this fraction of the ball's typical area are not the ball
 
@@ -274,6 +275,23 @@ def blob_area_at(
 
 
 _GROW = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+
+
+def choose_tracking(frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float], background: np.ndarray | None) -> ColorRange:
+    """Use motion alone when a pale ball's bright pixels are only a highlight on it.
+
+    A matte white ball is bright all over, and tracking brightness ignores its
+    shadow. On a shiny steel ball only a reflection is bright, and a reflection
+    isn't the ball's centre: tracking everything that moves follows the ball.
+    """
+    pale = color.lower[0] == 0 and color.upper[0] == 179 and color != MOTION_ONLY
+    if not pale or background is None:
+        return color
+    bright = blob_area_at(frame_bgr, color, point, background)
+    moving = blob_area_at(frame_bgr, MOTION_ONLY, point, background)
+    if bright and moving and bright < SHINY_FRACTION * moving:
+        return MOTION_ONLY
+    return color
 
 
 def _mean_inside(values: np.ndarray, contour: np.ndarray) -> float:

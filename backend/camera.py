@@ -28,6 +28,8 @@ from scipy.optimize import least_squares
 
 FOCAL_FACTOR = 0.8  # focal length / image width, typical of a phone's main camera
 TILT_DETECTED_SIGMA = 2.5  # how clearly a tilt must show before the view is changed
+MAX_PQ = 0.9  # the fit stays within this: about 36 degrees off side-on, far enough for a propped-up phone
+SIZE_OUTLIER = 0.3  # a size this far from the typical one isn't the ball alone (it has merged with something)
 TRACK_SIGMA_PX = 0.5  # starting weights; the covariance is rescaled by the real scatter
 SIZE_SIGMA_REL = 0.05
 MIN_POINTS = 8
@@ -79,6 +81,8 @@ def estimate_tilt(
     tau = t - t.mean()
     design = np.vstack([np.ones_like(tau), tau, tau**2]).T
     sized = ~np.isnan(diameters) & ~np.isnan(size_u) & ~np.isnan(size_v)
+    if sized.any():
+        sized &= np.abs(np.nan_to_num(diameters, nan=0.0) / np.median(diameters[sized]) - 1) < SIZE_OUTLIER
     su, sv, sd = (size_u[sized] - width / 2) / width, (size_v[sized] - height / 2) / width, diameters[sized]
 
     def residuals(pq: np.ndarray) -> np.ndarray:
@@ -92,7 +96,7 @@ def estimate_tilt(
             out.append((sd / (np.median(sd / ws) * ws) - 1) / SIZE_SIGMA_REL)
         return np.concatenate(out)
 
-    sol = least_squares(residuals, [0.0, 0.0], loss="soft_l1")
+    sol = least_squares(residuals, [0.0, 0.0], loss="soft_l1", bounds=([-MAX_PQ, -MAX_PQ], [MAX_PQ, MAX_PQ]))
     dof = max(1, len(sol.fun) - 2)
     cov = np.linalg.pinv(sol.jac.T @ sol.jac) * max(1.0, float(np.sum(sol.fun**2)) / dof)
     return PlaneTilt(float(sol.x[0]), float(sol.x[1]), float(math.sqrt(cov[0, 0])), float(math.sqrt(cov[1, 1])))

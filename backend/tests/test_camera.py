@@ -79,3 +79,22 @@ def test_level_view_changes_nothing():
     u, v = view.apply(np.array([100.0, 500.0]), np.array([50.0, 400.0]))
     assert u == pytest.approx([100.0, 500.0]) and v == pytest.approx([50.0, 400.0])
     assert view.size_in_view(np.array([20.0]), np.array([100.0]), np.array([50.0])) == pytest.approx([20.0])
+
+
+def test_merged_frames_do_not_spoil_the_estimate():
+    """A launcher merged with the ball makes its size read double for a few frames."""
+    M, (p, q) = true_view(15, 0)
+    t, u, v, d, *_ = flight(M)
+    d = d.copy()
+    d[:3] *= 2.2
+    tilt = estimate_tilt(t, u, v, W, H, u, v, d)
+    assert tilt.p == pytest.approx(p, abs=0.05)
+
+
+def test_the_angle_stays_physically_sensible():
+    t = np.arange(24) / 60.0
+    rng = np.random.default_rng(1)
+    u = 300 + 400 * t + rng.normal(0, 25, 24)  # hopeless noise
+    v = 150 + 1000 * t**2 + rng.normal(0, 25, 24)
+    tilt = estimate_tilt(t, u, v, W, H, u, v, np.full(24, 25.0) * (1 + rng.normal(0, 0.2, 24)))
+    assert tilt.degrees < 46  # 0.9 on both axes is the limit
