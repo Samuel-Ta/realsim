@@ -7,13 +7,14 @@ reports. This is the main evidence that RealSim's measurements can be trusted.
 
 import math
 
+import cv2
 import numpy as np
 import pytest
 
 from analysis import ball_radius_from_area, fit_flight
 from calibration import Calibration, origin_below_edge
 from synthetic import SceneConfig, generate
-from tracking import track_ball
+from tracking import ball_diameter_px, blob_area_at, color_from_sample, track_ball
 
 TRACKING_SIGMA_PX = 0.5  # per axis; measured tracking error is ~0.3 px RMS
 
@@ -146,3 +147,37 @@ def test_wrong_ruler_length_shifts_g_outside_its_uncertainty(tmp_path):
     _, f = measure_and_fit(tmp_path, cfg, click_sigma_px=0.5, ruler_length=cfg.ruler_length * 1.03)
     assert f.g.value == pytest.approx(cfg.g * 1.03, rel=0.01)
     assert abs(f.g.value - cfg.g) > 3 * f.g.sigma
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        SceneConfig(noise_sigma=4, blur=0.4),
+        SceneConfig(noise_sigma=6, blur=0.8, seed=3),
+        SceneConfig(ball_radius=0.0335, noise_sigma=5, blur=0.5, seed=4),  # a tennis ball
+        SceneConfig(ball_radius=0.012, noise_sigma=5, blur=0.5, seed=5),  # small in the frame
+        SceneConfig(v0=2.2, h=1.0, fps=30, width=1280, height=720, noise_sigma=5, blur=0.5, seed=6),
+    ],
+    ids=["60fps", "heavy-blur", "tennis-ball", "small-ball", "fast-30fps-720p"],
+)
+def test_ball_as_the_ruler_recovers_g_and_v0(tmp_path, cfg):
+    """No ruler: the scale comes from the ball's known size, and its uncertainty says so."""
+    truth = generate(cfg, tmp_path / "v.mp4")
+    k = len(truth.frames) // 3
+    point = (truth.frames[k]["x_px"], truth.frames[k]["y_px"])
+    cap = cv2.VideoCapture(str(tmp_path / "v.mp4"))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, k)
+    _, frame = cap.read()
+    cap.release()
+    color = color_from_sample(frame, point)
+    track = track_ball(tmp_path / "v.mp4", color, ref_area=blob_area_at(frame, color, point), seed=(k, point))
+    size, size_sigma = ball_diameter_px(tmp_path / "v.mp4", color, track)
+    true_px = 2 * cfg.ball_radius * truth.px_per_m
+    assert size == pytest.approx(true_px, rel=0.12)
+
+    cal = Calibration.from_ball(size, size_sigma, 2 * cfg.ball_radius, origin_below_edge(truth.table_edge_px, truth.origin_px))
+    assert 0.03 < cal.scale_rel_sigma < 0.12  # honest: much wider than a ruler's, and not useless
+    x, y = cal.to_world(track.x_px, track.y_px)
+    f = fit_flight(track.t, x, y, cal.m_per_px, cal.scale_rel_sigma, cal.m_per_px, cfg.ball_radius)
+    assert abs(f.g.value - cfg.g) < 2.5 * f.g.sigma
+    assert abs(f.v0.value - cfg.v0) < 2.5 * f.v0.sigma

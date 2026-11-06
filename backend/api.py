@@ -37,7 +37,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball
+from tracking import ball_diameter_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -134,6 +134,9 @@ def simulate(req: SimulateRequest) -> SimulateResponse:
 # --- Video measurement ---------------------------------------------------------
 
 LIMITATIONS = list(comparison.SETUP_LIMITATIONS.values())
+BALL_SCALE_LIMITATIONS = [
+    comparison.BALL_SCALE_LIMITATION if key == "ruler_in_plane" else text for key, text in comparison.SETUP_LIMITATIONS.items()
+]
 
 
 def _video_error(e: videos.VideoError) -> HTTPException:
@@ -184,14 +187,6 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
                 "Click the middle of the ball in a frame where it is moving."
             )
         origin = origin_below_edge(_xy(req.table_edge), _xy(req.floor))
-        cal = Calibration.from_ruler(
-            _xy(req.ruler_a),
-            _xy(req.ruler_b),
-            req.ruler_length_m,
-            origin,
-            length_sigma_m=req.ruler_sigma_m,
-            click_sigma_px=req.click_sigma_px,
-        )
         track = track_ball(
             videos.path_for(video_id),
             color,
@@ -199,16 +194,35 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             ref_area=blob_area_at(frame, color, _xy(req.ball)),
             seed=(req.frame_index, _xy(req.ball)),
         )
+        if track.found.sum() < 3:
+            raise ValueError(
+                "The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background."
+            )
+        if req.ball_diameter_m is not None:
+            size_px, size_sigma = ball_diameter_px(videos.path_for(video_id), color, track)
+            cal = Calibration.from_ball(
+                size_px,
+                size_sigma,
+                req.ball_diameter_m,
+                origin,
+                diameter_sigma_m=req.ball_diameter_sigma_m,
+                click_sigma_px=req.click_sigma_px,
+            )
+        else:
+            cal = Calibration.from_ruler(
+                _xy(req.ruler_a),
+                _xy(req.ruler_b),
+                req.ruler_length_m,
+                origin,
+                length_sigma_m=req.ruler_sigma_m,
+                click_sigma_px=req.click_sigma_px,
+            )
     except videos.VideoError as e:
         raise _video_error(e) from e
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
-    if track.found.sum() < 3:
-        raise HTTPException(
-            status_code=422,
-            detail="The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background.",
-        )
+    scale_source = "ball" if req.ball_diameter_m is not None else "ruler"
     x, y = cal.to_world(track.x_px, track.y_px)
     # Measure distances in the direction the ball travels, so a throw filmed
     # from the other side (moving right to left) works the same way.
@@ -216,7 +230,9 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
     direction = analysis.travel_direction(x)
     if direction < 0:
         direction_notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
-    radius_m = analysis.ball_radius_from_area(track.area_px, cal.m_per_px)
+    radius_m = (
+        req.ball_diameter_m / 2 if req.ball_diameter_m is not None else analysis.ball_radius_from_area(track.area_px, cal.m_per_px)
+    )
 
     # A rotated phone: the ball's own fall shows which way is down. Only the
     # metres are corrected; x_px and y_px stay as tracked, for the overlay on the video.
@@ -260,6 +276,7 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             **{**asdict(f), "notes": track.notes + direction_notes + f.notes},
             camera_roll_deg=math.degrees(roll),
             camera_roll_sigma_deg=math.degrees(roll_sigma),
+            scale_source=scale_source,
             table_height_m=table_height,
             scale_rel_sigma=cal.scale_rel_sigma,
             fps=track.fps,
@@ -286,7 +303,7 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         scale_rel_sigma=cal.scale_rel_sigma,
         table_height_m=table_height,
         color_hsv={"lower": list(color.lower), "upper": list(color.upper)},
-        limitations=LIMITATIONS,
+        limitations=LIMITATIONS if scale_source == "ruler" else BALL_SCALE_LIMITATIONS,
         fit=fit,
         fit_error=fit_error,
         ball_rgb=ball_hex(frame, _xy(req.ball)),

@@ -6,7 +6,7 @@ never converted or computed. Everything after that is deterministic code.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 LengthUnit = Literal["m", "cm", "mm", "ft", "in"]
 SpeedUnit = Literal["m/s", "cm/s", "km/h", "ft/s", "mph"]
@@ -129,13 +129,27 @@ class Point(BaseModel):
 class MeasureRequest(BaseModel):
     frame_index: int = Field(ge=0, description="Frame the marks were made on")
     ball: Point
-    ruler_a: Point
-    ruler_b: Point
-    ruler_length_m: float = Field(gt=0, le=10)
+    # The scale: either a ruler in the shot (both ends and its length)...
+    ruler_a: Point | None = None
+    ruler_b: Point | None = None
+    ruler_length_m: float | None = Field(default=None, gt=0, le=10)
     ruler_sigma_m: float = Field(default=0.0005, gt=0, le=1, description="1-sigma uncertainty of the ruler length")
+    # ...or the ball's own known size.
+    ball_diameter_m: float | None = Field(default=None, gt=0, le=1)
+    ball_diameter_sigma_m: float = Field(default=0.001, gt=0, le=0.1)
     table_edge: Point
     floor: Point
     click_sigma_px: float = Field(default=1.0, ge=0.25, le=10)
+
+    @model_validator(mode="after")
+    def one_scale(self) -> "MeasureRequest":
+        ruler = [self.ruler_a, self.ruler_b, self.ruler_length_m]
+        has_ruler = all(v is not None for v in ruler)
+        if any(v is not None for v in ruler) and not has_ruler:
+            raise ValueError("a ruler needs both of its ends and its length")
+        if has_ruler == (self.ball_diameter_m is not None):
+            raise ValueError("give the scale in one way: either a ruler or the ball's diameter")
+        return self
 
 
 class ValueWithSigma(BaseModel):
@@ -169,6 +183,7 @@ class FlightFit(BaseModel):
     notes: list[str]
     camera_roll_deg: float = 0.0  # rotation of the camera that was corrected; 0 if none was needed
     camera_roll_sigma_deg: float = 0.0
+    scale_source: Literal["ruler", "ball"] = "ruler"
     # Context from the same trial, so a fit can be compared on its own.
     table_height_m: ValueWithSigma
     scale_rel_sigma: float

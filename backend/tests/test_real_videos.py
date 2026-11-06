@@ -12,7 +12,7 @@ import pytest
 
 from analysis import ball_radius_from_area, fit_flight, travel_direction
 from calibration import Calibration, origin_below_edge
-from tracking import blob_area_at, color_from_sample, track_ball
+from tracking import ball_diameter_px, blob_area_at, color_from_sample, track_ball
 
 SAMPLES = Path(__file__).parent.parent.parent / "samples" / "internet"
 SERC = SAMPLES / "serc_tennis" / "video_clip_tennis_ball.v3.mov"
@@ -148,3 +148,23 @@ def test_serc_shiny_floor_reflection_is_not_followed_into_the_flight():
     _, f = serc_fit(track, 0.1)
     assert f.frames_used[0] == 5 and f.frames_used[-1] == 42
     assert f.residual_rms_px < 1.5
+
+
+def test_serc_ball_as_the_ruler_agrees_with_the_posts():
+    """The clip's real tennis ball (6.7 cm) gives a scale consistent with the posts, and a g within its uncertainty."""
+    if not SERC.exists():
+        pytest.skip("video not downloaded")
+    point = (794, 307)
+    img = frame(SERC, 31)
+    color = color_from_sample(img, point)
+    track = track_ball(SERC, color, ref_area=blob_area_at(img, color, point), seed=(31, point))
+    size, size_sigma = ball_diameter_px(SERC, color, track)
+    posts_scale = 2.7 / (915.5 - 433.5)
+    assert 0.067 / size == pytest.approx(posts_scale, rel=0.12)
+
+    origin = origin_below_edge((150.0, 608.0), (433.0, 608.0))
+    cal = Calibration.from_ball(size, size_sigma, 0.067, origin)
+    x, y = cal.to_world(track.x_px, track.y_px)
+    f = fit_flight(track.t, x, y, cal.m_per_px, cal.scale_rel_sigma, cal.m_per_px, 0.0335)
+    assert f.frames_used[0] == 5 and f.frames_used[-1] == 42
+    assert abs(f.g.value - 9.81) < 2 * f.g.sigma

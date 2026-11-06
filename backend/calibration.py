@@ -16,6 +16,9 @@ import numpy as np
 
 Point = tuple[float, float]
 
+SIZE_SYSTEMATIC = 0.04  # relative uncertainty of a ball's measured size in pixels...
+SIZE_EDGE_PX = 0.7  # ...plus this many pixels of its diameter
+
 
 @dataclass(frozen=True)
 class Calibration:
@@ -52,6 +55,36 @@ class Calibration:
             raise ValueError("ruler ends are too close together; mark the two ends of the ruler")
         scale = length_m / d_px
         rel = math.hypot(length_sigma_m / length_m, math.sqrt(2) * click_sigma_px / d_px)
+        return cls(m_per_px=scale, m_per_px_sigma=scale * rel, origin_px=origin_px, click_sigma_px=click_sigma_px)
+
+    @classmethod
+    def from_ball(
+        cls,
+        diameter_px: float,
+        diameter_px_sigma: float,
+        diameter_m: float,
+        origin_px: Point,
+        diameter_sigma_m: float = 0.001,
+        click_sigma_px: float = 1.0,
+    ) -> "Calibration":
+        """Scale from a ball of known size: no ruler needed, at the cost of precision.
+
+        Uncertainty, in quadrature: the ball's real size, the scatter of its
+        measured size, and a systematic for how well any method finds a soft
+        edge: SIZE_SYSTEMATIC plus SIZE_EDGE_PX of the diameter. Those two come
+        from tests on synthetic and real video (errors from -6% to +6%).
+        """
+        if diameter_m <= 0:
+            raise ValueError("the ball's diameter must be > 0")
+        if diameter_px < 4:
+            raise ValueError("the ball looks too small in the video to measure its size; film closer or use a ruler")
+        scale = diameter_m / diameter_px
+        rel = math.hypot(
+            diameter_sigma_m / diameter_m,
+            diameter_px_sigma / diameter_px,
+            SIZE_SYSTEMATIC,
+            SIZE_EDGE_PX / diameter_px,
+        )
         return cls(m_per_px=scale, m_per_px_sigma=scale * rel, origin_px=origin_px, click_sigma_px=click_sigma_px)
 
     def to_world(self, x_px, y_px) -> tuple[np.ndarray, np.ndarray]:

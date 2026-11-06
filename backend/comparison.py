@@ -22,6 +22,8 @@ SETUP_LIMITATIONS = {
     "timestamps": "Timestamps come from the video's frame rate (frame index / fps).",
 }
 
+BALL_SCALE_LIMITATION = "The scale comes from the ball's stated size and its measured size in pixels, which is less precise than a ruler."
+
 # Idealisations in the textbook model.
 MODEL_ASSUMPTIONS = {
     "no_air_resistance": "The model neglects air resistance.",
@@ -34,7 +36,7 @@ MODEL_ASSUMPTIONS = {
 # to the investigator as candidates; it still has to cite evidence for each.
 CONSISTENT_WITH = {
     "g": [
-        "a scale error: the ruler not in the plane of motion, or a wrong ruler length",
+        "a scale error: a ruler not in the plane of motion, a wrong ruler length, or the wrong ball size chosen",
         "a wrong frame rate (for example a slow-motion video played back at normal speed)",
         "the camera not looking square-on at the plane of motion",
     ],
@@ -337,7 +339,13 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
             status="info",
             title="Largest uncertainty",
             detail=f"g's uncertainty is dominated by {main} ({share} m/s² per trial)."
-            + (" A longer ruler, marked carefully, would reduce it." if main == "calibration" else ""),
+            + (
+                ""
+                if main != "calibration"
+                else " The scale comes from the ball's size; a ruler in the shot would reduce it."
+                if all(t.scale_source == "ball" for t in trials)
+                else " A longer ruler, marked carefully, would reduce it."
+            ),
         )
     )
 

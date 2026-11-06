@@ -246,3 +246,34 @@ def test_level_phone_is_left_alone(known_video):
     fit = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
     assert fit["camera_roll_deg"] == 0
     assert "camera" not in fit["v0"]["budget"]
+
+
+def test_measure_with_the_ball_as_the_ruler(known_video):
+    video_id, cfg, truth = known_video
+    body = marks_from(truth, ball_diameter_m=2 * cfg.ball_radius, ball_diameter_sigma_m=0.0005)
+    for key in ("ruler_a", "ruler_b", "ruler_length_m"):
+        del body[key]
+    r = client.post(f"/api/videos/{video_id}/measure", json=body)
+    assert r.status_code == 200, r.text
+    m = r.json()
+    fit = m["fit"]
+    assert fit["scale_source"] == "ball"
+    assert m["scale_rel_sigma"] > 0.03  # wider than a ruler's, and honest about it
+    for name, true in (("g", cfg.g), ("v0", cfg.v0)):
+        assert abs(fit[name]["value"] - true) < 3 * fit[name]["sigma"]
+    assert fit["ball_radius_m"] == pytest.approx(cfg.ball_radius)
+    assert any("ball's stated size" in s for s in m["limitations"])
+    assert not any("ruler lies" in s for s in m["limitations"])
+
+
+def test_measure_needs_exactly_one_scale(known_video):
+    video_id, _, truth = known_video
+    both = marks_from(truth, ball_diameter_m=0.04)
+    assert client.post(f"/api/videos/{video_id}/measure", json=both).status_code == 422
+    neither = marks_from(truth)
+    for key in ("ruler_a", "ruler_b", "ruler_length_m"):
+        del neither[key]
+    assert client.post(f"/api/videos/{video_id}/measure", json=neither).status_code == 422
+    half = marks_from(truth)
+    del half["ruler_b"]
+    assert client.post(f"/api/videos/{video_id}/measure", json=half).status_code == 422
