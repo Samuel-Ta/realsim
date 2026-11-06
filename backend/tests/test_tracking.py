@@ -217,3 +217,16 @@ def test_link_from_seed_needs_a_candidate_near_the_click():
     assert link_from_seed(frames, 0, (400.0, 400.0), 4.0) is None
     linked = link_from_seed(frames, 0, (101.0, 99.0), 4.0)
     assert linked == [(100.0, 100.0, 50.0), (110.0, 105.0, 50.0)]
+
+
+def test_link_follows_a_fast_ball_through_repeated_frames():
+    """A slowed-down video repeats each frame: speed must come from different positions."""
+    from tracking import link_from_seed
+
+    frames = []
+    for step in range(6):
+        for _ in range(5):
+            frames.append([(100.0 + 40 * step, 300.0, 50.0), (900.0, 100.0, 50.0)])
+    linked = link_from_seed(frames, 0, (100.0, 300.0), 4.0)
+    assert all(b is not None and b[0] < 500 for b in linked)
+    assert linked[-1][0] == 300.0

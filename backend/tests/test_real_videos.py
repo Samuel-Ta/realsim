@@ -168,3 +168,24 @@ def test_serc_ball_as_the_ruler_agrees_with_the_posts():
     f = fit_flight(track.t, x, y, cal.m_per_px, cal.scale_rel_sigma, cal.m_per_px, 0.0335)
     assert f.frames_used[0] == 5 and f.frames_used[-1] == 42
     assert abs(f.g.value - 9.81) < 2 * f.g.sigma
+
+
+def test_red_ball_is_followed_past_the_hands_in_a_slowed_down_clip():
+    """Real footage, slowed 10x with repeated frames, with a reddish arm and hands in shot."""
+    path = SAMPLES / "commons_rhetos" / "zeitsymmetrie.webm"
+    if not path.exists():
+        pytest.skip("video not downloaded (see samples/internet/README.md)")
+    point = (758, 347)
+    img = frame(path, 1700)
+    color = color_from_sample(img, point)
+    track = track_ball(path, color, ref_area=blob_area_at(img, color, point), roi=(180, 0, 780, 1080), seed=(1700, point))
+    # Each original frame, in flight, above the hands: a clean arc up and down.
+    ys = []
+    for i in range(1400, 1800):
+        if track.found[i] and track.y_px[i] < 780 and (not ys or abs(track.y_px[i] - ys[-1]) > 1.5):
+            ys.append(track.y_px[i])
+    assert len(ys) >= 12
+    top = int(np.argmin(ys))
+    assert 3 < top < len(ys) - 3
+    assert np.all(np.diff(ys[: top + 1]) < 0) and np.all(np.diff(ys[top:]) > 0)
+    assert np.std(np.diff(ys, 2)) < 4  # constant acceleration, in pixels per frame squared

@@ -29,3 +29,25 @@ download them into the folders below. `backend/tests/test_real_videos.py` skips 
   horizontally to the left at the same moment) and `BallTossOut.mp4` (634×480, 30 fps: a white ball tossed
   upwards in front of a white striped rod). No scale is in either shot, so the tests check only scale-free
   results: which ball is followed, direction of travel, fit scatter and launch angle.
+
+## commons_rhetos/zeitsymmetrie.webm
+
+- **What:** a red ball thrown straight up in front of a board marked 0-75 (apparently cm), with an on-screen stopwatch.
+  Split-screen (forward and reversed); use the left half. 1920x1080.
+- **Source:** "Zeitsymmetrie (senkrechter wurf)", Wikimedia Commons, by Rhetos:
+  https://commons.wikimedia.org/wiki/File:Zeitsymmetrie_(senkrechter_wurf).webm
+  (download: https://upload.wikimedia.org/wikipedia/commons/1/10/Zeitsymmetrie_%28senkrechter_wurf%29.webm)
+- **Licence:** the Commons page says CC BY-SA 4.0; the video's closing card says CC BY 4.0, credit Mathe-AC Lernwerkstatt
+  Aachen. If used, credit both and keep to the stricter terms (CC BY-SA 4.0).
+- **Timing trap:** the file says 60 fps, but it is slowed about 10x: 1.655 ms of stopwatch per video frame. Each original
+  frame (apparently 25 fps) is held for about 24 video frames, with an uneven 20/30 cadence. Trusting the file gives
+  g = 0.1 m/s².
+- **Result, by hand:** about g = 10.5 +- 0.2 m/s² with the board's scale and the 25 fps reading, about 7% high. The ball flies
+  in front of the board, nearer the camera, which could explain that; this clip can't confirm it. It is a test of tracking,
+  not a measurement of g.
+- **Not usable through the app:** a vertical throw has no horizontal launch.
+
+## commons_rhetos/ballistische_kurve.webm
+
+A crumpled paper bag against a grid, 1920x1080, by Rhetos (Wikimedia Commons, CC BY-SA 4.0). Not used: not a ball, and the
+editor draws white dots over the path, which confuse tracking.

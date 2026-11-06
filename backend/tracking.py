@@ -242,8 +242,11 @@ def link_from_seed(
                 misses += 1
             else:
                 out[i] = hit
-                history.append((i, hit))
                 misses = 0
+                # A repeated frame (a slowed-down video) says nothing about speed:
+                # keep the last two different positions for the velocity.
+                if math.hypot(hit[0] - last[0], hit[1] - last[1]) > 1.5:
+                    history.append((i, hit))
             i += step
     return out
 
