@@ -20,7 +20,7 @@ are propagated by Monte Carlo through the same three sources.
 """
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from scipy.optimize import curve_fit
@@ -332,6 +332,22 @@ def fit_flight(
         curve_y=_para(curve_tau, *py).tolist(),
         notes=notes,
     )
+
+
+def widen_for_camera(fit: FlightFit, shifted: list[FlightFit]) -> FlightFit:
+    """Add the camera angle's uncertainty to a fit's budgets.
+
+    shifted: the same flight refitted with the angle off by its own 1 sigma, one
+    direction at a time; the changes combine in quadrature, as "camera".
+    """
+    changes = {}
+    for name in ("g", "v0", "x_accel", "launch_height", "launch_vy", "landing_x"):
+        e: Estimate = getattr(fit, name)
+        term = math.sqrt(sum((getattr(s, name).value - e.value) ** 2 for s in shifted))
+        budget = dict(e.budget)
+        budget["camera"] = math.hypot(budget.get("camera", 0.0), term)
+        changes[name] = Estimate(e.value, math.hypot(e.sigma, term), budget)
+    return replace(fit, **changes)
 
 
 @dataclass

@@ -2,7 +2,7 @@
 
 import math
 import os
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +16,7 @@ import llm
 import physics
 import videos
 from calibration import Calibration, origin_below_edge, rotate_points
+from camera import SideOnView, estimate_tilt
 from schemas import (
     AnswerResult,
     AskRequest,
@@ -37,7 +38,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import ball_diameter_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball
+from tracking import ball_diameters_px, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -173,6 +174,149 @@ def _none_if_nan(values) -> list[float | None]:
     return [None if math.isnan(v) else float(v) for v in values]
 
 
+@dataclass
+class _View:
+    """The path in metres, after undoing the camera."""
+
+    x: np.ndarray
+    y: np.ndarray
+    cal: Calibration
+    table_height: ValueWithSigma
+    roll: float
+    roll_sigma: float
+    notes: list[str]
+
+
+def _world_path(req: MeasureRequest, track, size_px, pq: tuple[float, float], flight, direction: int) -> _View:
+    """Pixels -> metres through one candidate camera: side-on view, then rotation, then scale."""
+    notes: list[str] = []
+    view = SideOnView.from_pq(pq[0], pq[1], track.width, track.height)
+    edge, floor = _xy(req.table_edge), _xy(req.floor)
+    # In the side-on view... (level camera: all of this leaves the points as they are)
+    u, v = view.apply(track.x_px, track.y_px)
+    e, f = view.apply(*edge), view.apply(*floor)
+    # ...the ball's own fall shows which way is down.
+    centre = view.centre
+    measured, measured_sigma = (0.0, math.inf) if flight is None else analysis.camera_roll(track.t, u, v, flight)
+    roll, roll_sigma = 0.0, 0.0
+    if analysis.roll_is_real(measured, measured_sigma):
+        roll, roll_sigma = measured, measured_sigma
+        u, v = rotate_points(u, v, roll, centre)
+        e, f = rotate_points(e[0], e[1], roll, centre), rotate_points(f[0], f[1], roll, centre)
+    edge2 = (float(np.ravel(e[0])[0]), float(np.ravel(e[1])[0]))
+    floor2 = (float(np.ravel(f[0])[0]), float(np.ravel(f[1])[0]))
+    origin = origin_below_edge(edge2, floor2)
+
+    if req.ball_diameter_m is not None:
+        # Use the sizes along the flight: that's where the scale is needed.
+        frames = flight if flight is not None and len(flight) >= 3 else np.flatnonzero(track.found)
+        seen = view.size_in_view(size_px[frames], track.x_px[frames], track.y_px[frames])
+        typical, typical_sigma = typical_size(seen)
+        cal = Calibration.from_ball(
+            typical,
+            typical_sigma,
+            req.ball_diameter_m,
+            origin,
+            diameter_sigma_m=req.ball_diameter_sigma_m,
+            click_sigma_px=req.click_sigma_px,
+        )
+    else:
+        a, b = view.apply(*_xy(req.ruler_a)), view.apply(*_xy(req.ruler_b))
+        a, b = rotate_points(a[0], a[1], roll, centre), rotate_points(b[0], b[1], roll, centre)
+        cal = Calibration.from_ruler(
+            (float(a[0][0]), float(a[1][0])),
+            (float(b[0][0]), float(b[1][0])),
+            req.ruler_length_m,
+            origin,
+            length_sigma_m=req.ruler_sigma_m,
+            click_sigma_px=req.click_sigma_px,
+        )
+    x, y = cal.to_world(u, v)
+    h, h_sigma = cal.length_m(edge2, origin)
+    if roll:
+        notes.append(f"The camera was rotated by about {math.degrees(roll):+.1f}°. RealSim corrected this using the direction the ball falls.")
+    return _View(direction * x, y, cal, ValueWithSigma(value=h, sigma=h_sigma), roll, roll_sigma, notes)
+
+
+def _fit_view(track, view: _View, req: MeasureRequest) -> analysis.FlightFit:
+    radius = req.ball_diameter_m / 2 if req.ball_diameter_m is not None else analysis.ball_radius_from_area(track.area_px, view.cal.m_per_px)
+    return analysis.fit_flight(
+        track.t,
+        view.x,
+        view.y,
+        view.cal.m_per_px,
+        view.cal.scale_rel_sigma,
+        origin_sigma_m=view.cal.click_sigma_px * view.cal.m_per_px,
+        ball_radius_m=radius,
+        roll_sigma_rad=view.roll_sigma,
+    )
+
+
+def _fit_camera_and_flight(req: MeasureRequest, track, size_px, cal0: Calibration):
+    """Find the camera's angle, undo it, and fit the flight: (fit or None, error or None, view).
+
+    The order matters: perspective bends the path in a way that looks like a
+    rotation, so rotation can only be measured in the side-on view.
+    """
+    x0, y0 = cal0.to_world(track.x_px, track.y_px)
+    direction = analysis.travel_direction(x0)
+    notes = []
+    if direction < 0:
+        notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
+    radius0 = req.ball_diameter_m / 2 if req.ball_diameter_m is not None else analysis.ball_radius_from_area(track.area_px, cal0.m_per_px)
+    try:
+        flight = analysis.flight_indices(direction * x0, y0, radius0)
+    except analysis.AnalysisError:
+        flight = None
+    usable = flight is not None and len(flight) >= analysis.MIN_FLIGHT_POINTS
+
+    tilt = None
+    if usable:
+        tilt = estimate_tilt(
+            track.t[flight], track.x_px[flight], track.y_px[flight], track.width, track.height, track.x_px, track.y_px, size_px
+        )
+    pq = (tilt.p, tilt.q) if tilt is not None and tilt.detected else (0.0, 0.0)
+    corrected = pq != (0.0, 0.0)
+    view = _world_path(req, track, size_px, pq, flight if usable else None, direction)
+    if corrected:
+        notes.append(
+            f"The phone was about {tilt.degrees:.0f}° off side-on (known to about ±{tilt.precision_degrees():.0f}°). "
+            "RealSim rebuilt a side-on view from the ball's path and size, and widened the uncertainty to match."
+        )
+    try:
+        f = _fit_view(track, view, req)
+    except analysis.AnalysisError as e:
+        return None, str(e), view
+
+    # How much the results move if the angle is off by its own uncertainty. This
+    # applies even when no tilt was detected: a level-looking phone is only known
+    # to be level to within this.
+    if tilt is not None:
+        shifted = []
+        for dp, dq in ((tilt.p_sigma, 0.0), (0.0, tilt.q_sigma)):
+            try:
+                shifted.append(_fit_view(track, _world_path(req, track, size_px, (pq[0] + dp, pq[1] + dq), flight, direction), req))
+            except analysis.AnalysisError:
+                continue
+        f = analysis.widen_for_camera(f, shifted)
+
+    return (
+        FlightFit(
+            **{**asdict(f), "notes": track.notes + notes + view.notes + f.notes},
+            camera_roll_deg=math.degrees(view.roll),
+            camera_roll_sigma_deg=math.degrees(view.roll_sigma),
+            camera_tilt_deg=tilt.degrees if corrected else 0.0,
+            camera_angle_precision_deg=tilt.precision_degrees() if tilt is not None else 0.0,
+            scale_source="ball" if req.ball_diameter_m is not None else "ruler",
+            table_height_m=view.table_height,
+            scale_rel_sigma=view.cal.scale_rel_sigma,
+            fps=track.fps,
+        ),
+        None,
+        view,
+    )
+
+
 @app.post("/api/videos/{video_id}/measure")
 def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
     """Track the ball and convert its path to metres. Uses only the video and
@@ -198,11 +342,12 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
             raise ValueError(
                 "The ball was found in fewer than 3 frames. Check the ball mark and that the ball stands out from the background."
             )
+        size_px = ball_diameters_px(videos.path_for(video_id), color, track)
         if req.ball_diameter_m is not None:
-            size_px, size_sigma = ball_diameter_px(videos.path_for(video_id), color, track)
+            typical, typical_sigma = typical_size(size_px)
             cal = Calibration.from_ball(
-                size_px,
-                size_sigma,
+                typical,
+                typical_sigma,
                 req.ball_diameter_m,
                 origin,
                 diameter_sigma_m=req.ball_diameter_sigma_m,
@@ -222,73 +367,16 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
-    scale_source = "ball" if req.ball_diameter_m is not None else "ruler"
-    x, y = cal.to_world(track.x_px, track.y_px)
-    # Measure distances in the direction the ball travels, so a throw filmed
-    # from the other side (moving right to left) works the same way.
-    direction_notes = []
-    direction = analysis.travel_direction(x)
-    if direction < 0:
-        direction_notes.append("The ball moves right to left in this video; distances are measured from the table edge in that direction.")
-    radius_m = (
-        req.ball_diameter_m / 2 if req.ball_diameter_m is not None else analysis.ball_radius_from_area(track.area_px, cal.m_per_px)
-    )
-
-    # A rotated phone: the ball's own fall shows which way is down. Only the
-    # metres are corrected; x_px and y_px stay as tracked, for the overlay on the video.
-    edge, floor = _xy(req.table_edge), _xy(req.floor)
-    roll, roll_sigma = 0.0, 0.0
-    try:
-        flight = analysis.flight_indices(direction * x, y, radius_m)
-        measured_roll, measured_sigma = analysis.camera_roll(track.t, track.x_px, track.y_px, flight)
-    except analysis.AnalysisError:
-        measured_roll, measured_sigma = 0.0, math.inf
-    if analysis.roll_is_real(measured_roll, measured_sigma):
-        roll, roll_sigma = measured_roll, measured_sigma
-        centre = (track.width / 2, track.height / 2)
-        rx, ry = rotate_points(track.x_px, track.y_px, roll, centre)
-        (ex, fx), (ey, fy) = rotate_points(np.array([edge[0], floor[0]]), np.array([edge[1], floor[1]]), roll, centre)
-        edge, floor = (float(ex), float(ey)), (float(fx), float(fy))
-        origin = origin_below_edge(edge, floor)
-        cal = replace(cal, origin_px=origin)
-        x, y = cal.to_world(rx, ry)
-        direction_notes.append(
-            f"The camera was rotated by about {math.degrees(roll):+.1f}°. RealSim corrected this using the direction the ball falls."
-        )
-    if direction < 0:
-        x = -x
-    h, h_sigma = cal.length_m(edge, origin)
-    table_height = ValueWithSigma(value=h, sigma=h_sigma)
-
-    fit, fit_error = None, None
-    try:
-        f = analysis.fit_flight(
-            track.t,
-            x,
-            y,
-            cal.m_per_px,
-            cal.scale_rel_sigma,
-            origin_sigma_m=cal.click_sigma_px * cal.m_per_px,
-            ball_radius_m=radius_m,
-            roll_sigma_rad=roll_sigma,
-        )
-        fit = FlightFit(
-            **{**asdict(f), "notes": track.notes + direction_notes + f.notes},
-            camera_roll_deg=math.degrees(roll),
-            camera_roll_sigma_deg=math.degrees(roll_sigma),
-            scale_source=scale_source,
-            table_height_m=table_height,
-            scale_rel_sigma=cal.scale_rel_sigma,
-            fps=track.fps,
-        )
-    except analysis.AnalysisError as e:
-        fit_error = str(e)
+    fit, fit_error, view = _fit_camera_and_flight(req, track, size_px, cal)
+    if fit is None:
         found, total = int(track.found.sum()), len(track.t)
         if found < 0.6 * total:
             fit_error += (
                 f" Note: the ball was found in only {found} of {total} frames, so the colour taken from the ball mark "
                 "may not match the ball well. Redo the ball mark on the middle of the ball."
             )
+    scale_source = "ball" if req.ball_diameter_m is not None else "ruler"
+    x, y, cal, table_height = view.x, view.y, view.cal, view.table_height
 
     return MeasureResponse(
         frames_total=len(track.t),

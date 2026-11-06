@@ -109,8 +109,8 @@ def test_measure_recovers_true_path(known_video):
     for name, true in (("g", cfg.g), ("v0", cfg.v0)):
         e = fit[name]
         assert abs(e["value"] - true) < 3 * e["sigma"]
-        assert set(e["budget"]) == {"fit", "calibration"}
-    assert set(fit["landing_x"]["budget"]) == {"fit", "calibration", "origin"}
+        assert set(e["budget"]) == {"fit", "calibration", "camera"}
+    assert set(fit["landing_x"]["budget"]) == {"fit", "calibration", "origin", "camera"}
     assert fit["table_height_m"] == m["table_height_m"]
     r, g, b = (int(m["ball_rgb"][i : i + 2], 16) for i in (1, 3, 5))
     assert r > 200 and 90 < g < 170 and b < 60  # the synthetic ball is orange
@@ -244,8 +244,10 @@ def test_rotated_phone_is_corrected(upload_dir, roll):
 def test_level_phone_is_left_alone(known_video):
     video_id, _, truth = known_video
     fit = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
-    assert fit["camera_roll_deg"] == 0
-    assert "camera" not in fit["v0"]["budget"]
+    assert fit["camera_roll_deg"] == 0 and fit["camera_tilt_deg"] == 0
+    # Still honest about how far a level-looking phone can be vouched for, and still tight.
+    assert 0 < fit["g"]["budget"]["camera"] < 0.05 * fit["g"]["value"]
+    assert fit["v0"]["sigma"] < 0.05 * fit["v0"]["value"]
 
 
 def test_measure_with_the_ball_as_the_ruler(known_video):
@@ -277,3 +279,54 @@ def test_measure_needs_exactly_one_scale(known_video):
     half = marks_from(truth)
     del half["ruler_b"]
     assert client.post(f"/api/videos/{video_id}/measure", json=half).status_code == 422
+
+
+POSES = [
+    dict(camera_pitch=12),
+    dict(camera_pitch=20),
+    dict(camera_pitch=-20),
+    dict(camera_yaw=20),
+    dict(camera_yaw=30),
+    dict(camera_pitch=15, camera_yaw=15, camera_roll=5),
+]
+
+
+def _measure_with_ball(upload_dir, cfg):
+    video_id = uuid.uuid4().hex
+    truth = generate(cfg, upload_dir / f"{video_id}.mp4")
+    body = marks_from(truth, ball_diameter_m=2 * cfg.ball_radius, ball_diameter_sigma_m=0.001)
+    for key in ("ruler_a", "ruler_b", "ruler_length_m"):
+        del body[key]
+    return client.post(f"/api/videos/{video_id}/measure", json=body).json()
+
+
+@pytest.mark.parametrize("pose", POSES, ids=lambda p: "-".join(f"{k[7:]}{v}" for k, v in p.items()))
+def test_badly_placed_phone_is_detected_and_stays_within_its_uncertainty(upload_dir, pose):
+    cfg = SceneConfig(ball_radius=0.0335, v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=7, **pose)
+    fit = _measure_with_ball(upload_dir, cfg)["fit"]
+    assert fit is not None
+    assert fit["camera_tilt_deg"] > 3
+    assert any("side-on" in n for n in fit["notes"])
+    for name, true in (("g", cfg.g), ("v0", cfg.v0)):
+        e = fit[name]
+        assert "camera" in e["budget"]
+        assert abs(e["value"] - true) < 3 * e["sigma"], (name, e)
+    assert abs(fit["g"]["value"] - cfg.g) / cfg.g < 0.15  # usefully close, not just a wide error bar
+
+
+def test_level_phone_keeps_its_precision(upload_dir):
+    cfg = SceneConfig(ball_radius=0.0335, v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=7)
+    fit = _measure_with_ball(upload_dir, cfg)["fit"]
+    assert fit["camera_tilt_deg"] == 0
+    assert fit["camera_angle_precision_deg"] > 0  # says how far it can vouch for that
+    assert fit["g"]["sigma"] < 0.10 * fit["g"]["value"]
+
+
+@pytest.mark.parametrize("yaw", [-20, -15, -8, 8, 15, 20])
+def test_turned_phone_with_a_ruler_is_no_longer_confidently_wrong(upload_dir, yaw):
+    """Before: g off by +16% at 16 sigma with a phone turned 15 degrees, and -8% at 12 sigma at -8."""
+    video_id = uuid.uuid4().hex
+    cfg = SceneConfig(ball_radius=0.0335, v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=5, camera_yaw=yaw)
+    truth = generate(cfg, upload_dir / f"{video_id}.mp4")
+    fit = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()["fit"]
+    assert abs(fit["g"]["value"] - cfg.g) < 3 * fit["g"]["sigma"], fit["g"]

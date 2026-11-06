@@ -45,8 +45,9 @@ class SceneConfig:
     noise_sigma: float = 0.0  # grey levels of Gaussian sensor noise
     blur: float = 0.0  # exposure time as a fraction of the frame interval
     seed: int = 0
-    # A badly placed phone. The scene is rendered side-on, then each frame is
-    # warped by the homography of a camera turned by these angles (degrees).
+    # A badly placed phone. The background is warped by the homography of a camera
+    # turned by these angles (degrees); the ball is drawn at its projected position
+    # as a sphere, so its size follows 1/depth (a warped disc would not).
     camera_roll: float = 0.0  # rotated about the viewing axis (horizon tilted)
     camera_pitch: float = 0.0  # looking down (or up) at the scene
     camera_yaw: float = 0.0  # not side-on: turned towards one end of the path
@@ -101,6 +102,13 @@ def _apply(H: np.ndarray | None, pt: tuple[float, float]) -> tuple[float, float]
     return float(v[0] / v[2]), float(v[1] / v[2])
 
 
+def _depth_factor(H: np.ndarray | None, pt: tuple[float, float]) -> float:
+    """How much a sphere at this side-on position is scaled in the video: overall zoom / depth."""
+    if H is None:
+        return 1.0
+    return 0.85 / float(H[2, 0] * pt[0] + H[2, 1] * pt[1] + H[2, 2])  # 0.85: the zoom S in camera_homography
+
+
 def ball_centre(cfg: SceneConfig, t: float) -> tuple[float, float, str]:
     """True ball-centre position (m) at video time t (s)."""
     r = cfg.ball_radius
@@ -136,12 +144,14 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     def to_px(x: float, y: float) -> tuple[float, float]:
         return ox + x * s, oy - y * s
 
+    H = camera_homography(cfg)
     background = _draw_background(cfg, to_px, table_w, s, rng)
+    if H is not None:
+        background = cv2.warpPerspective(background, H, (cfg.width, cfg.height), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     ruler_x = -table_w / 2
     ruler_y0 = 0.04
     ruler_px = (to_px(ruler_x, ruler_y0), to_px(ruler_x, ruler_y0 + cfg.ruler_length))
 
-    H = camera_homography(cfg)
     writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
     if not writer.isOpened():
         raise RuntimeError(f"cannot open video writer for {out_path}")
@@ -162,13 +172,13 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
         for j in range(samples):
             ts = t + (j / (samples - 1) - 0.5) * cfg.blur * dt if samples > 1 else t
             bx, by = to_px(*ball_centre(cfg, ts)[:2])
+            radius = r_px * _depth_factor(H, (bx, by))
+            bx, by = _apply(H, (bx, by))
             mask = np.zeros((cfg.height, cfg.width), np.uint8)
-            cv2.circle(mask, (round(bx * sub), round(by * sub)), round(r_px * sub), 255, -1, cv2.LINE_AA, shift)
+            cv2.circle(mask, (round(bx * sub), round(by * sub)), round(radius * sub), 255, -1, cv2.LINE_AA, shift)
             coverage += mask.astype(np.float32) / (255.0 * samples)
         a = coverage[..., None]
         img = background * (1 - a) + ball * a
-        if H is not None:
-            img = cv2.warpPerspective(img, H, (cfg.width, cfg.height), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         if cfg.noise_sigma > 0:
             img = img + rng.normal(0, cfg.noise_sigma, img.shape)
         writer.write(np.clip(img, 0, 255).astype(np.uint8))

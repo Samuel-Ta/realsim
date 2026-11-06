@@ -183,6 +183,8 @@ class FlightFit(BaseModel):
     notes: list[str]
     camera_roll_deg: float = 0.0  # rotation of the camera that was corrected; 0 if none was needed
     camera_roll_sigma_deg: float = 0.0
+    camera_tilt_deg: float = 0.0  # how far the view was off side-on, if corrected; 0 if not
+    camera_angle_precision_deg: float = 0.0  # how well this throw pins the camera's angle down
     scale_source: Literal["ruler", "ball"] = "ruler"
     # Context from the same trial, so a fit can be compared on its own.
     table_height_m: ValueWithSigma

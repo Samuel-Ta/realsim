@@ -15,7 +15,7 @@ from schemas import CandidateCause, Check, CombinedValue, ComparisonRow, Compare
 
 # Known limitations of the measurement set-up (shown with every measurement).
 SETUP_LIMITATIONS = {
-    "camera_square": "Assumes the camera looks square-on at the plane of motion with level image rows.",
+    "camera_square": "The camera's angle is estimated from the ball's path and size, assuming a typical phone lens; a strongly angled view is less reliable.",
     "ruler_in_plane": "Assumes the ruler lies in the same plane as the ball's path.",
     "lens_distortion": "Lens distortion is not corrected; keep the motion near the centre of the frame.",
     "ball_centre": "The tracked point is the ball's centre, which is one ball radius above the table and floor.",
@@ -64,6 +64,7 @@ CAMERA_ROTATED = "the camera rotated (not level), so the video's horizontal is n
 
 # What a flagged check can come from.
 CHECK_CAUSES = {
+    "camera_angle": ["the phone filming from a strong angle, which the side-on correction can only partly undo"],
     "launch_angle": [
         "the ball leaving the edge already moving up or down (a rounded or sloping edge, or a small hop at the edge)",
         CAMERA_ROTATED,
@@ -110,6 +111,7 @@ def direct_evidence_ids(comp: "CompareResponse") -> set[str]:
 AGREE_Z, MARGINAL_Z = 2.0, 3.0
 MAX_GOOD_RMS_PX = 2.0  # tracked points further than this from the fit, on average, get flagged
 MIN_GOOD_POINTS = 10
+MAX_GOOD_TILT_DEG = 25.0
 
 
 def verdict(z: float) -> str:
@@ -277,6 +279,31 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
             )
         )
 
+    tilts = [t.camera_tilt_deg for t in trials if t.camera_tilt_deg]
+    precision = max(t.camera_angle_precision_deg for t in trials)
+    if tilts:
+        tilt = sum(tilts) / len(tilts)
+        checks.append(
+            Check(
+                id="camera_angle",
+                status="flag" if tilt > MAX_GOOD_TILT_DEG else "info",
+                title="Phone not side-on",
+                detail=f"The phone was about {tilt:.0f}° off side-on (known to about ±{precision:.0f}°) in {len(tilts)} of {n} trial(s). "
+                "RealSim rebuilt a side-on view and widened the uncertainty to match."
+                + (" An angle this large is less reliable; film more squarely if you can." if tilt > MAX_GOOD_TILT_DEG else ""),
+            )
+        )
+    elif precision:
+        checks.append(
+            Check(
+                id="camera_angle",
+                status="ok",
+                title="Phone looks side-on",
+                detail=f"The ball's path and size show no clear camera angle. One throw can only say this to within about ±{precision:.0f}°, "
+                "and the uncertainty includes that.",
+            )
+        )
+
     r = sum(t.ball_radius_m for t in trials) / n
     offset = m["launch_height"].value - m["table_height"].value
     offset_sigma = math.hypot(m["launch_height"].sigma, m["table_height"].sigma)
@@ -340,7 +367,9 @@ def _checks(pred: Prediction, trials: list[FlightFit], m: dict[str, CombinedValu
             title="Largest uncertainty",
             detail=f"g's uncertainty is dominated by {main} ({share} m/s² per trial)."
             + (
-                ""
+                " Filming squarely from further back, or more throws from the same spot, would reduce it."
+                if main == "camera"
+                else ""
                 if main != "calibration"
                 else " The scale comes from the ball's size; a ruler in the shot would reduce it."
                 if all(t.scale_source == "ball" for t in trials)

@@ -303,8 +303,8 @@ def is_moving(frame_bgr: np.ndarray, background: np.ndarray, point: tuple[float,
     return len(diff) > 0 and float(np.median(diff)) > MOTION_THRESHOLD
 
 
-def ball_diameter_px(video: str | Path, color: ColorRange, track: TrackResult, samples: int = BACKGROUND_SAMPLES) -> tuple[float, float]:
-    """The ball's diameter in pixels: (median over frames, its statistical sigma).
+def ball_diameters_px(video: str | Path, color: ColorRange, track: TrackResult, samples: int = BACKGROUND_SAMPLES) -> np.ndarray:
+    """The ball's diameter in pixels in each frame; NaN where it couldn't be measured.
 
     Adds up how much each pixel near the ball differs from the still background,
     as a fraction of the ball's own contrast, and takes the disc of that area.
@@ -330,7 +330,7 @@ def ball_diameter_px(video: str | Path, color: ColorRange, track: TrackResult, s
     background = np.median(np.stack(frames), axis=0).astype(np.float32)
     del frames
 
-    diameters = []
+    diameters = np.full(len(track.t), np.nan)
     cap = cv2.VideoCapture(str(video))
     try:
         for i in range(len(track.t)):
@@ -352,14 +352,24 @@ def ball_diameter_px(video: str | Path, color: ColorRange, track: TrackResult, s
                 continue
             coverage = np.clip(diff / contrast, 0, 1)
             coverage[diff < 0.25 * contrast] = 0  # sensor noise, not ball
-            diameters.append(2 * math.sqrt(coverage.sum() / math.pi))
+            diameters[i] = 2 * math.sqrt(coverage.sum() / math.pi)
     finally:
         cap.release()
-    if len(diameters) < 3:
+    return diameters
+
+
+def typical_size(diameters: np.ndarray) -> tuple[float, float]:
+    """Median of per-frame sizes and its statistical sigma, robust to odd frames."""
+    values = diameters[~np.isnan(diameters)]
+    if len(values) < 3:
         raise ValueError("the ball wasn't seen clearly enough to measure its size")
-    values = np.array(diameters)
     robust = 1.4826 * np.median(np.abs(values - np.median(values)))
     return float(np.median(values)), float(1.2533 * robust / math.sqrt(len(values)))
+
+
+def ball_diameter_px(video: str | Path, color: ColorRange, track: TrackResult) -> tuple[float, float]:
+    """The ball's diameter in pixels over the whole video: (median, its statistical sigma)."""
+    return typical_size(ball_diameters_px(video, color, track))
 
 
 def track_ball(
