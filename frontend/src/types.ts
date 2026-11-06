@@ -106,6 +106,7 @@ export interface MeasureResponse {
   limitations: string[]
   fit: FlightFit | null // null if the flight could not be fitted; see fit_error
   fit_error: string | null
+  ball_rgb: string // the ball's colour in the video, "#rrggbb"
 }
 
 // --- Fitting, comparison, investigation ---

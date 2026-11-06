@@ -112,6 +112,8 @@ def test_measure_recovers_true_path(known_video):
         assert set(e["budget"]) == {"fit", "calibration"}
     assert set(fit["landing_x"]["budget"]) == {"fit", "calibration", "origin"}
     assert fit["table_height_m"] == m["table_height_m"]
+    r, g, b = (int(m["ball_rgb"][i : i + 2], 16) for i in (1, 3, 5))
+    assert r > 200 and 90 < g < 170 and b < 60  # the synthetic ball is orange
     assert len(fit["curve_x"]) == len(fit["curve_y"]) > 10
 
 

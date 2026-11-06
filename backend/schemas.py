@@ -256,6 +256,7 @@ class MeasureResponse(BaseModel):
     limitations: list[str]
     fit: FlightFit | None  # None if the flight could not be fitted; see fit_error
     fit_error: str | None
+    ball_rgb: str = "#ff8c00"  # the ball's colour in the video, "#rrggbb", for drawing it
 
 
 # --- Investigator ------------------------------------------------------------

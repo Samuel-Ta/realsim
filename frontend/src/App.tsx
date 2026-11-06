@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError, compare, getHealth, parseProblem, simulate } from './api'
 import CompareCard from './components/CompareCard'
 import InvestigatePanel from './components/InvestigatePanel'
+import PhysicsReplay from './components/PhysicsReplay'
 import ParameterPanel, { type Field, type Provenance, type Values } from './components/ParameterPanel'
 import ProblemInput from './components/ProblemInput'
 import ResultsCard from './components/ResultsCard'
@@ -181,6 +182,9 @@ export default function App() {
             predictionReady={prediction !== null}
             onRemoveTrial={(id) => onMeasured(id, null)}
           />
+        </div>
+        <div className="wide">
+          <PhysicsReplay trials={trials} sim={sim} />
         </div>
         <div className="wide">
           <InvestigatePanel request={compareReq} comparison={current?.res ?? null} llmStatus={llmStatus} />

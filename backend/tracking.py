@@ -82,6 +82,15 @@ class TrackResult:
         return ~np.isnan(self.x_px)
 
 
+def ball_hex(frame_bgr: np.ndarray, point: tuple[float, float], radius: int = 3) -> str:
+    """The ball's colour as "#rrggbb": the median of a small disc around the click (for drawing it)."""
+    h, w = frame_bgr.shape[:2]
+    disc = np.zeros((h, w), np.uint8)
+    cv2.circle(disc, (int(round(point[0])), int(round(point[1]))), radius, 255, -1)
+    b, g, r = (int(v) for v in np.median(frame_bgr[disc > 0], axis=0))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 def color_from_sample(frame_bgr: np.ndarray, point: tuple[float, float], radius: int = 3) -> ColorRange:
     """Colour range for a ball the student clicked on.
 

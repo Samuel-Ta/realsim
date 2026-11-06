@@ -26,6 +26,9 @@ RealSim walks a student through four steps:
    fits the projectile equations and reports **g** and **v₀** with uncertainties. Each prediction is lined up
    against the measurement with a verdict in σ. Automatic checks flag camera tilt, a launch that isn't horizontal,
    noisy tracking and too few frames. Repeat throws are combined as trials.
+   **See the physics:** a cartoon of the student's own ball, in its real colour, replays the measured flight with
+   gravity and the two parts of its velocity drawn on it, next to a ghost ball following the prediction. The captions
+   are generated from the measured numbers.
 4. **Investigate.** An AI investigator suggests and ranks possible causes for each disagreement, cites the
    evidence behind each one, proposes the next trial and answers follow-up questions.
 

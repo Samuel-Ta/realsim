@@ -36,7 +36,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import blob_area_at, color_from_sample, is_moving, static_background, track_ball
+from tracking import ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -260,6 +260,7 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
         limitations=LIMITATIONS,
         fit=fit,
         fit_error=fit_error,
+        ball_rgb=ball_hex(frame, _xy(req.ball)),
     )
 
 

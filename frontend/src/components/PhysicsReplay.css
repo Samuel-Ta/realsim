@@ -1,0 +1,217 @@
+.replay-card {
+  --vx: #1f6feb;
+  --vy: #d6336c;
+  --v: #5c5f66;
+  --gravity: #2b8a3e;
+}
+@media (prefers-color-scheme: dark) {
+  .replay-card {
+    --vx: #6ea8ff;
+    --vy: #ff6b9a;
+    --v: #c1c2c5;
+    --gravity: #69db7c;
+  }
+}
+.replay-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.replay-head select {
+  margin-left: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.replay svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: var(--bg);
+}
+.r-table {
+  fill: var(--table);
+}
+.r-floor {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.r-dot {
+  fill: var(--surface);
+  stroke: var(--measured);
+  stroke-width: 1.2;
+}
+.r-dot.used {
+  fill: var(--measured);
+  stroke: none;
+  opacity: 0.55;
+}
+.r-ghost circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0.8;
+}
+.r-ghost text {
+  fill: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.r-ball circle {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.r-ball .shine {
+  fill: #fff;
+  opacity: 0.55;
+}
+.speed-lines line {
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.arrow line {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.arrow text {
+  font-size: 13px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+}
+.a-vx line,
+.a-vx polygon {
+  stroke: var(--vx);
+  fill: var(--vx);
+}
+.a-vx text {
+  fill: var(--vx);
+}
+.a-vy line,
+.a-vy polygon {
+  stroke: var(--vy);
+  fill: var(--vy);
+}
+.a-vy text {
+  fill: var(--vy);
+}
+.a-v line {
+  stroke: var(--v);
+  stroke-dasharray: 5 4;
+  stroke-width: 2;
+}
+.a-v polygon {
+  fill: var(--v);
+}
+.a-gravity line,
+.a-gravity polygon {
+  stroke: var(--gravity);
+  fill: var(--gravity);
+}
+.a-gravity text {
+  fill: var(--gravity);
+}
+.replay-caption {
+  min-height: 3em;
+  margin: 10px 0 6px;
+  font-size: 0.95rem;
+}
+.replay-readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.replay-readout > div {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.replay-readout dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.replay-readout dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.c-vx {
+  color: var(--vx);
+}
+.c-vy {
+  color: var(--vy);
+}
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.replay-controls input[type='range'] {
+  flex: 1;
+  min-width: 160px;
+}
+.speeds {
+  display: inline-flex;
+  gap: 4px;
+}
+.speeds button {
+  font-size: 0.8rem;
+  padding: 3px 9px;
+}
+.speeds button.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+.replay-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+}
+.r-ground {
+  fill: var(--grid);
+}
+.replay-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+.replay-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lg-ball,
+.lg-ghost,
+.lg-dot {
+  display: inline-block;
+  border-radius: 50%;
+}
+.lg-ball {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--text);
+}
+.lg-ghost {
+  width: 12px;
+  height: 12px;
+  border: 2px dashed var(--accent);
+}
+.lg-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--measured);
+  opacity: 0.6;
+}
