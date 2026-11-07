@@ -13,11 +13,16 @@ from fastapi.staticfiles import StaticFiles
 import analysis
 import comparison
 import llm
+import mystery
 import physics
 import videos
 from calibration import Calibration, origin_below_edge, rotate_points
 from camera import SideOnView, estimate_tilt
 from schemas import (
+    MysteryCase,
+    MysteryReveal,
+    RevealRequest,
+    Suspect,
     AnswerResult,
     AskRequest,
     InvestigationResult,
@@ -433,6 +438,31 @@ def ask(req: AskRequest) -> AnswerResult:
         return llm.answer_question(comp, req.investigation, req.history, req.question)
     except llm.LLMError as e:
         raise _llm_http_error(e) from e
+
+
+# --- Mystery experiments -------------------------------------------------------
+
+
+@app.post("/api/mystery")
+def start_mystery() -> MysteryCase:
+    """A synthetic experiment that may hide one thing the problem doesn't say."""
+    video_id, told = mystery.create()
+    return MysteryCase(
+        video=VideoInfo(**videos.info(video_id)),
+        suspects=[Suspect(id=c.id, title=c.title) for c in mystery.CASES],
+        **told,
+    )
+
+
+@app.post("/api/mystery/{video_id}/reveal")
+def reveal_mystery(video_id: str, req: RevealRequest) -> MysteryReveal:
+    try:
+        videos.path_for(video_id)
+        return MysteryReveal(**mystery.reveal(video_id, req.guess))
+    except videos.VideoError as e:
+        raise _video_error(e) from e
+    except mystery.MysteryError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 # The built frontend, if present (deployment: one service serves app and API).

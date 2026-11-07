@@ -121,6 +121,32 @@ class VideoInfo(BaseModel):
     truth: dict[str, float] | None = None  # g, v0, h used to make a synthetic sample
 
 
+class Suspect(BaseModel):
+    id: str
+    title: str
+
+
+class MysteryCase(BaseModel):
+    video: VideoInfo
+    problem: str  # what the student is told
+    stated: dict[str, float]  # table_height_m, launch_speed_m_s, g_m_s2
+    ruler_length_m: float
+    suspects: list[Suspect]
+
+
+class RevealRequest(BaseModel):
+    guess: str = Field(max_length=40)
+
+
+class MysteryReveal(BaseModel):
+    correct: bool
+    answer_id: str
+    answer_title: str
+    explanation: str
+    evidence: list[str]  # comparison rows or checks that show it
+    real: dict[str, float]
+
+
 class Point(BaseModel):
     x: float
     y: float

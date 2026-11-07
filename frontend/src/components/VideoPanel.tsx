@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { frameUrl, measureVideo, sampleVideo, uploadVideo } from '../api'
+import { frameUrl, measureVideo, sampleVideo, startMystery, uploadVideo } from '../api'
 import { withSigma } from '../format'
-import type { MarkKey, MeasureResponse, Point, Trial, VideoInfo } from '../types'
+import type { MarkKey, MeasureResponse, MysteryCase, Point, Trial, VideoInfo } from '../types'
 import MarkFrame from './MarkFrame'
 import './VideoPanel.css'
 
@@ -30,9 +30,10 @@ interface Props {
   trials: Trial[]
   statedHeight: number | null
   onMeasured: (videoId: string, m: MeasureResponse | null) => void
+  onMystery: (c: MysteryCase | null) => void // a mystery experiment started, or another video replaced it
 }
 
-export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) {
+export default function VideoPanel({ trials, statedHeight, onMeasured, onMystery }: Props) {
   const [video, setVideo] = useState<VideoInfo | null>(null)
   const [frame, setFrame] = useState(0)
   const [ballFrame, setBallFrame] = useState(0)
@@ -140,14 +141,36 @@ export default function VideoPanel({ trials, statedHeight, onMeasured }: Props) 
             accept="video/*"
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) load(() => uploadVideo(f), 'Uploading video…')
+              if (f)
+                load(async () => {
+                  onMystery(null)
+                  return uploadVideo(f)
+                }, 'Uploading video…')
               e.target.value = ''
             }}
           />
           Upload a video
         </label>
-        <button type="button" onClick={() => load(sampleVideo, 'Making a sample video…')} disabled={!!busy}>
+        <button type="button" onClick={() =>
+            load(async () => {
+              onMystery(null)
+              return sampleVideo()
+            }, 'Making a sample video…')
+          } disabled={!!busy}>
           Try a sample video
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            load(async () => {
+              const c = await startMystery()
+              onMystery(c)
+              return c.video
+            }, 'Setting up a mystery experiment…')
+          }
+          disabled={!!busy}
+        >
+          Try a mystery experiment
         </button>
         {busy && <span className="muted small">{busy}</span>}
       </div>

@@ -248,3 +248,27 @@ export interface Trial {
   n: number // trial number shown to the student
   m: MeasureResponse
 }
+
+// --- Mystery experiments ---
+
+export interface Suspect {
+  id: string
+  title: string
+}
+
+export interface MysteryCase {
+  video: VideoInfo
+  problem: string
+  stated: { table_height_m: number; launch_speed_m_s: number; g_m_s2: number }
+  ruler_length_m: number
+  suspects: Suspect[]
+}
+
+export interface MysteryReveal {
+  correct: boolean
+  answer_id: string
+  answer_title: string
+  explanation: string
+  evidence: string[]
+  real: Record<string, number>
+}

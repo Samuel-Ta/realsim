@@ -8,6 +8,8 @@ import type {
   InvestigationResult,
   MeasureRequest,
   MeasureResponse,
+  MysteryCase,
+  MysteryReveal,
   ParsedProblem,
   QA,
   SimulateRequest,
@@ -88,3 +90,8 @@ export const askFollowUp = (compare: CompareRequest, investigation: Investigatio
     method: 'POST',
     body: JSON.stringify({ compare, investigation, history, question }),
   })
+
+export const startMystery = () => request<MysteryCase>('/api/mystery', { method: 'POST' })
+
+export const revealMystery = (videoId: string, guess: string) =>
+  request<MysteryReveal>(`/api/mystery/${videoId}/reveal`, { method: 'POST', body: JSON.stringify({ guess }) })

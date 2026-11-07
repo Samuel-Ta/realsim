@@ -21,6 +21,11 @@ the measured evidence, suggests what might explain the gap and what to try next.
 No video handy? **Try a sample video**: a synthetic throw whose true values are shown, so you can check that
 RealSim's measurement contains them.
 
+**No lab at all? Try a mystery experiment.** RealSim makes a clearly labelled simulated experiment that may hide one thing
+the problem doesn't say: weaker gravity, a slower push, a taller table, a tilted edge, a rotated camera, a slow-motion file, or
+nothing at all. Measure, compare and investigate, name the culprit, then reveal the answer, along with the row or check that
+gave it away.
+
 ## Why the numbers can be trusted
 
 - **Physics is code, never the LLM.** Trajectories, tracking (OpenCV colour tracking), calibration, fitting

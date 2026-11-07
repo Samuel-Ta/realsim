@@ -136,6 +136,7 @@ def info(video_id: str) -> dict:
     if not ok or fps <= 0 or width <= 0:
         raise VideoError("this file could not be read as a video")
     known = truth(video_id)
+    mystery = (UPLOAD_DIR / f"{video_id}.mystery.json").exists()
     return dict(
         video_id=video_id,
         fps=fps,
@@ -143,7 +144,7 @@ def info(video_id: str) -> dict:
         width=width,
         height=height,
         duration_s=frames / fps,
-        synthetic=known is not None,
+        synthetic=known is not None or mystery,
         truth=known,
     )
 

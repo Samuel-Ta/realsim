@@ -2,13 +2,23 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError, compare, getHealth, parseProblem, simulate } from './api'
 import CompareCard from './components/CompareCard'
 import InvestigatePanel from './components/InvestigatePanel'
+import MysteryCard from './components/MysteryCard'
 import PhysicsReplay from './components/PhysicsReplay'
 import ParameterPanel, { type Field, type Provenance, type Values } from './components/ParameterPanel'
 import ProblemInput from './components/ProblemInput'
 import ResultsCard from './components/ResultsCard'
 import TrajectoryPlot from './components/TrajectoryPlot'
 import VideoPanel from './components/VideoPanel'
-import type { CompareRequest, CompareResponse, MeasureResponse, ParsedProblem, Prediction, SimulateResponse, Trial } from './types'
+import type {
+  CompareRequest,
+  CompareResponse,
+  MeasureResponse,
+  MysteryCase,
+  ParsedProblem,
+  Prediction,
+  SimulateResponse,
+  Trial,
+} from './types'
 import './App.css'
 
 const DEFAULTS: Values = { h: '0.80', v0: '1.5', g: '9.81' }
@@ -36,6 +46,7 @@ export default function App() {
   const [sim, setSim] = useState<SimulateResponse | null>(null)
   const [simError, setSimError] = useState<string | null>(null)
   const [trials, setTrials] = useState<Trial[]>([])
+  const [mystery, setMystery] = useState<MysteryCase | null>(null)
   const [comparison, setComparison] = useState<{ req: CompareRequest; res?: CompareResponse; error?: string } | null>(null)
 
   useEffect(() => {
@@ -116,6 +127,16 @@ export default function App() {
     if (m) document.querySelector('.plot-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  // A mystery experiment brings its own problem: its stated values become the prediction.
+  const onMystery = (c: MysteryCase | null) => {
+    setMystery(c)
+    if (!c) return
+    setTrials([])
+    setParsed(null)
+    setValues({ h: round(c.stated.table_height_m), v0: round(c.stated.launch_speed_m_s), g: round(c.stated.g_m_s2) })
+    setProvenance({ h: 'problem', v0: 'problem', g: 'assumed' })
+  }
+
   const onChange = (field: Field, value: string) => {
     setValues((v) => ({ ...v, [field]: value }))
     setProvenance((p) => ({ ...p, [field]: 'edited' }))
@@ -172,7 +193,7 @@ export default function App() {
           {sim && <ResultsCard sim={sim} askedFor={parsed?.spec.asked_for ?? []} />}
         </div>
         <div className="wide">
-          <VideoPanel trials={trials} statedHeight={nums ? nums.h : null} onMeasured={onMeasured} />
+          <VideoPanel trials={trials} statedHeight={nums ? nums.h : null} onMeasured={onMeasured} onMystery={onMystery} />
         </div>
         <div className="wide">
           <CompareCard
@@ -183,6 +204,11 @@ export default function App() {
             onRemoveTrial={(id) => onMeasured(id, null)}
           />
         </div>
+        {mystery && (
+          <div className="wide">
+            <MysteryCard key={mystery.video.video_id} mystery={mystery} trials={trials} comparison={current?.res ?? null} />
+          </div>
+        )}
         <div className="wide">
           <PhysicsReplay trials={trials} sim={sim} />
         </div>

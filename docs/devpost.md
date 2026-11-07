@@ -30,6 +30,9 @@ RealSim walks a student through four steps:
    **See the physics:** a cartoon of the student's own ball, in its real colour, replays the measured flight with
    gravity and the two parts of its velocity drawn on it, next to a ghost ball following the prediction. The captions
    are generated from the measured numbers.
+   **Mystery experiments:** for students with no lab, RealSim makes a labelled simulated experiment that may hide something
+   the problem doesn't say: Mars gravity, a slower push, a taller table, a tilted edge, a rotated camera or a slow-motion
+   file, or nothing. Students investigate as normal, name the culprit, and the reveal points to the evidence that showed it.
 4. **Investigate.** An AI investigator suggests and ranks possible causes for each disagreement, cites the
    evidence behind each one, proposes the next trial and answers follow-up questions.
 
@@ -112,6 +115,9 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
 - The comparison separates "your stated input was wrong" from "the model is wrong". With a wrong stated launch
   speed, the stated-input prediction misses by 26σ; the same model fed the measured inputs agrees to 0.2%.
 - A rotated phone is corrected, and a non-horizontal launch flagged, from the flight alone.
+
+- Every mystery case shows up exactly where its explanation says, tested automatically, including "nothing was wrong",
+  where everything agrees.
 
 ## What we learned
 

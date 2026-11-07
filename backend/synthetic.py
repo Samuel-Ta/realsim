@@ -52,6 +52,8 @@ class SceneConfig:
     camera_pitch: float = 0.0  # looking down (or up) at the scene
     camera_yaw: float = 0.0  # not side-on: turned towards one end of the path
     focal_px: float | None = None  # None: 0.9 x frame width, like a phone's main camera
+    launch_vy: float = 0.0  # m/s, vertical speed at the edge (a tilted edge); 0 for a horizontal launch
+    file_fps: float | None = None  # the frame rate the file claims, if it lies (slow motion); None: the true rate
 
 
 @dataclass
@@ -109,23 +111,28 @@ def _depth_factor(H: np.ndarray | None, pt: tuple[float, float]) -> float:
     return 0.85 / float(H[2, 0] * pt[0] + H[2, 1] * pt[1] + H[2, 2])  # 0.85: the zoom S in camera_homography
 
 
+def flight_time(cfg: SceneConfig) -> float:
+    """Time for the ball's centre to fall from h + r to r, launched with launch_vy."""
+    return (cfg.launch_vy + math.sqrt(cfg.launch_vy**2 + 2 * cfg.g * cfg.h)) / cfg.g
+
+
 def ball_centre(cfg: SceneConfig, t: float) -> tuple[float, float, str]:
     """True ball-centre position (m) at video time t (s)."""
     r = cfg.ball_radius
     t_launch = cfg.pre_launch
-    t_flight = math.sqrt(2 * cfg.h / cfg.g)  # centre falls from h + r to r
+    t_flight = flight_time(cfg)
     tau = t - t_launch
     if tau < 0:
         return cfg.v0 * tau, cfg.h + r, "table"
     if tau <= t_flight:
-        return cfg.v0 * tau, cfg.h + r - 0.5 * cfg.g * tau**2, "flight"
+        return cfg.v0 * tau, cfg.h + r + cfg.launch_vy * tau - 0.5 * cfg.g * tau**2, "flight"
     return cfg.v0 * tau, r, "floor"
 
 
 def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     out_path = Path(out_path)
     rng = np.random.default_rng(cfg.seed)
-    t_flight = math.sqrt(2 * cfg.h / cfg.g)
+    t_flight = flight_time(cfg)
     total = cfg.pre_launch + t_flight + cfg.post_landing
     # Shift the clock so the launch falls `launch_phase` of the way between frames.
     dt = 1.0 / cfg.fps
@@ -136,7 +143,7 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     table_w = max(0.45, cfg.v0 * cfg.pre_launch + 0.15)
     x_min = -table_w - 0.08
     x_max = cfg.v0 * (t_flight + cfg.post_landing) + 0.12
-    y_max = cfg.h + 0.12
+    y_max = cfg.h + 0.12 + max(0.0, cfg.launch_vy) ** 2 / (2 * cfg.g)
     s = cfg.px_per_m or min(cfg.width * 0.94 / (x_max - x_min), cfg.height * 0.9 / (y_max + 0.04))
     ox = (cfg.width - s * (x_max - x_min)) / 2 - s * x_min
     oy = cfg.height - 0.05 * cfg.height
@@ -152,7 +159,7 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     ruler_y0 = 0.04
     ruler_px = (to_px(ruler_x, ruler_y0), to_px(ruler_x, ruler_y0 + cfg.ruler_length))
 
-    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), cfg.fps, (cfg.width, cfg.height))
+    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), cfg.file_fps or cfg.fps, (cfg.width, cfg.height))
     if not writer.isOpened():
         raise RuntimeError(f"cannot open video writer for {out_path}")
 
@@ -160,7 +167,7 @@ def generate(cfg: SceneConfig, out_path: str | Path) -> GroundTruth:
     sub = 1 << shift
     # Enough exposure sub-samples that consecutive copies overlap to within a
     # pixel at the fastest point (impact), so blur is a smooth streak.
-    v_max = math.hypot(cfg.v0, cfg.g * t_flight)
+    v_max = math.hypot(cfg.v0, cfg.g * t_flight - cfg.launch_vy)
     samples = max(3, math.ceil(v_max * cfg.blur * dt * s) + 1) if cfg.blur > 0 else 1
     r_px = cfg.ball_radius * s
     ball = np.array(BALL_BGR, np.float32)

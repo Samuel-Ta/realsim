@@ -21,6 +21,7 @@ CC BY-NC-SA 3.0." Check the hackathon's rules against those licence terms before
 | 1:35 | Compare table and checks | "Each prediction sits next to the measurement, in standard deviations. RealSim even spotted that the stated height was a little off, and that the camera was rotated by under a degree." |
 | 1:50 | Investigate the gap (sped up) | "The investigator sees only this evidence. Each cause cites what supports it: the AI suggests, it doesn't decide." |
 | 2:05 | Show "Get the scale from the ball's size" on the tennis-ball clip | "And no lab is needed. With no ruler, just three clicks and the ball's known size, a bouncing tennis ball gives g = 10.2 ± 0.8." |
+| 2:10 | Try a mystery experiment; track it; the "Launch not horizontal" flag; guess and reveal | "No lab? RealSim sets a mystery. Something about this experiment isn't what the problem says. The checks spot it, I make my guess, and the reveal shows which evidence gave it away." |
 | 2:15 | Sample video with its true values; a test list | "Every measurement claim is tested against videos with known answers, including badly placed phones. So the error bars are honest." |
 | 2:25 | Logo and tagline | "RealSim: where textbook physics meets the real world." |
 

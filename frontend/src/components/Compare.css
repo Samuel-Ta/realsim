@@ -252,3 +252,43 @@ details summary {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Mystery experiments */
+.mystery-card {
+  border-color: var(--accent);
+}
+.mystery-card h2 .badge {
+  margin-left: 6px;
+}
+.mystery-problem {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 4px 0 8px;
+}
+.mystery-card select {
+  width: 100%;
+  max-width: 520px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font: inherit;
+  color: inherit;
+}
+.mystery-result {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+.mystery-result p {
+  margin: 4px 0;
+}
+.mystery-result.right {
+  background: var(--ok-bg);
+}
+.mystery-result.wrong {
+  background: var(--warn-bg);
+}
+.verdict-line {
+  font-size: 1rem;
+}
