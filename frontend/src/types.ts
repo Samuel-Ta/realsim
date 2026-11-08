@@ -98,6 +98,8 @@ export type MeasureRequest = {
 
 export interface MeasureResponse {
   frames_total: number
+  width: number
+  height: number
   frames_found: number
   fps: number
   t: number[]
@@ -140,6 +142,7 @@ export interface FlightFit {
   camera_tilt_deg: number
   camera_angle_precision_deg: number
   scale_source: 'ruler' | 'ball'
+  world_to_px: number[][] // homography from metres to video pixels
   t_launch: number
   curve_x: number[]
   curve_y: number[]
@@ -271,4 +274,26 @@ export interface MysteryReveal {
   explanation: string
   evidence: string[]
   real: Record<string, number>
+}
+
+// --- Buddy ---
+
+export type BuddyAction = 'say' | 'play' | 'freeze' | 'velocity' | 'gravity' | 'ghost' | 'row' | 'check' | 'clear'
+
+export interface BuddyStep {
+  say: string
+  action: BuddyAction
+  target: string | null
+}
+
+export interface BuddyAnswer {
+  steps: BuddyStep[]
+  source: 'code' | 'ai' | 'code_ai_unavailable'
+  guards: string[]
+}
+
+export interface BallSuggestion {
+  frame_index: number
+  x: number
+  y: number
 }

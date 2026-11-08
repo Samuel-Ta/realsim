@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, compare, getHealth, parseProblem, simulate } from './api'
+import Buddy from './components/Buddy'
 import CompareCard from './components/CompareCard'
 import InvestigatePanel from './components/InvestigatePanel'
 import MysteryCard from './components/MysteryCard'
@@ -216,6 +217,8 @@ export default function App() {
           <InvestigatePanel request={compareReq} comparison={current?.res ?? null} llmStatus={llmStatus} />
         </div>
       </main>
+
+      <Buddy trials={trials} request={compareReq} comparison={current?.res ?? null} sim={sim} llmStatus={llmStatus} />
 
       <footer className="muted small">
         Physics, tracking, fitting and uncertainties are computed by deterministic code. The AI only reads the problem and

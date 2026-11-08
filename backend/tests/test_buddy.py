@@ -114,6 +114,7 @@ def test_ask_sends_only_evidence_and_the_question(monkeypatch):
     messages = sent[0]["messages"]
     assert "Never state a cause as fact" in messages[0]["content"]
     assert "curve_x" not in json.dumps(messages) and messages[-1]["content"] == "Why?"
+    assert sent[0]["options"]["num_predict"] == llm.BUDDY_MAX_TOKENS  # a small model can't write forever
 
 
 def test_ask_falls_back_to_the_walk_through_without_ai(monkeypatch):
@@ -138,3 +139,53 @@ def test_finds_the_ball_to_point_at(tmp_path):
     frame, x, y = find_moving_ball(tmp_path / "v.mp4")
     f = truth.frames[frame]
     assert np.hypot(x - f["x_px"], y - f["y_px"]) < 15
+
+
+def test_a_cut_off_answer_falls_back_to_the_walk_through(monkeypatch):
+    def post(url, json, timeout):
+        return httpx.Response(200, json={"message": {"content": '{"steps": [{"say": "It may'}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    out = client.post("/api/buddy/ask", json=request("Why?")).json()
+    assert out["source"] == "code_ai_unavailable" and out["steps"][1]["action"] == "play"
+
+
+def test_a_question_about_something_else_is_not_answered(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "The capital of France is Paris.", "action": "say", "target": None}])
+    out = client.post("/api/buddy/ask", json=request("What's the capital of France?")).json()
+    assert [s["say"] for s in out["steps"]] == [buddy.ONLY_THIS_EXPERIMENT]
+    assert "Paris" not in str(out["steps"])
+
+
+def test_a_gap_gets_a_hedged_cause_from_realsims_own_list(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "It landed short of the prediction.", "action": "row", "target": "landing_x"}])
+    out = client.post("/api/buddy/ask", json=request("Why did it land short?", v0=1.3)).json()
+    last = out["steps"][-1]["say"]
+    assert last.startswith("One thing that may explain it:") and any("possible cause" in g for g in out["guards"])
+
+
+def test_a_hedged_cause_from_the_ai_is_kept_as_it_is(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "It may have left the edge more slowly than stated.", "action": "row", "target": "v0"}])
+    out = client.post("/api/buddy/ask", json=request("Why did it land short?", v0=1.3)).json()
+    assert len(out["steps"]) == 1
+
+
+def test_an_answer_without_a_picture_gets_the_biggest_gap(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "It left the table more slowly than you said.", "action": "say", "target": None}])
+    out = client.post("/api/buddy/ask", json=request("Why did it land shorter?", v0=1.3)).json()
+    actions = [s["action"] for s in out["steps"]]
+    assert actions[0] == "row" and "It left the table more slowly than you said." in [s["say"] for s in out["steps"]]
+    assert out["steps"][-1]["say"].startswith("One thing that may explain it:")
+
+
+def test_an_answer_without_a_picture_and_no_gap_shows_the_paths(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "They agree well.", "action": "say", "target": None}])
+    out = client.post("/api/buddy/ask", json=request("Did the ball match the prediction?")).json()
+    assert [s["action"] for s in out["steps"]] == ["ghost", "say"]
+
+
+def test_a_landing_gap_names_a_cause_in_the_inputs_and_speaks_it_cleanly(monkeypatch):
+    fake_ollama(monkeypatch, [{"say": "It landed short.", "action": "row", "target": "landing_x"}])
+    out = client.post("/api/buddy/ask", json=request("Why did it land short?", v0=1.3)).json()
+    last = out["steps"][-1]["say"]
+    assert "launch speed differing" in last and "(" not in last

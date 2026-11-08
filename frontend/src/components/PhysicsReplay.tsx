@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FlightFit, SimulateResponse, Trial } from '../types'
+import { measuredMotion, type Motion } from '../motion'
+import type { SimulateResponse, Trial } from '../types'
 import './PhysicsReplay.css'
 
 // "Show me the physics": a cartoon of the student's own ball replaying its
@@ -14,31 +15,6 @@ interface Props {
 
 const M = { left: 16, right: 16, top: 16, bottom: 28 }
 const SPEEDS = [0.25, 0.5, 1]
-
-interface Motion {
-  pos: (tau: number) => [number, number]
-  vel: (tau: number) => [number, number]
-  tLand: number
-}
-
-// The measured flight, from the fit: x = v0 t, y = h0 + vy0 t - g t^2 / 2.
-function measuredMotion(f: FlightFit): Motion {
-  const v0 = f.v0.value
-  const g = f.g.value
-  const vy0 = f.launch_vy.value
-  const h0 = f.launch_height.value
-  const tLand = f.landing_x.value / v0
-  return {
-    tLand,
-    pos: (t) =>
-      t < 0
-        ? [v0 * t, h0]
-        : t <= tLand
-          ? [v0 * t, h0 + vy0 * t - 0.5 * g * t * t]
-          : [f.landing_x.value, f.ball_radius_m],
-    vel: (t) => (t < 0 ? [v0, 0] : t <= tLand ? [v0, vy0 - g * t] : [0, 0]),
-  }
-}
 
 // The prediction: interpolate the backend's simulated samples (no physics here).
 function predictedMotion(sim: SimulateResponse): Pick<Motion, 'pos' | 'tLand'> {

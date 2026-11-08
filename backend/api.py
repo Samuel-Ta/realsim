@@ -410,6 +410,8 @@ def measure(video_id: str, req: MeasureRequest) -> MeasureResponse:
 
     return MeasureResponse(
         frames_total=len(track.t),
+        width=track.width,
+        height=track.height,
         frames_found=int(track.found.sum()),
         fps=track.fps,
         t=track.t.tolist(),
@@ -514,6 +516,17 @@ def buddy_ask(req: BuddyRequest) -> BuddyAnswer:
         lead = BuddyStep(say="I can't answer that with the AI right now, so here's what your measurement shows.", action="say")
         return BuddyAnswer(steps=[lead, *buddy.tour(comp, fit)], source="code_ai_unavailable", guards=guards)
     return BuddyAnswer(steps=steps, source="ai", guards=guards)
+
+
+@app.post("/api/videos/{video_id}/frames/prepare")
+def prepare_frames(video_id: str, first: int, last: int, stride: int = 1) -> dict[str, int]:
+    """Decode a run of frames in one pass, so a replay's frames can be fetched at once."""
+    if last - first > 5000 or stride < 1:
+        raise HTTPException(status_code=422, detail="that's too many frames")
+    try:
+        return {"frames": videos.prepare_frames(video_id, first, last, stride)}
+    except videos.VideoError as e:
+        raise _video_error(e) from e
 
 
 @app.get("/api/videos/{video_id}/suggest-ball")

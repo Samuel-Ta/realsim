@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { frameUrl, measureVideo, sampleVideo, startMystery, uploadVideo } from '../api'
+import { frameUrl, measureVideo, sampleVideo, startMystery, suggestBall, uploadVideo } from '../api'
 import { withSigma } from '../format'
-import type { MarkKey, MeasureResponse, MysteryCase, Point, Trial, VideoInfo } from '../types'
+import type { BallSuggestion, MarkKey, MeasureResponse, MysteryCase, Point, Trial, VideoInfo } from '../types'
 import MarkFrame from './MarkFrame'
 import './VideoPanel.css'
 
@@ -44,6 +44,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured, onMystery
   const [rulerLength, setRulerLength] = useState('0.50')
   const [rulerSigma, setRulerSigma] = useState('0.0005')
   const [captureFps, setCaptureFps] = useState('') // empty: trust the file
+  const [suggestion, setSuggestion] = useState<BallSuggestion | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -83,6 +84,17 @@ export default function VideoPanel({ trials, statedHeight, onMeasured, onMystery
       const mid = Math.floor(v.frame_count / 3)
       setFrame(mid)
       setBallFrame(mid)
+      // Point the way: if RealSim can see the ball, jump to it and ring it.
+      setSuggestion(null)
+      suggestBall(v.video_id)
+        .then((s) => {
+          setSuggestion(s)
+          if (s) {
+            setFrame(s.frame_index)
+            setBallFrame(s.frame_index)
+          }
+        })
+        .catch(() => setSuggestion(null))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -200,6 +212,7 @@ export default function VideoPanel({ trials, statedHeight, onMeasured, onMystery
                 marks={shownMarks}
                 active={active?.key ?? null}
                 tracked={measured ? { x: measured.x_px, y: measured.y_px } : undefined}
+                suggest={active?.key === 'ball' && suggestion && suggestion.frame_index === frame ? suggestion : null}
                 onMark={mark}
               />
               <label className="frame-slider">

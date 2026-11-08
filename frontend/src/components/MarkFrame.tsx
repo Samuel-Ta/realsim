@@ -23,10 +23,11 @@ interface Props {
   marks: Partial<Record<MarkKey, Point>>
   active: MarkKey | null
   tracked?: { x: (number | null)[]; y: (number | null)[] }
+  suggest?: Point | null // where RealSim thinks the ball is: a hint, the student still clicks
   onMark: (p: Point) => void
 }
 
-export default function MarkFrame({ src, width, height, marks, active, tracked, onMark }: Props) {
+export default function MarkFrame({ src, width, height, marks, active, tracked, suggest, onMark }: Props) {
   const [hover, setHover] = useState<{ sx: number; sy: number; w: number; h: number } | null>(null)
 
   const toVideo = (e: MouseEvent<SVGSVGElement>): Point => {
@@ -55,6 +56,14 @@ export default function MarkFrame({ src, width, height, marks, active, tracked, 
             {tracked.x.map((x, i) =>
               x === null || tracked.y[i] === null ? null : <circle key={i} cx={x} cy={tracked.y[i]!} r={2.5 * k} />,
             )}
+          </g>
+        )}
+        {suggest && (
+          <g className="suggest">
+            <circle cx={suggest.x} cy={suggest.y} r={26 * k} strokeWidth={3 * k} />
+            <text x={suggest.x + 32 * k} y={suggest.y + 5 * k} fontSize={15 * k}>
+              the ball? click it
+            </text>
           </g>
         )}
         {a && b && <line className="ruler-line" x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={2 * k} />}

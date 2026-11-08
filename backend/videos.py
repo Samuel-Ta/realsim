@@ -2,6 +2,7 @@
 
 import json
 import math
+from collections import OrderedDict
 import os
 import re
 import time
@@ -161,7 +162,39 @@ def read_frame(video_id: str, index: int):
     return frame
 
 
+_frame_cache: OrderedDict[tuple[str, int], bytes] = OrderedDict()
+FRAME_CACHE_SIZE = 400
+
+
+def prepare_frames(video_id: str, first: int, last: int, stride: int = 1) -> int:
+    """Decode a run of frames in one pass and keep them, so a replay can fetch them at once."""
+    cap = cv2.VideoCapture(str(path_for(video_id)))
+    count = 0
+    try:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, first))
+        for i in range(max(0, first), last + 1):
+            if (i - first) % stride:
+                if not cap.grab():
+                    break
+                continue
+            ok, frame = cap.read()
+            if not ok:
+                break
+            ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            if ok:
+                _frame_cache[(video_id, i)] = buf.tobytes()
+                count += 1
+                while len(_frame_cache) > FRAME_CACHE_SIZE:
+                    _frame_cache.popitem(last=False)
+    finally:
+        cap.release()
+    return count
+
+
 def frame_jpeg(video_id: str, index: int) -> bytes:
+    cached = _frame_cache.get((video_id, index))
+    if cached is not None:
+        return cached
     ok, buf = cv2.imencode(".jpg", read_frame(video_id, index), [cv2.IMWRITE_JPEG_QUALITY, 92])
     if not ok:
         raise VideoError("could not encode frame")

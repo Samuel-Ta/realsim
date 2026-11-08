@@ -1,6 +1,8 @@
 // Thin typed wrappers around the backend. In dev, Vite proxies /api to :8000.
 import type {
   AnswerResult,
+  BallSuggestion,
+  BuddyAnswer,
   CompareRequest,
   CompareResponse,
   Health,
@@ -95,3 +97,14 @@ export const startMystery = () => request<MysteryCase>('/api/mystery', { method:
 
 export const revealMystery = (videoId: string, guess: string) =>
   request<MysteryReveal>(`/api/mystery/${videoId}/reveal`, { method: 'POST', body: JSON.stringify({ guess }) })
+
+export const buddyTour = (compare: CompareRequest) =>
+  request<BuddyAnswer>('/api/buddy/tour', { method: 'POST', body: JSON.stringify({ compare }) })
+
+export const buddyAsk = (compare: CompareRequest, question: string, history: QA[]) =>
+  request<BuddyAnswer>('/api/buddy/ask', { method: 'POST', body: JSON.stringify({ compare, question, history }) })
+
+export const prepareFrames = (videoId: string, first: number, last: number, stride: number) =>
+  request<{ frames: number }>(`/api/videos/${videoId}/frames/prepare?first=${first}&last=${last}&stride=${stride}`, { method: 'POST' })
+
+export const suggestBall = (videoId: string) => request<BallSuggestion | null>(`/api/videos/${videoId}/suggest-ball`)

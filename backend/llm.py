@@ -26,7 +26,7 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
-from buddy import check_script
+from buddy import check_script, finish_script
 from comparison import candidate_causes, direct_evidence_ids
 from schemas import (
     QA,
@@ -498,10 +498,20 @@ def answer_question(
     )
 
 
+# A small model can otherwise keep writing steps forever. A cut-off answer isn't valid JSON, so it
+# becomes an error, and the student gets the walk-through rather than a frozen screen.
+BUDDY_MAX_TOKENS = 500
+BUDDY_TIMEOUT_S = 120.0
+
 BUDDY_SYSTEM_PROMPT = (
-    _INVESTIGATOR_RULES
+    """You are Buddy in RealSim, a teaching app. A student filmed a ball leaving a table; code measured the \
+motion and compared it with the textbook prediction. The evidence is JSON: comparisons (predicted vs \
+measured, with `in_words`), flagged_checks (problems found in the data) and possible_causes.
+
+Rules: use only this evidence. Quote numbers only as they appear in it. Never state a cause as fact: say "may", "could", "is consistent with". If a comparison agrees, say so; don't invent a cause for it. When asked why something differs, name the most fitting of possible_causes, hedged. You only talk about this experiment and its physics: for anything else, say kindly in one step that you can only help with this experiment, and don't answer it.
+"""
     + """
-You are Buddy, speaking to the student while drawing on their video. Answer their question as a short \
+You are speaking to the student while drawing on their video. Answer their question as a short \
 script of steps, at most 6. Each step is one short spoken sentence plus one thing to draw, chosen so the \
 picture shows what the sentence says:
 - play: replay the flight in slow motion
@@ -519,28 +529,64 @@ experiment or its physics, say so kindly in one step. Answer as JSON: {"steps": 
 )
 
 
+# A worked example, so the script draws rather than just talks. It quotes no numbers: those must
+# come from the evidence, and a small model copies whatever it is shown.
+BUDDY_EXAMPLE = (
+    "Why does a ball's path curve downwards?",
+    BuddyScript(
+        steps=[
+            BuddyStep(say="Let's stop the ball part way through its flight.", action="freeze", target="middle"),
+            BuddyStep(say="These arrows are its velocity. The blue part points sideways and the pink part points down.", action="velocity"),
+            BuddyStep(say="Only the pink part is changing, and this green arrow shows why: gravity pulls straight down.", action="gravity"),
+            BuddyStep(say="Sideways speed stays steady while downward speed grows, so the path bends more and more.", action="play"),
+            BuddyStep(say="The dashed line is the textbook's curve, for comparison with yours.", action="ghost"),
+        ]
+    ),
+)
+
+
+def buddy_evidence(comp: CompareResponse) -> dict:
+    """The evidence, short: Buddy has to answer while the student waits."""
+    return {
+        "comparisons": [
+            {"id": r.id, "quantity": r.quantity, "predicted": _sig(r.predicted), "measured": _sig(r.measured.value), "unit": r.unit, "in_words": _direction(r)}
+            for r in sorted(comp.rows, key=lambda r: -abs(r.z))
+        ],
+        "flagged_checks": [{"id": c.id, "title": c.title, "detail": c.detail} for c in comp.checks if c.status == "flag"],
+        "possible_causes": [c["cause"] for c in candidate_causes(comp)],
+        "trials": comp.n_trials,
+    }
+
+
 def buddy(comp: CompareResponse, question: str, history: list[QA]) -> tuple[list[BuddyStep], list[str]]:
     """A script answering the student's question, after RealSim's checks: (steps, what was changed)."""
-    context = {"evidence": evidence_for_llm(comp)}
-    messages = [{"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
+    context = {"evidence": buddy_evidence(comp)}
+    messages = [
+        {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+        {"role": "assistant", "content": "I have the evidence. What would you like to know?"},
+        {"role": "user", "content": BUDDY_EXAMPLE[0]},
+        {"role": "assistant", "content": BUDDY_EXAMPLE[1].model_dump_json()},
+    ]
     for qa in history:
         messages += [{"role": "user", "content": qa.question}, {"role": "assistant", "content": qa.answer}]
     messages.append({"role": "user", "content": question})
-    script = _structured(BUDDY_SYSTEM_PROMPT, "", messages, BuddyScript, "buddy")
+    script = _structured(BUDDY_SYSTEM_PROMPT, "", messages, BuddyScript, "buddy", max_tokens=BUDDY_MAX_TOKENS, timeout_s=BUDDY_TIMEOUT_S)
     steps, guards = check_script(script.steps, comp)
     # A number that isn't in the evidence must not be spoken as if it were measured.
     allowed = _evidence_numbers(context)
     safe = [s for s in steps if not unsupported_numbers(s.say, allowed)]
     if len(safe) < len(steps):
         guards.append(f"Removed {len(steps) - len(safe)} step(s) quoting numbers that aren't in your measurement.")
-    return safe, guards
+    return finish_script(safe, comp, guards, question)
 
 
-def _structured(system: str, ollama_guide: str, messages: list[dict], schema: type[T], role: str) -> T:
+def _structured(
+    system: str, ollama_guide: str, messages: list[dict], schema: type[T], role: str, max_tokens: int | None = None, timeout_s: float | None = None
+) -> T:
     if provider() == "anthropic":
         return _anthropic_structured(system, messages, schema, role)
     if provider() == "ollama":
-        return _ollama_structured(system + ollama_guide, messages, schema, role)
+        return _ollama_structured(system + ollama_guide, messages, schema, role, max_tokens, timeout_s)
     raise LLMNotConfigured(status() or "Unknown provider.")
 
 
@@ -581,18 +627,23 @@ def _parse_with_ollama(text: str) -> ProblemSpec:
     return _ollama_structured(PARSER_SYSTEM_PROMPT + OLLAMA_FIELD_GUIDE, messages, ProblemSpec, "problem reader")
 
 
-def _ollama_structured(system: str, messages: list[dict], schema: type[T], role: str) -> T:
+def _ollama_structured(
+    system: str, messages: list[dict], schema: type[T], role: str, max_tokens: int | None = None, timeout_s: float | None = None
+) -> T:
     model = _ollama_model()
+    options: dict = {"temperature": 0}
+    if max_tokens:
+        options["num_predict"] = max_tokens
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": system}, *messages],
         "format": schema.model_json_schema(),
         "stream": False,
-        "options": {"temperature": 0},
+        "options": options,
         "keep_alive": "30m",  # keep the model in memory between requests
     }
     try:
-        r = httpx.post(f"{_ollama_url()}/api/chat", json=payload, timeout=240.0)
+        r = httpx.post(f"{_ollama_url()}/api/chat", json=payload, timeout=timeout_s or 240.0)
     except httpx.ConnectError as e:
         raise LLMNotConfigured(f"The local {role} (Ollama) isn't running. Start Ollama and try again.") from e
     except httpx.TimeoutException as e:

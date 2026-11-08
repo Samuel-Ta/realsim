@@ -293,6 +293,8 @@ class CompareResponse(BaseModel):
 
 class MeasureResponse(BaseModel):
     frames_total: int
+    width: int = 0  # the video's size in pixels
+    height: int = 0
     frames_found: int
     fps: float
     t: list[float]

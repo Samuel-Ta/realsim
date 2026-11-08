@@ -373,3 +373,18 @@ def test_metres_map_back_onto_the_real_footage(upload_dir, pose):
         p = H @ np.array([m["x_m"][i], m["y_m"][i], 1.0])
         assert p[0] / p[2] == pytest.approx(m["x_px"][i], abs=0.01)
         assert p[1] / p[2] == pytest.approx(m["y_px"][i], abs=0.01)
+
+
+def test_prepared_frames_match_single_frames(known_video):
+    video_id, _, _ = known_video
+    direct = cv2.imdecode(np.frombuffer(client.get(f"/api/videos/{video_id}/frames/10.jpg").content, np.uint8), cv2.IMREAD_GRAYSCALE)
+    r = client.post(f"/api/videos/{video_id}/frames/prepare", params={"first": 4, "last": 20, "stride": 2})
+    assert r.status_code == 200 and r.json()["frames"] == 9
+    assert (video_id, 10) in videos._frame_cache and (video_id, 11) not in videos._frame_cache
+    cached = cv2.imdecode(np.frombuffer(client.get(f"/api/videos/{video_id}/frames/10.jpg").content, np.uint8), cv2.IMREAD_GRAYSCALE)
+    assert np.abs(cached.astype(int) - direct.astype(int)).mean() < 2  # the same frame, re-encoded
+
+
+def test_prepare_rejects_silly_ranges(known_video):
+    video_id, _, _ = known_video
+    assert client.post(f"/api/videos/{video_id}/frames/prepare", params={"first": 0, "last": 999999}).status_code == 422
