@@ -18,6 +18,12 @@ the measured evidence, suggests what might explain the gap and what to try next.
 4. **Investigate:** an AI suggests and ranks possible causes for each disagreement and proposes the next trial;
    follow-up questions are welcome.
 
+**RealSim Buddy** explains by drawing on the student's own video. "Walk me through it" freezes the ball mid-flight, puts its
+velocity and gravity arrows on it, lays the predicted path over the footage and points to the biggest gap, speaking as it goes.
+Students can ask their own questions out loud or by typing. It also points the way while marking, with a ring on the ball when it
+can find one. The AI only chooses and orders fixed drawing actions, and every arrow is drawn by code from the measurement, so it
+can't draw wrong physics. The walk-through itself needs no AI at all.
+
 No video handy? **Try a sample video**: a synthetic throw whose true values are shown, so you can check that
 RealSim's measurement contains them.
 
@@ -57,6 +63,9 @@ gave it away.
   - nothing is explained away when everything agrees;
   - numbers that don't appear in the evidence are flagged;
   - the summary of what was measured is written by code, so it can't contradict the table.
+- **Buddy is held to the same rules.** Code removes any step that points at something not in the measurement or quotes a
+  number that isn't in the evidence, declines questions that aren't about the experiment, adds a picture when an answer has
+  none, and adds a hedged cause from RealSim's own list when a gap is shown without one. Each change is shown to the student.
 
 ## Project layout
 
@@ -69,7 +78,8 @@ backend/    Python 3.11+, FastAPI
   camera.py       virtual side-on view of a badly placed phone
   analysis.py     flight segmentation, curve fitting, error budgets, trial combination
   comparison.py   prediction vs measurement, checks, candidate causes
-  llm.py          the only module that talks to an LLM: problem reader + investigator
+  buddy.py        spoken and drawn scripts: the walk-through, and the rules for AI-written ones
+  llm.py          the only module that talks to an LLM: problem reader, investigator, Buddy
   synthetic.py    synthetic experiment videos with known motion
   videos.py       upload storage, sample videos, frames
   api.py          HTTP endpoints; also serves the built frontend
@@ -93,7 +103,7 @@ Settings live in `backend/.env` (copy `.env.example`); the defaults need no file
 
 | `REALSIM_LLM_PROVIDER` | What it uses                                                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `ollama` (default)     | Local model, free. About 1 minute per investigation on a laptop CPU; fine for parsing, weaker at reasoning. |
+| `ollama` (default)     | Local model, free. About 1 minute per investigation and 5–30 s per Buddy answer on a laptop CPU; fine for parsing, weaker at reasoning. |
 | `anthropic`            | Claude via the API (`ANTHROPIC_API_KEY`, `REALSIM_MODEL`). Paid; the best explanations.                     |
 | `none`                 | AI switched off: enter values by hand; RealSim's own candidate causes are shown.                            |
 
@@ -108,7 +118,9 @@ npm install
 
 - Backend: `cd backend && uvicorn api:app --reload --reload-exclude .venv --reload-exclude uploads` (port 8000)
 - Frontend: `cd frontend && npm run dev`, then open http://localhost:5173 (it proxies `/api` to the backend)
-- Tests: `cd backend && pytest -q` (about 2–3 minutes; includes synthetic-video round trips)
+- Tests: `cd backend && pytest -q` (about 7–10 minutes; includes synthetic-video round trips)
+- Asking Buddy out loud uses the browser's speech recognition: Chrome and Edge have it (and may send the audio to their
+  own speech service), and everywhere else the typing box is there instead. Spoken answers use the browser's built-in voice.
 - Synthetic test video: `cd backend && python synthetic.py out.mp4 --noise 5 --blur 0.5` (writes `out.json` with
   the true positions)
 - Problem-reader accuracy with the real model: `cd backend && python eval_parser.py`

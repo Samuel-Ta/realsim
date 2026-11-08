@@ -36,6 +36,11 @@ RealSim walks a student through four steps:
 4. **Investigate.** An AI investigator suggests and ranks possible causes for each disagreement, cites the
    evidence behind each one, proposes the next trial and answers follow-up questions.
 
+**RealSim Buddy** is the part you see and hear. It explains by drawing on the student's own video: it freezes the real ball
+mid-flight, puts velocity and gravity arrows on it, lays the textbook's path over the footage and points to the biggest gap, speaking
+as it goes. Students can ask their own questions out loud or by typing ("why does it speed up as it falls?"), and the answer arrives
+as speech and drawing rather than a wall of text. While they mark up a video, it finds the ball and rings it for them.
+
 **On real footage:** a steel ball launched horizontally, from a video by Shabtai Shpigler (CC BY-NC-SA 3.0), filmed at 400 fps.
 RealSim measures g = 9.71 ± 0.35 m/s² and a launch speed of 1.93 m/s. The author's own independent analysis of the same clip
 gives 1.90 m/s. On a second real clip, with no ruler and three clicks, g = 10.2 ± 0.8 m/s².
@@ -50,12 +55,13 @@ gives 1.90 m/s. On a second real clip, with no ruler and three clicks, g = 10.2 
   - Derived quantities (launch height, launch angle, landing point): Monte Carlo propagation through the fit,
     calibration and origin errors, giving a full error budget.
 - **Frontend:** React and TypeScript. The trajectory, measured points and fits are drawn as hand-written SVG at
-  equal x/y scale, so the parabola's shape is true to life.
+  equal x/y scale, so the parabola's shape is true to life. Buddy draws its arrows over the real video frames and uses the browser's
+  built-in speech recognition and voice.
 - **AI:** one module (`llm.py`) behind a provider switch:
   - a free local model through Ollama (qwen2.5:3b);
   - Claude through the Anthropic API;
   - or AI off.
-- **Test-driven measurement:** 195 pytest tests. The centrepiece is a synthetic-video generator: a ball on an
+- **Test-driven measurement:** 299 pytest tests. The centrepiece is a synthetic-video generator: a ball on an
   exact parabola, with sensor noise, motion blur and video compression. Every video goes through the full
   pipeline, and the known g and v₀ must come back within the reported uncertainty.
 
@@ -75,6 +81,11 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
   - numbers that aren't in the evidence are flagged to the student;
   - the summary of what was measured is written by code, so it can never contradict the table.
 - **Without AI,** RealSim still lists its own candidate causes.
+- **Buddy can't draw wrong physics.** The AI writes only a script: what to say, and which of a few fixed drawing actions goes with it.
+  Code draws every arrow and path from the measurement and maps metres onto the footage through the camera correction. Code also
+  checks the script: steps pointing at something not in the measurement, or quoting numbers not in the evidence, are removed; questions
+  that aren't about the experiment are declined; and a gap shown with no explanation gets a hedged cause from RealSim's own list.
+  The student sees whenever this happens. If the AI is off or too slow, a walk-through written by code takes over.
 
 ## Challenges we ran into
 
@@ -86,7 +97,9 @@ The rule was: physics is deterministic code, and the LLM only reads problems and
 - **A small local model reasons poorly.** qwen2.5:3b got directions wrong ("landed further" when it landed
   shorter) and called flagged checks "consistent". Rather than trust a bigger model, we moved facts into code:
   directions in words, candidate causes, the "likely" rule and a summary written by code. The model now ranks and
-  explains rather than deciding.
+  explains rather than deciding. Buddy met the same limit. Asked for the capital of France, the model cheerfully answered despite
+  being told not to; asked why a ball landed short, it often drew nothing and named no cause. Prompting didn't fix either, so both became
+  rules in code. It also ran for four minutes without finishing until we bounded its answers.
 - **Real footage is messy.** Synthetic videos passed, so we ran real third-party lab videos. They broke things
   synthetic video never could:
   - orange cardboard posts and their reflections were tracked as the ball;

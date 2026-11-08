@@ -7,7 +7,8 @@ AI thinks, and say so on screen ("sped up").
 CC BY-NC-SA 3.0." Check the hackathon's rules against those licence terms before submitting.
 
 **Before recording:** have `samples/internet/shpigler_cart/cart.mp4` ready, with the marks and settings from
-`samples/internet/README.md` beside you. Read the numbers below off the screen: they can shift slightly with your clicks.
+`samples/internet/README.md` beside you. Read the numbers below off the screen: they can shift slightly with your clicks. Use Chrome
+or Edge, and try Buddy's mic and voice once first, with the screen recorder capturing system audio so Buddy's voice is on the video.
 
 | Time | Screen | Voice-over |
 | ---- | ------ | ---------- |
@@ -17,9 +18,9 @@ CC BY-NC-SA 3.0." Check the hackathon's rules against those licence terms before
 | 0:35 | Upload the video; credit on screen | "Now a real experiment: a physics teacher's video of a ball launched sideways, filmed at 400 frames a second." |
 | 0:45 | Set 400 fps; mark the ball, ruler ends, edge and track | "The file claims 25 frames a second, which would make gravity come out hundreds of times too small. So RealSim lets me give the true rate." |
 | 1:00 | Track ball; dots on the ball, then the plot | "RealSim follows the ball frame by frame and fits the flight. Measured g: 9.7 ± 0.35. The clip's author, analysing it independently, got the same launch speed to within 2%." |
-| 1:15 | See the physics: play at ¼ speed | "Here's the physics on that actual throw. Sideways, nothing pushes the ball, so that arrow never changes. Downwards, gravity keeps adding speed. Every arrow comes from the measurement." |
-| 1:35 | Compare table and checks | "Each prediction sits next to the measurement, in standard deviations. RealSim even spotted that the stated height was a little off, and that the camera was rotated by under a degree." |
-| 1:50 | Investigate the gap (sped up) | "The investigator sees only this evidence. Each cause cites what supports it: the AI suggests, it doesn't decide." |
+| 1:15 | Press "Walk me through it" and let Buddy speak over the first few steps: the ball freezes, the arrows appear, the dashed path lands on the footage | Stay quiet here and let Buddy talk. Then: "That's the student's own video, with the physics drawn on it. Every arrow comes from the measurement." |
+| 1:35 | Hold the mic and ask "Why does the ball speed up as it falls?" (sped up); Buddy answers with arrows | "I can just ask. The AI only chooses what to say and which picture to show. Code draws the picture, so it can't draw wrong physics." |
+| 1:50 | Compare table and checks, then Investigate the gap (sped up) | "Each prediction sits next to the measurement, in standard deviations. The investigator sees only this evidence, and each cause cites what supports it: the AI suggests, it doesn't decide." |
 | 2:05 | Show "Get the scale from the ball's size" on the tennis-ball clip | "And no lab is needed. With no ruler, just three clicks and the ball's known size, a bouncing tennis ball gives g = 10.2 ± 0.8." |
 | 2:10 | Try a mystery experiment; track it; the "Launch not horizontal" flag; guess and reveal | "No lab? RealSim sets a mystery. Something about this experiment isn't what the problem says. The checks spot it, I make my guess, and the reveal shows which evidence gave it away." |
 | 2:15 | Sample video with its true values; a test list | "Every measurement claim is tested against videos with known answers, including badly placed phones. So the error bars are honest." |
