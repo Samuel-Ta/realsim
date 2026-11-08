@@ -215,6 +215,9 @@ class FlightFit(BaseModel):
     camera_tilt_deg: float = 0.0  # how far the view was off side-on, if corrected; 0 if not
     camera_angle_precision_deg: float = 0.0  # how well this throw pins the camera's angle down
     scale_source: Literal["ruler", "ball"] = "ruler"
+    # Homography from world metres (x along the ball's travel, y up) to video pixels, undoing every
+    # correction, so anything drawn in metres lands on the real footage. Empty if not available.
+    world_to_px: list[list[float]] = []
     # Context from the same trial, so a fit can be compared on its own.
     table_height_m: ValueWithSigma
     scale_rel_sigma: float
@@ -364,3 +367,45 @@ class AnswerResult(BaseModel):
     answer: str
     evidence: list[str]
     unsupported_numbers: list[str]
+
+
+# --- Buddy ---------------------------------------------------------------------
+
+BuddyAction = Literal["say", "play", "freeze", "velocity", "gravity", "ghost", "row", "check", "clear"]
+
+
+class BuddyStep(BaseModel):
+    say: str = Field(description="One short spoken sentence, in plain words.")
+    action: BuddyAction = Field(
+        description="What to draw as it is said. say: nothing new. play: replay the flight in slow motion. freeze: stop at a "
+        "moment. velocity: arrows for the two parts of the velocity. gravity: the gravity arrow. ghost: the predicted path. "
+        "row: show a comparison row. check: show a measurement check. clear: remove the drawings."
+    )
+    target: str | None = Field(
+        default=None, description="freeze: launch, top, middle or landing. row: a comparison id. check: a check id. Otherwise null."
+    )
+
+
+class BuddyScript(BaseModel):
+    """What the LLM writes."""
+
+    steps: list[BuddyStep] = Field(description="The explanation as steps, at most 6.")
+
+
+class BuddyRequest(BaseModel):
+    compare: CompareRequest
+    trial: int = Field(default=-1, description="Which of the trials to explain; -1 is the latest")
+    question: str = Field(default="", max_length=500)
+    history: list[QA] = Field(default_factory=list, max_length=6)
+
+
+class BuddyAnswer(BaseModel):
+    steps: list[BuddyStep]
+    source: Literal["code", "ai", "code_ai_unavailable"]
+    guards: list[str] = []
+
+
+class BallSuggestion(BaseModel):
+    frame_index: int
+    x: float
+    y: float

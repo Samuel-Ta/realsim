@@ -45,6 +45,7 @@ PRESETS: dict[str, ColorRange] = {
 
 BACKGROUND_SAMPLES = 25  # frames sampled across the video for the static background
 MOTION_THRESHOLD = 20  # grey levels a pixel must differ from the background to count as moving
+MIN_ROUNDNESS = 0.7  # 1 is a perfect circle; hands and arms sit well below this
 SHINY_FRACTION = 0.3  # bright pixels under this share of the moving blob: only a highlight
 SPECK_FRACTION = 0.3
 SIZE_TOLERANCE = 3.5  # a blob this many times bigger or smaller than the clicked ball is something else  # blobs below this fraction of the ball's typical area are not the ball
@@ -275,6 +276,57 @@ def blob_area_at(
 
 
 _GROW = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+
+
+def find_moving_ball(video: str | Path, samples: int = 40) -> tuple[int, float, float] | None:
+    """Where the ball looks to be: (frame, x, y), or None if nothing ball-like moves.
+
+    Only a suggestion, to point the student at it: they still click it themselves.
+    Round blobs that move; of those, the one covering the most ground between
+    sampled frames, since a ball in flight outruns carts, hands and people.
+    """
+    background = static_background(video)
+    if background is None:
+        return None
+    candidates: dict[int, list[tuple[float, float, float]]] = {}  # sampled frame -> (x, y, roundness)
+    cap = cv2.VideoCapture(str(video))
+    try:
+        n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        step = max(1, n // samples)
+        width = cap.get(cv2.CAP_PROP_FRAME_WIDTH)
+        i = -1
+        while cap.grab():
+            i += 1
+            if i % step:
+                continue
+            ok, frame = cap.retrieve()
+            if not ok:
+                continue
+            moving = (cv2.absdiff(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), background) > MOTION_THRESHOLD).astype(np.uint8) * 255
+            moving = cv2.morphologyEx(moving, cv2.MORPH_OPEN, _GROW)
+            contours, _ = cv2.findContours(moving, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+            for c in contours:
+                area = cv2.contourArea(c)
+                perimeter = cv2.arcLength(c, True)
+                if area < 30 or area > 0.05 * moving.size or perimeter == 0:
+                    continue
+                roundness = 4 * math.pi * area / perimeter**2
+                if roundness >= MIN_ROUNDNESS:
+                    m = cv2.moments(c)
+                    candidates.setdefault(i, []).append((m["m10"] / m["m00"], m["m01"] / m["m00"], roundness))
+    finally:
+        cap.release()
+
+    best, best_key = None, (-1.0, 0.0)
+    for i, blobs in candidates.items():
+        following = candidates.get(i + step, [])
+        for x, y, roundness in blobs:
+            # The distance to its nearest neighbour in the next sample is how fast it moves.
+            ground = min((math.hypot(x - a, y - b) for a, b, _ in following), default=0.0)
+            key = (ground if ground < 0.25 * width else 0.0, roundness)
+            if key > best_key:
+                best, best_key = (i, x, y), key
+    return best
 
 
 def choose_tracking(frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float], background: np.ndarray | None) -> ColorRange:

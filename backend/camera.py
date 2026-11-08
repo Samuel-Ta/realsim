@@ -127,6 +127,12 @@ class SideOnView:
             rotation = np.eye(3) + s * cross + (1 - float(n @ z)) * cross @ cross  # Rodrigues: n -> z
         return cls(rotation, n, f, (width / 2, height / 2))
 
+    def matrix(self) -> np.ndarray:
+        """The same mapping as apply, as a 3x3 homography on pixels."""
+        f, (cx, cy) = self.focal_px, self.centre
+        K = np.array([[f, 0.0, cx], [0.0, f, cy], [0.0, 0.0, 1.0]])
+        return K @ self.rotation @ np.linalg.inv(K)
+
     def _rays(self, u, v) -> np.ndarray:
         x = (np.asarray(u, float) - self.centre[0]) / self.focal_px
         y = (np.asarray(v, float) - self.centre[1]) / self.focal_px

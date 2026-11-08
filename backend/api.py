@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 import analysis
+import buddy
 import comparison
 import llm
 import mystery
@@ -19,6 +20,10 @@ import videos
 from calibration import Calibration, origin_below_edge, rotate_points
 from camera import SideOnView, estimate_tilt
 from schemas import (
+    BallSuggestion,
+    BuddyAnswer,
+    BuddyRequest,
+    BuddyStep,
     MysteryCase,
     MysteryReveal,
     RevealRequest,
@@ -43,7 +48,7 @@ from schemas import (
     ValueWithSigma,
     VideoInfo,
 )
-from tracking import MOTION_ONLY, ball_diameters_px, choose_tracking, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
+from tracking import MOTION_ONLY, ball_diameters_px, choose_tracking, find_moving_ball, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
 from units import to_si_acceleration, to_si_length, to_si_speed
 
 app = FastAPI(title="RealSim")
@@ -190,6 +195,7 @@ class _View:
     roll: float
     roll_sigma: float
     notes: list[str]
+    world_to_px: list[list[float]]
 
 
 def _world_path(req: MeasureRequest, track, size_px, pq: tuple[float, float], flight, direction: int) -> _View:
@@ -240,7 +246,17 @@ def _world_path(req: MeasureRequest, track, size_px, pq: tuple[float, float], fl
     h, h_sigma = cal.length_m(edge2, origin)
     if roll:
         notes.append(f"The camera was rotated by about {math.degrees(roll):+.1f}°. RealSim corrected this using the direction the ball falls.")
-    return _View(direction * x, y, cal, ValueWithSigma(value=h, sigma=h_sigma), roll, roll_sigma, notes)
+    # The whole chain as one matrix: pixels -> side-on view -> rotation -> metres. Its inverse
+    # draws anything given in metres onto the real footage.
+    cr, sr = math.cos(roll), math.sin(roll)
+    cx, cy = centre
+    rot = np.array([[cr, -sr, cx - cr * cx + sr * cy], [sr, cr, cy - sr * cx - cr * cy], [0.0, 0.0, 1.0]])
+    s, (ox, oy) = cal.m_per_px, cal.origin_px
+    to_metres = np.array([[direction * s, 0.0, -direction * s * ox], [0.0, -s, s * oy], [0.0, 0.0, 1.0]])
+    world_to_px = np.linalg.inv(to_metres @ rot @ view.matrix())
+    return _View(
+        direction * x, y, cal, ValueWithSigma(value=h, sigma=h_sigma), roll, roll_sigma, notes, (world_to_px / world_to_px[2, 2]).tolist()
+    )
 
 
 def _fit_view(track, view: _View, req: MeasureRequest) -> analysis.FlightFit:
@@ -313,6 +329,7 @@ def _fit_camera_and_flight(req: MeasureRequest, track, size_px, cal0: Calibratio
             camera_tilt_deg=tilt.degrees if corrected else 0.0,
             camera_angle_precision_deg=tilt.precision_degrees() if tilt is not None else 0.0,
             scale_source="ball" if req.ball_diameter_m is not None else "ruler",
+            world_to_px=view.world_to_px,
             table_height_m=view.table_height,
             scale_rel_sigma=view.cal.scale_rel_sigma,
             fps=track.fps,
@@ -463,6 +480,50 @@ def reveal_mystery(video_id: str, req: RevealRequest) -> MysteryReveal:
         raise _video_error(e) from e
     except mystery.MysteryError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+# --- Buddy ---------------------------------------------------------------------
+
+
+def _buddy_trial(req: BuddyRequest) -> FlightFit:
+    try:
+        return req.compare.trials[req.trial]
+    except IndexError as e:
+        raise HTTPException(status_code=422, detail="that trial doesn't exist") from e
+
+
+@app.post("/api/buddy/tour")
+def buddy_tour(req: BuddyRequest) -> BuddyAnswer:
+    """A walk through the measurement, built by code: instant, no AI needed."""
+    comp = comparison.compare(req.compare.prediction, req.compare.trials)
+    return BuddyAnswer(steps=buddy.tour(comp, _buddy_trial(req)), source="code")
+
+
+@app.post("/api/buddy/ask")
+def buddy_ask(req: BuddyRequest) -> BuddyAnswer:
+    """The AI answers a question by speaking and drawing. Falls back to the walk-through if it can't."""
+    comp = comparison.compare(req.compare.prediction, req.compare.trials)
+    fit = _buddy_trial(req)
+    if not req.question.strip():
+        raise HTTPException(status_code=422, detail="ask a question first")
+    try:
+        steps, guards = llm.buddy(comp, req.question, req.history)
+    except llm.LLMError:
+        steps, guards = [], []
+    if not steps:
+        lead = BuddyStep(say="I can't answer that with the AI right now, so here's what your measurement shows.", action="say")
+        return BuddyAnswer(steps=[lead, *buddy.tour(comp, fit)], source="code_ai_unavailable", guards=guards)
+    return BuddyAnswer(steps=steps, source="ai", guards=guards)
+
+
+@app.get("/api/videos/{video_id}/suggest-ball")
+def suggest_ball(video_id: str) -> BallSuggestion | None:
+    """Where the ball looks to be, to point the student at it. None if nothing ball-like moves."""
+    try:
+        found = find_moving_ball(videos.path_for(video_id))
+    except videos.VideoError as e:
+        raise _video_error(e) from e
+    return BallSuggestion(frame_index=found[0], x=found[1], y=found[2]) if found else None
 
 
 # The built frontend, if present (deployment: one service serves app and API).

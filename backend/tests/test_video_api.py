@@ -355,3 +355,21 @@ def test_real_frame_rate_for_a_slow_motion_file(upload_dir):
     assert told["fps"] == 120 and any("recording rate" in n for n in fit["notes"])
     for name, true in (("g", cfg.g), ("v0", cfg.v0)):
         assert abs(fit[name]["value"] - true) < 3 * fit[name]["sigma"]
+
+
+@pytest.mark.parametrize(
+    "pose",
+    [{}, {"camera_roll": 6.0}, {"camera_pitch": 15.0, "camera_yaw": 15.0, "camera_roll": 4.0}],
+    ids=["level", "rotated", "turned-and-rotated"],
+)
+def test_metres_map_back_onto_the_real_footage(upload_dir, pose):
+    """Anything drawn in metres must land on the ball in the video, whatever the camera did."""
+    video_id = uuid.uuid4().hex
+    cfg = SceneConfig(v0=1.4, h=0.8, noise_sigma=4, blur=0.4, seed=5, **pose)
+    truth = generate(cfg, upload_dir / f"{video_id}.mp4")
+    m = client.post(f"/api/videos/{video_id}/measure", json=marks_from(truth)).json()
+    H = np.array(m["fit"]["world_to_px"])
+    for i in m["fit"]["frames_used"]:
+        p = H @ np.array([m["x_m"][i], m["y_m"][i], 1.0])
+        assert p[0] / p[2] == pytest.approx(m["x_px"][i], abs=0.01)
+        assert p[1] / p[2] == pytest.approx(m["y_px"][i], abs=0.01)

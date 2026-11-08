@@ -26,11 +26,14 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
 
+from buddy import check_script
 from comparison import candidate_causes, direct_evidence_ids
 from schemas import (
     QA,
     Answer,
     AnswerResult,
+    BuddyScript,
+    BuddyStep,
     CompareResponse,
     Investigation,
     InvestigationDraft,
@@ -493,6 +496,44 @@ def answer_question(
         evidence=_cited(ans.evidence, comp),
         unsupported_numbers=unsupported_numbers(ans.answer, allowed),
     )
+
+
+BUDDY_SYSTEM_PROMPT = (
+    _INVESTIGATOR_RULES
+    + """
+You are Buddy, speaking to the student while drawing on their video. Answer their question as a short \
+script of steps, at most 6. Each step is one short spoken sentence plus one thing to draw, chosen so the \
+picture shows what the sentence says:
+- play: replay the flight in slow motion
+- freeze: stop at a moment (target: launch, top, middle or landing)
+- velocity: arrows for the sideways and up-down parts of the velocity
+- gravity: the gravity arrow
+- ghost: the predicted path, next to the measured one
+- row: show a comparison (target: its id, such as v0)
+- check: show a measurement check (target: its id, such as launch_angle)
+- say: nothing new to draw
+- clear: remove the drawings
+Speak as if to a friend: no lists, no symbols, say "metres per second". If the question isn't about this \
+experiment or its physics, say so kindly in one step. Answer as JSON: {"steps": [{"say", "action", "target"}]}.
+"""
+)
+
+
+def buddy(comp: CompareResponse, question: str, history: list[QA]) -> tuple[list[BuddyStep], list[str]]:
+    """A script answering the student's question, after RealSim's checks: (steps, what was changed)."""
+    context = {"evidence": evidence_for_llm(comp)}
+    messages = [{"role": "user", "content": json.dumps(context, ensure_ascii=False)}]
+    for qa in history:
+        messages += [{"role": "user", "content": qa.question}, {"role": "assistant", "content": qa.answer}]
+    messages.append({"role": "user", "content": question})
+    script = _structured(BUDDY_SYSTEM_PROMPT, "", messages, BuddyScript, "buddy")
+    steps, guards = check_script(script.steps, comp)
+    # A number that isn't in the evidence must not be spoken as if it were measured.
+    allowed = _evidence_numbers(context)
+    safe = [s for s in steps if not unsupported_numbers(s.say, allowed)]
+    if len(safe) < len(steps):
+        guards.append(f"Removed {len(steps) - len(safe)} step(s) quoting numbers that aren't in your measurement.")
+    return safe, guards
 
 
 def _structured(system: str, ollama_guide: str, messages: list[dict], schema: type[T], role: str) -> T:
