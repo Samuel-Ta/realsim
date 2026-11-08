@@ -232,3 +232,25 @@ def test_real_horizontal_launch_through_the_whole_pipeline(tmp_path, monkeypatch
     assert fit["v0"]["value"] == pytest.approx(1.896, rel=0.04)
     assert fit["table_height_m"]["value"] == pytest.approx(0.19, abs=0.02)
     assert abs(fit["launch_vy"]["value"]) < 3 * fit["launch_vy"]["sigma"]  # launched horizontally
+
+
+@pytest.mark.parametrize(
+    "clip, truth",
+    [
+        ("serc_tennis/video_clip_tennis_ball.v3.mov", lambda i: (24.4 * (i - 5) + 164.5, None)),
+        ("shpigler_cart/cart.mp4", lambda i: (7.3 * (i - 90) + 612, None)),
+    ],
+    ids=["tennis", "steel-ball"],
+)
+def test_finder_points_at_the_ball_on_real_footage(clip, truth):
+    from tracking import find_moving_ball
+
+    path = SAMPLES / clip
+    if not path.exists():
+        pytest.skip("video not downloaded")
+    found = find_moving_ball(path)
+    if clip.startswith("serc"):
+        assert found is not None
+    # It may suggest nothing (a shiny ball breaks up into patches), but never the wrong thing.
+    if found is not None:
+        assert found[1] == pytest.approx(truth(found[0])[0], abs=25)

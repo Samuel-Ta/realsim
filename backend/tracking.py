@@ -282,8 +282,9 @@ def find_moving_ball(video: str | Path, samples: int = 40) -> tuple[int, float, 
     """Where the ball looks to be: (frame, x, y), or None if nothing ball-like moves.
 
     Only a suggestion, to point the student at it: they still click it themselves.
-    Round blobs that move; of those, the one covering the most ground between
-    sampled frames, since a ball in flight outruns carts, hands and people.
+    Round blobs that move, linked across frames: the ball is the one whose path
+    falls along a parabola and covers ground. Carts, hands and flickering edges
+    don't. It's better to suggest nothing than the wrong thing.
     """
     background = static_background(video)
     if background is None:
@@ -317,16 +318,35 @@ def find_moving_ball(video: str | Path, samples: int = 40) -> tuple[int, float, 
     finally:
         cap.release()
 
-    best, best_key = None, (-1.0, 0.0)
-    for i, blobs in candidates.items():
-        following = candidates.get(i + step, [])
-        for x, y, roundness in blobs:
-            # The distance to its nearest neighbour in the next sample is how fast it moves.
-            ground = min((math.hypot(x - a, y - b) for a, b, _ in following), default=0.0)
-            key = (ground if ground < 0.25 * width else 0.0, roundness)
-            if key > best_key:
-                best, best_key = (i, x, y), key
-    return best
+    # Link blobs across the samples into tracks: each carries on from the nearest blob.
+    tracks: list[list[tuple[int, float, float]]] = []
+    for i in sorted(candidates):
+        for x, y, _ in candidates[i]:
+            open_tracks = [t for t in tracks if t[-1][0] == i - step]
+            nearest = min(open_tracks, key=lambda t: math.hypot(x - t[-1][1], y - t[-1][2]), default=None)
+            if nearest and math.hypot(x - nearest[-1][1], y - nearest[-1][2]) < 0.25 * width:
+                nearest.append((i, x, y))
+            else:
+                tracks.append([(i, x, y)])
+
+    # A ball in flight: the longest stretch of a track that falls along one parabola,
+    # with real curvature (a cart moves in a line) and covering ground. Rolling
+    # before and after the flight is on the same track, so it's stretches that count.
+    best, best_reach = None, 0.1 * width
+    for track in tracks:
+        frames, xs, ys = (np.array(v, float) for v in zip(*track)) if track else ([], [], [])
+        for a in range(len(track) - 4):
+            for b in range(len(track), a + 4, -1):
+                f = frames[a:b]
+                coef = np.polyfit(f, ys[a:b], 2)
+                sag = coef[0] * (float(f[-1] - f[0]) / 2) ** 2  # how far the arc bends, in pixels
+                if float(np.std(ys[a:b] - np.polyval(coef, f))) >= 0.004 * width or sag < 0.01 * width:
+                    continue
+                reach = math.hypot(float(np.ptp(xs[a:b])), float(np.ptp(ys[a:b])))
+                if reach > best_reach:
+                    best, best_reach = track[(a + b) // 2], reach
+                break  # shorter stretches from this start can't beat it
+    return (int(best[0]), best[1], best[2]) if best else None
 
 
 def choose_tracking(frame_bgr: np.ndarray, color: ColorRange, point: tuple[float, float], background: np.ndarray | None) -> ColorRange:
