@@ -18,8 +18,10 @@ the measured evidence, suggests what might explain the gap and what to try next.
 4. **Investigate:** an AI suggests and ranks possible causes for each disagreement and proposes the next trial;
    follow-up questions are welcome.
 
-**RealSim Buddy** explains by drawing on the student's own video. "Walk me through it" freezes the ball mid-flight, puts its
-velocity and gravity arrows on it, lays the predicted path over the footage and points to the biggest gap, speaking as it goes.
+**RealSim Buddy** explains by speaking and drawing. It shows its own animation of the student's throw, beside a live "What's
+happening" description in words and equations with the measured numbers, or the same drawings on the real footage at one click.
+"Walk me through it" freezes the ball mid-flight, puts its velocity and gravity arrows on it, adds the predicted path and points
+to the biggest gap, speaking as it goes.
 Students can ask their own questions out loud or by typing. It also points the way while marking, with a ring on the ball when it
 can find one. The AI only chooses and orders fixed drawing actions, and every arrow is drawn by code from the measurement, so it
 can't draw wrong physics. The walk-through itself needs no AI at all.

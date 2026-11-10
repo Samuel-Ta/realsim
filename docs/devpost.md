@@ -36,9 +36,10 @@ RealSim walks a student through four steps:
 4. **Investigate.** An AI investigator suggests and ranks possible causes for each disagreement, cites the
    evidence behind each one, proposes the next trial and answers follow-up questions.
 
-**RealSim Buddy** is the part you see and hear. It explains by drawing on the student's own video: it freezes the real ball
-mid-flight, puts velocity and gravity arrows on it, lays the textbook's path over the footage and points to the biggest gap, speaking
-as it goes. Students can ask their own questions out loud or by typing ("why does it speed up as it falls?"), and the answer arrives
+**RealSim Buddy** is the part you see and hear. It explains with its own animation of the student's throw: it freezes the ball
+mid-flight, puts velocity and gravity arrows on it, shows snapshots at equal times (evenly spaced sideways, spreading apart downwards),
+adds the textbook's path and points to the biggest gap, speaking as it goes. Beside it, a live description gives the moment in words
+and equations with the measured numbers, and one click shows the same drawings on the real footage. Students can ask their own questions out loud or by typing ("why does it speed up as it falls?"), and the answer arrives
 as speech and drawing rather than a wall of text. While they mark up a video, it finds the ball and rings it for them.
 
 **On real footage:** a steel ball launched horizontally, from a video by Shabtai Shpigler (CC BY-NC-SA 3.0), filmed at 400 fps.
