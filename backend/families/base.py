@@ -73,6 +73,8 @@ class Family:
     solve: Callable[[BaseModel], SceneGraph]
     fields: tuple[Field, ...]
     compare: Callable[[BaseModel, SceneGraph, BaseModel, SceneGraph], dict[str, Any]]
+    reader_guide: str = ""  # what each field of `spec` means, for the problem reader
+    reader_examples: tuple[tuple[str, BaseModel], ...] = ()  # worked examples: (problem, spec)
 
 
 def fmt(v: float, digits: int = 3) -> str:

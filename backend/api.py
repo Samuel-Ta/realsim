@@ -9,6 +9,8 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ValidationError
+from pydantic import Field as PydField
 
 import analysis
 import buddy
@@ -18,6 +20,7 @@ import mystery
 import physics
 import videos
 from calibration import Calibration, origin_below_edge, rotate_points
+from families import registry
 from camera import SideOnView, estimate_tilt
 from schemas import (
     BallSuggestion,
@@ -537,6 +540,93 @@ def suggest_ball(video_id: str) -> BallSuggestion | None:
     except videos.VideoError as e:
         raise _video_error(e) from e
     return BallSuggestion(frame_index=found[0], x=found[1], y=found[2]) if found else None
+
+
+# --- RealSim 2: any family, solved by the physics engine ------------------------
+
+
+class SolveRequest(BaseModel):
+    family: str
+    params: dict = PydField(default_factory=dict)
+    version: int = 0  # echoed back, so the client can drop answers to older requests
+    previous: dict | None = None  # the last params, for the ghost comparison card
+
+
+class ProblemRequest(BaseModel):
+    text: str = PydField(min_length=1, max_length=2000)
+
+
+def _family(name: str):
+    try:
+        return registry.get(name)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+
+
+def _params(fam, raw: dict):
+    try:
+        return fam.params.model_validate(raw)
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first["loc"])
+        raise HTTPException(status_code=422, detail=f"{where}: {first['msg']}" if where else first["msg"]) from e
+
+
+@app.get("/api/families")
+def families() -> list[dict]:
+    return registry.describe()
+
+
+@app.post("/api/solve")
+def solve_family(req: SolveRequest) -> dict:
+    """Physics engine only: parameters in, a full scene graph (with lesson and checks) out."""
+    fam = _family(req.family)
+    params = _params(fam, req.params)
+    scene = fam.solve(params)
+    card = None
+    if req.previous is not None:
+        try:
+            prev = fam.params.model_validate(req.previous)
+        except ValidationError:
+            prev = None
+        if prev is not None and prev != params:
+            card = fam.compare(prev, fam.solve(prev), params, scene)
+    return {
+        "version": req.version,
+        "family": fam.name,
+        "params": params.model_dump(),
+        "scene": scene.model_dump(mode="json"),
+        "comparison": card,
+    }
+
+
+@app.post("/api/problem")
+def read_and_solve(req: ProblemRequest) -> dict:
+    """The problem reader picks a family and reads its values (checked against the text); the engine solves it."""
+    try:
+        read = llm.read_problem(req.text)
+    except llm.LLMNotConfigured as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except llm.LLMError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
+    if read.family == "unsupported":
+        return {"supported": False, "reason": read.reason, "families": registry.describe()}
+    fam = registry.get(read.family)
+    try:
+        params, given, assumed = fam.from_spec(read.spec)
+    except (ValidationError, ValueError) as e:
+        raise HTTPException(status_code=422, detail=f"The problem's values don't fit together: {e}") from e
+    scene = fam.solve(params)
+    return {
+        "supported": True,
+        "family": fam.name,
+        "reason": read.reason,
+        "params": params.model_dump(),
+        "from_problem": given,
+        "assumed": assumed,
+        "dropped": read.dropped,
+        "scene": scene.model_dump(mode="json"),
+    }
 
 
 # The built frontend, if present (deployment: one service serves app and API).

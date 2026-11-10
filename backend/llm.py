@@ -19,12 +19,13 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import TypeVar
+from dataclasses import dataclass, field
+from typing import Literal, TypeVar
 
 import anthropic
 import httpx
 from dotenv import load_dotenv
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, create_model
 
 from buddy import check_script, finish_script
 from comparison import candidate_causes, direct_evidence_ids
@@ -40,7 +41,17 @@ from schemas import (
     InvestigationResult,
     ProblemSpec,
 )
-from units import find_quantities, to_si_acceleration, to_si_length, to_si_speed
+from units import (
+    find_quantities,
+    to_si_acceleration,
+    to_si_angle,
+    to_si_force,
+    to_si_force_per_length,
+    to_si_length,
+    to_si_mass,
+    to_si_speed,
+    to_si_time,
+)
 
 load_dotenv(Path(__file__).parent / ".env")
 
@@ -218,6 +229,110 @@ def drop_ungrounded_values(spec: ProblemSpec, text: str) -> ProblemSpec:
     return spec.model_copy(update={**updates, "missing": missing})
 
 
+
+
+
+# --- Problem reader for every family (two stages) -----------------------------
+
+READER_CLASSIFY_PROMPT = """\
+You sort physics problems for RealSim, a teaching app with a 3D physics engine. \
+Pick the one problem family that matches the physical situation described, or \
+"unsupported" if none does. Judge by the situation, not by the question asked. \
+Give a one-sentence reason. Families:
+"""
+
+READER_EXTRACT_PROMPT = """\
+You read a physics problem for RealSim, a teaching app. Deterministic code does \
+every calculation afterwards. Your only job is to copy what the problem states \
+into the schema:
+- Copy numbers and units exactly as written. Never convert, round or compute.
+- If something isn't stated, leave it null. Never guess a value.
+"""
+
+
+@dataclass
+class ProblemRead:
+    family: str  # a family name, or "unsupported"
+    reason: str
+    spec: BaseModel | None = None
+    dropped: list[str] = field(default_factory=list)  # values the model gave that aren't in the text
+
+
+def _family_choice_model(names: list[str]) -> type[BaseModel]:
+    return create_model("FamilyChoice", family=(Literal[tuple([*names, "unsupported"])], ...), reason=(str, ...))
+
+
+def read_problem(text: str) -> ProblemRead:
+    """Stage 1: which family. Stage 2: that family's values. Then every number is checked against the text."""
+    from families import registry  # here, to keep llm importable on its own
+
+    families = registry.FAMILIES
+    listing = "\n".join(f"- {f.name}: {f.description}" for f in families.values())
+    choice_model = _family_choice_model(list(families))
+    examples = [
+        message
+        for f in families.values()
+        for problem, _ in f.reader_examples[:1]
+        for message in (
+            {"role": "user", "content": problem},
+            {"role": "assistant", "content": json.dumps({"family": f.name, "reason": f"It is a {f.title.lower()} problem."})},
+        )
+    ]
+    examples += [
+        {"role": "user", "content": "A capacitor of 10 microfarads is charged to 5 V. How much energy does it store?"},
+        {"role": "assistant", "content": json.dumps({"family": "unsupported", "reason": "It is about electric circuits, not mechanics."})},
+    ]
+    choice = _structured(READER_CLASSIFY_PROMPT + listing, "", [*examples, {"role": "user", "content": text}], choice_model, "problem reader")
+    if choice.family == "unsupported":
+        return ProblemRead("unsupported", choice.reason)
+    fam = families[choice.family]
+    worked = [
+        message
+        for problem, spec in fam.reader_examples
+        for message in ({"role": "user", "content": problem}, {"role": "assistant", "content": spec.model_dump_json()})
+    ]
+    spec = _structured(READER_EXTRACT_PROMPT + fam.reader_guide, "", [*worked, {"role": "user", "content": text}], fam.spec, "problem reader")
+    spec, dropped = ground_spec(spec, text)
+    return ProblemRead(fam.name, choice.reason, spec, dropped)
+
+
+# quantity class name -> (dimension, converter to SI)
+_DIMENSIONS = {
+    "LengthQ": ("length", to_si_length),
+    "SpeedQ": ("speed", to_si_speed),
+    "MassQ": ("mass", to_si_mass),
+    "ForceQ": ("force", to_si_force),
+    "AngleQ": ("angle", to_si_angle),
+    "ForcePerLengthQ": ("force_per_length", to_si_force_per_length),
+    "TimeQ": ("time", to_si_time),
+}
+
+
+def ground_spec(spec: BaseModel, text: str) -> tuple[BaseModel, list[str]]:
+    """Clear every value the problem doesn't actually state; return the names cleared.
+
+    A {value, unit} quantity must match, after conversion, a number-with-unit of the
+    same dimension found in the text, or a bare number in the text with exactly that
+    value. A plain number (such as a friction coefficient) must appear in the text.
+    """
+    quantities, bare = find_quantities(text)
+    numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)]
+    updates: dict = {}
+    for name, value in spec:
+        if value is None:
+            continue
+        kind = type(value).__name__
+        if kind in _DIMENSIONS:
+            dimension, to_si = _DIMENSIONS[kind]
+            si = to_si(value)
+            ok = any(d == dimension and _close(si, v) for d, v in quantities) or any(_close(value.value, n) for n in bare)
+        elif isinstance(value, float) and not isinstance(value, bool):
+            ok = any(_close(value, n) for n in numbers)
+        else:
+            continue
+        if not ok:
+            updates[name] = None
+    return (spec.model_copy(update=updates) if updates else spec), sorted(updates)
 
 
 # --- Investigator -------------------------------------------------------------

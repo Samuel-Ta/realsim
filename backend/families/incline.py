@@ -638,4 +638,26 @@ FAMILY = Family(
         InputField("slope_length_m", "Slope length L", "m", 0.5, 20, 0.1),
     ),
     compare=compare,
+    reader_guide="""Fields:
+- body: "block" for a block, box, crate, sled or any object that slides; "ball" for a solid ball, sphere or marble that rolls; \
+"hollow_ball", "cylinder" or "ring" when the problem says so; otherwise "unspecified".
+- mass: {value, unit} (kg, g, lbm, slug) or null.
+- angle: the slope's angle from the horizontal, {value, unit} (deg, rad) or null.
+- mu_s, mu_k: the coefficients of static and kinetic friction, as plain numbers, or null if not given.
+- frictionless: true only if the problem says frictionless or smooth.
+- slope_length: the distance along the slope, {value, unit} (m, cm, mm, km, ft, in) or null.
+- initial_speed: a starting speed along the slope, {value, unit} (m/s, cm/s, km/h, ft/s, mph) or null. \
+"from rest" means null.
+- initial_direction: "up" if it is pushed or launched up the slope, "down" if down it, else "unspecified".""",
+    reader_examples=(
+        (
+            "A 12 kg crate sits on a ramp inclined at 15 degrees. The coefficient of static friction is 0.35 and of kinetic "
+            "friction 0.25. Will the crate slip?",
+            InclineSpec(body="block", mass={"value": 12, "unit": "kg"}, angle={"value": 15, "unit": "deg"}, mu_s=0.35, mu_k=0.25),
+        ),
+        (
+            "A solid sphere is released from rest at the top of a 2 m long ramp tilted at 0.3 rad. Find its speed at the bottom.",
+            InclineSpec(body="ball", angle={"value": 0.3, "unit": "rad"}, slope_length={"value": 2, "unit": "m"}),
+        ),
+    ),
 )

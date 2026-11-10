@@ -68,7 +68,7 @@ def to_si_time(q: HasValueUnit) -> float:
 
 # --- Quantities written in problem text ---------------------------------------
 
-Dimension = Literal["length", "speed", "acceleration"]
+Dimension = Literal["length", "speed", "acceleration", "mass", "force", "angle", "force_per_length", "time"]
 
 # How units are written in problems -> (dimension, factor to SI)
 _TEXT_UNITS: dict[str, tuple[Dimension, float]] = {
@@ -85,7 +85,24 @@ _TEXT_UNITS: dict[str, tuple[Dimension, float]] = {
     "millimeters": ("length", 0.001), "millimetres": ("length", 0.001),
     "feet": ("length", 0.3048), "foot": ("length", 0.3048),
     "inches": ("length", 0.0254), "inch": ("length", 0.0254),
+    "kilometers": ("length", 1000.0), "kilometres": ("length", 1000.0),
+    # keys are lower case: matching ignores case
+    "kg": ("mass", 1.0), "kilograms": ("mass", 1.0), "kilogram": ("mass", 1.0),
+    "g": ("mass", 0.001), "grams": ("mass", 0.001), "gram": ("mass", 0.001),
+    "lbm": ("mass", 0.45359237), "slug": ("mass", 14.593903), "slugs": ("mass", 14.593903),
+    "n": ("force", 1.0), "newtons": ("force", 1.0), "newton": ("force", 1.0),
+    "kn": ("force", 1000.0), "kilonewtons": ("force", 1000.0),
+    "lb": ("force", 4.4482216152605), "lbs": ("force", 4.4482216152605), "lbf": ("force", 4.4482216152605),
+    "pounds": ("force", 4.4482216152605), "pound": ("force", 4.4482216152605),
+    "kip": ("force", 4448.2216152605), "kips": ("force", 4448.2216152605),
+    "°": ("angle", 1.0), "deg": ("angle", 1.0), "degrees": ("angle", 1.0), "degree": ("angle", 1.0),
+    "rad": ("angle", 180.0 / 3.141592653589793), "radians": ("angle", 180.0 / 3.141592653589793),
+    "n/m": ("force_per_length", 1.0), "kn/m": ("force_per_length", 1000.0),
+    "lb/ft": ("force_per_length", 14.593903), "lb/in": ("force_per_length", 175.12683),
+    "s": ("time", 1.0), "sec": ("time", 1.0), "seconds": ("time", 1.0), "second": ("time", 1.0),
+    "ms": ("time", 0.001), "min": ("time", 60.0), "minutes": ("time", 60.0),
 }
+assert all(k == k.lower() for k in _TEXT_UNITS), "text unit keys must be lower case"
 # Longest first so "m/s^2" wins over "m/s" and "mm" over "m".
 _UNIT_ALTERNATIVES = "|".join(re.escape(u) for u in sorted(_TEXT_UNITS, key=len, reverse=True))
 _QUANTITY = re.compile(rf"(\d+(?:\.\d+)?)\s*(?:({_UNIT_ALTERNATIVES})(?![A-Za-z0-9/^²]))?", re.IGNORECASE)
