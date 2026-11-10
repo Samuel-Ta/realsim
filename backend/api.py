@@ -23,6 +23,7 @@ from calibration import Calibration, origin_below_edge, rotate_points
 from families import registry
 from camera import SideOnView, estimate_tilt
 from schemas import (
+    QA,
     BallSuggestion,
     BuddyAnswer,
     BuddyRequest,
@@ -627,6 +628,30 @@ def read_and_solve(req: ProblemRequest) -> dict:
         "dropped": read.dropped,
         "scene": scene.model_dump(mode="json"),
     }
+
+
+
+class LessonAskRequest(BaseModel):
+    family: str
+    params: dict = PydField(default_factory=dict)
+    question: str = PydField(min_length=1, max_length=500)
+    history: list[QA] = PydField(default_factory=list)
+
+
+@app.post("/api/lesson/ask")
+def lesson_ask(req: LessonAskRequest) -> dict:
+    """Buddy answers with a lesson the AI chose, checked by RealSim; the code's own lesson if the AI can't."""
+    from teaching.ask import to_lesson
+
+    fam = _family(req.family)
+    scene = fam.solve(_params(fam, req.params))
+    try:
+        script = llm.lesson_answer(scene, req.question, req.history)
+    except llm.LLMError:
+        lead = {"id": "q0", "type": "say", "say": "I can't answer that with the AI right now, so here's the full explanation.", "clock": "lesson", "duration": 1.0}
+        return {"lesson": [lead, *scene.educational.lesson], "guards": [], "source": "code_ai_unavailable"}
+    lesson, guards = to_lesson(script, scene, req.question)
+    return {"lesson": lesson, "guards": guards, "source": "ai"}
 
 
 # The built frontend, if present (deployment: one service serves app and API).

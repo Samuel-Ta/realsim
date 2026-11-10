@@ -3,7 +3,9 @@
 // fire when playback passes their moment, so pausing or scrubbing never desynchronises them.
 // Actions can only reveal, focus, play, freeze or narrate; numbers come from the scene graph.
 
-import { useEffect, useImperativeHandle, useRef, useState, type Dispatch, type Ref, type SetStateAction } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Dispatch, type PointerEvent, type Ref, type SetStateAction } from 'react'
+import { askLesson } from '../api'
+import type { QA } from '../types'
 import type { Prediction, SceneGraph } from '../scene/SceneGraph'
 import { LessonError, validateLesson, type EducationalAction } from '../teaching/actions'
 import { hush, speak } from '../teaching/speech'
@@ -17,6 +19,8 @@ export interface LessonHandle {
 interface Props {
   ref?: Ref<LessonHandle>
   scene: SceneGraph
+  family: string
+  params: Record<string, number | string>
   clock: Clock
   setView: Dispatch<SetStateAction<ViewState>>
   setCamera: Dispatch<SetStateAction<CameraCommand | null>>
@@ -25,7 +29,29 @@ interface Props {
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
+// Minimal browser speech-recognition types; not every browser has it.
+interface Recognition {
+  lang: string
+  interimResults: boolean
+  onresult: ((e: { results: { [i: number]: { [i: number]: { transcript: string } } } }) => void) | null
+  onerror: ((e: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+type RecognitionCtor = new () => Recognition
+function speechCtor(): RecognitionCtor | null {
+  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+}
+
+export function LessonPlayer({ ref, scene, family, params, clock, setView, setCamera, llmStatus }: Props) {
+  const [question, setQuestion] = useState('')
+  const [thinking, setThinking] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [source, setSource] = useState<{ ai: boolean; guards: string[] } | null>(null)
+  const [history, setHistory] = useState<QA[]>([])
+  const recognition = useRef<Recognition | null>(null)
   const [caption, setCaption] = useState('')
   const [running, setRunning] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -136,14 +162,15 @@ export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
       }
     })
 
-  const start = async () => {
+  const start = async (raw: Record<string, unknown>[] = scene.educational.lesson, withPrediction = true) => {
     stop()
     const mine = ++token.current
     setError(null)
     setGuess(null)
+    if (withPrediction) setSource(null)
     let actions: EducationalAction[]
     try {
-      actions = validateLesson(scene.educational.lesson, scene)
+      actions = validateLesson(raw, scene)
     } catch (e) {
       setError(e instanceof LessonError ? `This lesson was rejected: ${e.message}` : String(e))
       return
@@ -160,7 +187,7 @@ export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
       if (time === undefined) continue
       unsubs.current.push(clock.onPass(time, () => void (mine === token.current && apply(a, mine))))
     }
-    const prediction = scene.educational.predictions[0]
+    const prediction = withPrediction ? scene.educational.predictions[0] : undefined
     for (let i = 0; i < ordered.length; i++) {
       if (mine !== token.current) return
       const a = ordered[i]
@@ -186,6 +213,49 @@ export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
   const guessRef = useRef(guess)
   guessRef.current = guess
 
+  const ask = async (text: string) => {
+    const q = text.trim()
+    if (!q) return
+    stop()
+    setThinking(true)
+    setQuestion('')
+    setCaption('Thinking…')
+    try {
+      const answer = await askLesson(family, params, q, history)
+      setSource({ ai: answer.source === 'ai', guards: answer.guards })
+      setHistory((h) => [...h, { question: q, answer: answer.lesson.map((a) => String(a.say ?? '')).filter(Boolean).join(' ') }].slice(-4))
+      setThinking(false)
+      await start(answer.lesson, false)
+    } catch (e) {
+      setThinking(false)
+      setCaption('')
+      setError((e as Error).message)
+    }
+  }
+
+  const Speech = typeof window !== 'undefined' ? speechCtor() : null
+  const micDown = (e: PointerEvent) => {
+    e.preventDefault()
+    if (!Speech) return
+    const rec = new Speech()
+    rec.lang = 'en-US'
+    rec.interimResults = false
+    rec.onresult = (ev) => {
+      const said = ev.results[0][0].transcript
+      setQuestion(said)
+      void ask(said)
+    }
+    rec.onerror = (ev) => {
+      setListening(false)
+      if (ev.error !== 'no-speech' && ev.error !== 'aborted') setError(`The microphone didn't work (${ev.error}). You can type instead.`)
+    }
+    rec.onend = () => setListening(false)
+    recognition.current = rec
+    setListening(true)
+    rec.start()
+  }
+  const micUp = () => recognition.current?.stop()
+
   return (
     <div className="lesson">
       <div className="lesson-bar">
@@ -194,7 +264,7 @@ export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
             ■ Stop
           </button>
         ) : (
-          <button type="button" className="primary" onClick={start}>
+          <button type="button" className="primary" onClick={() => void start()}>
             ▶ Teach me this
           </button>
         )}
@@ -234,9 +304,48 @@ export function LessonPlayer({ ref, scene, clock, setView, setCamera }: Props) {
           {guess.choice === guess.prediction.answer ? 'right.' : `it was “${guess.prediction.choices.find((c) => c.id === guess.prediction.answer)?.label}”.`}
         </p>
       )}
+      <form
+        className="lesson-ask"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void ask(question)
+        }}
+      >
+        {Speech && (
+          <button
+            type="button"
+            className={`mic ${listening ? 'on' : ''}`}
+            aria-label="Hold to ask out loud"
+            title="Hold to ask out loud"
+            disabled={!!llmStatus || thinking}
+            onPointerDown={micDown}
+            onPointerUp={micUp}
+            onPointerLeave={micUp}
+          >
+            🎤
+          </button>
+        )}
+        <input
+          aria-label="Ask Buddy about this problem"
+          placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local AI can take ~20 s)' : 'Ask Buddy: why does it slide?'}
+          value={question}
+          maxLength={500}
+          disabled={thinking}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <button type="submit" disabled={!question.trim() || thinking || !!llmStatus}>
+          Ask
+        </button>
+      </form>
       <p className="lesson-caption" aria-live="polite">
         {caption}
       </p>
+      {source && (
+        <p className="small muted lesson-source">
+          {source.ai ? 'Written by AI, checked by RealSim.' : 'The AI was unavailable, so this is RealSim’s own explanation.'}
+          {source.guards.length > 0 && ` RealSim's checks: ${source.guards.join(' ')}`}
+        </p>
+      )}
       {error && <p className="error small">{error}</p>}
     </div>
   )

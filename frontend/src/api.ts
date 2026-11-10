@@ -123,3 +123,12 @@ export const solveFamily = (
 ) => request<SolveResponse>('/api/solve', { method: 'POST', body: JSON.stringify({ family, params, version, previous }), signal })
 
 export const readProblem = (text: string) => request<ProblemResponse>('/api/problem', { method: 'POST', body: JSON.stringify({ text }) })
+
+export interface LessonAnswer {
+  lesson: Record<string, unknown>[]
+  guards: string[]
+  source: 'ai' | 'code_ai_unavailable'
+}
+
+export const askLesson = (family: string, params: Record<string, number | string>, question: string, history: QA[]) =>
+  request<LessonAnswer>('/api/lesson/ask', { method: 'POST', body: JSON.stringify({ family, params, question, history }) })

@@ -200,6 +200,8 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
             <LessonPlayer
               ref={lesson}
               scene={scene}
+              family={family}
+              params={solvedParams.current ?? params ?? {}}
               clock={clock}
               setView={setView}
               setCamera={setCamera}

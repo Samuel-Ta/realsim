@@ -259,7 +259,7 @@ export function Stage({ scene, ghost, clock, view, camera, cameraDriving, onUser
             flipflops={2}
           />
           <color attach="background" args={[BACKGROUND]} />
-          <fog attach="fog" args={[BACKGROUND, size * 4, size * 12]} />
+          <fog attach="fog" args={[BACKGROUND, size * 2.5, size * 7]} />
           <TimelineDriver scene={scene} ghost={ghost} clock={clock} poses={poses} ghostPoses={ghostPoses} />
           <Lighting size={size} centre={centre} quality={quality} />
           {quality !== 'low' ? (

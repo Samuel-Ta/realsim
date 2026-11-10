@@ -75,6 +75,8 @@ class Family:
     compare: Callable[[BaseModel, SceneGraph, BaseModel, SceneGraph], dict[str, Any]]
     reader_guide: str = ""  # what each field of `spec` means, for the problem reader
     reader_examples: tuple[tuple[str, BaseModel], ...] = ()  # worked examples: (problem, spec)
+    # checks of non-numeric claims against the text: (spec, text) -> (spec, names cleared)
+    reader_check: Callable[[BaseModel, str], tuple[BaseModel, list[str]]] | None = None
 
 
 def fmt(v: float, digits: int = 3) -> str:

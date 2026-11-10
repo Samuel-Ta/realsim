@@ -293,6 +293,9 @@ def read_problem(text: str) -> ProblemRead:
     ]
     spec = _structured(READER_EXTRACT_PROMPT + fam.reader_guide, "", [*worked, {"role": "user", "content": text}], fam.spec, "problem reader")
     spec, dropped = ground_spec(spec, text)
+    if fam.reader_check:
+        spec, cleared = fam.reader_check(spec, text)
+        dropped = sorted({*dropped, *cleared})
     return ProblemRead(fam.name, choice.reason, spec, dropped)
 
 
@@ -333,6 +336,56 @@ def ground_spec(spec: BaseModel, text: str) -> tuple[BaseModel, list[str]]:
         if not ok:
             updates[name] = None
     return (spec.model_copy(update=updates) if updates else spec), sorted(updates)
+
+
+
+# --- Buddy in the 3D lab: a question answered with a lesson -----------------------
+
+LESSON_SYSTEM_PROMPT = """You are Buddy in RealSim, a 3D physics lab. Code solved the problem; the solution is JSON: \
+inputs and results (with ids and values), the regime (what happens and why), the forces, contacts, worked steps \
+and events. Answer the student's question as a short lesson: at most 6 steps, each one short spoken sentence plus \
+one thing to show, so the picture matches the words:
+- focus: look at something (target: "body" or a force id)
+- grow_force: draw a force (target: a force id)
+- decompose: split a force along the slope (target: a force id, usually "W")
+- highlight_contact: light up the contact (target: a contact id)
+- play_motion: play the motion (only if has_motion)
+- show_equation: show a worked step (target: a step id)
+- show_answer: show a result (target: a result id)
+- say: nothing new to show
+Rules: use only this solution. Quote numbers only as they appear in it. Speak as if to a friend: no symbols lists, \
+say "newtons" and "metres per second squared". Only talk about this problem's physics; for anything else, say in one \
+step that you can only help with this problem. Answer as JSON: {"steps": [{"say", "action", "target"}]}."""
+
+LESSON_EXAMPLE = (
+    "Why does it slide?",
+    {"steps": [
+        {"say": "Let's look at the block and the forces on it.", "action": "focus", "target": "body"},
+        {"say": "Gravity pulls it straight down.", "action": "grow_force", "target": "W"},
+        {"say": "Part of that pull points along the slope, and part pushes into it.", "action": "decompose", "target": "W"},
+        {"say": "Friction at the contact is all that can hold it back.", "action": "highlight_contact", "target": "contact"},
+        {"say": "Here is the check: the pull along the slope against the most friction can give.", "action": "show_equation", "target": "friction"},
+    ]},
+)
+
+LESSON_MAX_TOKENS = 500
+LESSON_TIMEOUT_S = 120.0
+
+
+def lesson_answer(scene, question: str, history: list[QA]):
+    """The AI's lesson script for a question about a solved scene (validated and guarded by teaching.ask)."""
+    from teaching.ask import AskScript, evidence
+
+    messages = [
+        {"role": "user", "content": json.dumps({"solution": evidence(scene)}, ensure_ascii=False)},
+        {"role": "assistant", "content": "I have the solution. What would you like to know?"},
+        {"role": "user", "content": LESSON_EXAMPLE[0]},
+        {"role": "assistant", "content": json.dumps(LESSON_EXAMPLE[1])},
+    ]
+    for qa in history:
+        messages += [{"role": "user", "content": qa.question}, {"role": "assistant", "content": qa.answer}]
+    messages.append({"role": "user", "content": question})
+    return _structured(LESSON_SYSTEM_PROMPT, "", messages, AskScript, "Buddy", max_tokens=LESSON_MAX_TOKENS, timeout_s=LESSON_TIMEOUT_S)
 
 
 # --- Investigator -------------------------------------------------------------

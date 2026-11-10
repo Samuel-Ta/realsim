@@ -226,6 +226,30 @@
 .lesson-steps span.on {
   background: var(--accent);
 }
+.lesson-ask {
+  display: flex;
+  gap: 6px;
+}
+.lesson-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.lesson-ask .mic {
+  touch-action: none;
+  user-select: none;
+}
+.lesson-ask .mic.on {
+  background: var(--error);
+  border-color: var(--error);
+}
+.lesson-source {
+  margin: 0;
+}
 .lesson-caption {
   min-height: 2.6em;
   margin: 0;

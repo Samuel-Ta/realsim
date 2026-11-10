@@ -97,3 +97,14 @@ def test_reader_errors_become_clear_http_errors(monkeypatch):
     monkeypatch.setattr(llm, "_structured", down)
     r = client.post("/api/problem", json={"text": TEXT})
     assert r.status_code == 503 and "Ollama" in r.json()["detail"]
+
+
+def test_frictionless_needs_the_word(monkeypatch):
+    claims = InclineSpec(body="ball", angle={"value": 20, "unit": "deg"}, frictionless=True)
+    fake_llm(monkeypatch, spec=claims)
+    out = client.post("/api/problem", json={"text": "A solid ball rolls from rest down a 20° slope."}).json()
+    assert "frictionless" in out["dropped"] and out["params"]["mu_s"] > 0
+    assert out["scene"]["educational"]["regime"]["name"] == "rolling without slipping"
+    fake_llm(monkeypatch, spec=claims)
+    out = client.post("/api/problem", json={"text": "A ball slides down a smooth 20° slope."}).json()
+    assert out["dropped"] == [] and out["params"]["mu_s"] == 0

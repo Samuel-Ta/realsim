@@ -22,6 +22,7 @@ uniform solid sphere), assumes a rigid surface and no applied torque; it needs
 """
 
 import math
+import re
 from typing import Literal
 
 import numpy as np
@@ -626,6 +627,16 @@ def from_spec(spec: InclineSpec) -> tuple[InclineParams, list[str], list[str]]:
     return params, from_problem, assumed
 
 
+FRICTIONLESS_WORDS = re.compile(r"\b(frictionless|smooth|no friction|without friction|negligible friction|ignore friction)\b", re.I)
+
+
+def check_text(spec: InclineSpec, text: str) -> tuple[InclineSpec, list[str]]:
+    """Frictionless only if the problem says so: a yes/no claim can't be checked like a number."""
+    if spec.frictionless and not FRICTIONLESS_WORDS.search(text):
+        return spec.model_copy(update={"frictionless": False}), ["frictionless"]
+    return spec, []
+
+
 FAMILY = Family(
     name="incline",
     title="Incline",
@@ -649,6 +660,7 @@ FAMILY = Family(
         InputField("slope_length_m", "Slope length L", "m", 0.5, 20, 0.1),
     ),
     compare=compare,
+    reader_check=check_text,
     reader_guide="""Fields:
 - body: "block" for a block, box, crate, sled or any object that slides; "ball" for a solid ball, sphere or marble that rolls; \
 "hollow_ball", "cylinder" or "ring" when the problem says so; otherwise "unspecified".

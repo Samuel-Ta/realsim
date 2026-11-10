@@ -35,7 +35,7 @@ export function Ground({ obj }: { obj: PhysicalObject }) {
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[obj.position[0], -0.0005, 0]} receiveShadow>
-        <planeGeometry args={[w * 3, d * 3]} />
+        <planeGeometry args={[Math.max(w, d) * 40, Math.max(w, d) * 40]} />
         <Material name="graphite" />
       </mesh>
       <Grid
