@@ -10,13 +10,14 @@
 3. **Compare** — the backend tracks the ball in every frame, calibrates pixels to meters using a ruler in the shot, and overlays the measured path on the predicted one.
 4. **Investigate** — an LLM explains the gap between theory and measurement, using ONLY the measured values, their uncertainties and the experiment's known limitations.
 
-**Version 1 scope: ONE experiment only — a ball rolling off a table (horizontal projectile).** Optional ramp launch. Pendulum only if everything else is finished and polished.
+**RealSim 2 (from 11 Nov, branch `realsim2`; plan: `~/.claude/plans/read-claude-md-set-up-velvet-ocean.md`):** the main experience needs no video. A student types any statics or dynamics problem; a two-stage reader picks a problem family and reads its values (checked against the text); the physics engine solves it; a 3D lab shows it and Buddy teaches it. Three engines, never mixed: **physics** (`backend/mechanics`, `backend/simulation`, `backend/families`) owns every number; **visualization** (`frontend/src/three`) only draws the scene graph; **teaching** (`backend/teaching`, `frontend/src/teaching`) only chooses declarative actions, validated in code. The incline is the reference family; others (cables, beam, pulley, pendulum, projectile) reuse it. The video comparison above stays as an optional section for projectiles.
 
 ## Non-negotiable rules
 - **Physics is deterministic code, never the LLM.** Trajectories, tracking, fitting, g, v0 and uncertainties are computed with equations and NumPy/SciPy. The LLM only (a) parses problems into parameters and (b) explains results.
 - **Simulation and measurement are independent modules.** The model never adjusts measurements; measurements never tune the model. They meet only in the comparison step. Any prediction that uses a *measured* input must be labeled as such in the UI.
 - **Uncertainty must be computed, never assumed.** Combine: calibration error (ruler pixel length ± reading error, propagated), fit error (`scipy.optimize.curve_fit` covariance), and trial-to-trial spread (repeat runs). If data cannot support a tight uncertainty, say so.
 - **The AI investigator must not invent causes.** Give it measured values, uncertainties and setup limitations; it ranks plausible causes and suggests the next trial. Prompt must forbid stating a cause as fact without evidence.
+- **Number provenance (RealSim 2):** every number on screen is an input (validated Spec), a physics result (the Solution) or a visual value (display scale), never something the renderer or the LLM computed. Lessons reference ids; they can't carry values.
 - **The LLM provider sits behind one module** (`backend/llm.py`) so it can be swapped if the hackathon rules require a specific model/API. Keys come from `.env`, never committed.
 
 ## Physics reference
