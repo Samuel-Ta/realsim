@@ -24,6 +24,7 @@ from families.incline import FAMILY, InclineParams, InclineSpec, Model, from_spe
 from mechanics.math.vectors import vec
 from mechanics.statics.equilibrium import Body, free_component, push, solve_equilibrium
 from mechanics.forces.force import weight
+from simulation.scene import SCHEMA_VERSION
 from simulation.timeline import run
 from teaching.actions import LessonError, validate_lesson
 
@@ -157,7 +158,7 @@ def test_from_spec_marks_what_came_from_the_problem():
 def test_scene_graph_round_trips_and_keeps_layers_apart():
     s = solve(InclineParams())
     again = type(s).model_validate_json(s.model_dump_json())
-    assert again == s and s.schema_version == "1.0"
+    assert again == s and s.schema_version == SCHEMA_VERSION
     # display sizes live in the visual layer only; physical magnitudes are untouched by them
     phys = {f.id: f.magnitude for f in s.physical.forces}
     for d in s.visual.forces:

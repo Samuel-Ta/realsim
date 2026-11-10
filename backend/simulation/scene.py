@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 Vec3 = tuple[float, float, float]
 Quat4 = tuple[float, float, float, float]
@@ -136,6 +136,22 @@ class Regime(Strict):
     threshold: str = ""  # where it would change, from the solver, e.g. "slides above θ = 21.8°"
 
 
+class Component(Strict):
+    axis: Literal["x", "y", "z"]  # of the frame
+    result_id: str  # the result holding its size (the label shows that, not a number worked out by the renderer)
+    symbol: str
+
+
+class Decomposition(Strict):
+    """How a force splits along a frame's axes: drawn by VectorDecomposition, numbers from results."""
+
+    force: str
+    frame: str
+    components: list[Component]
+    angle_symbol: str = ""  # the angle marked between the force and an axis, e.g. θ
+    angle_result_id: str | None = None
+
+
 class EducationalLayer(Strict):
     inputs: list[Quantity]
     results: list[Quantity]
@@ -143,6 +159,7 @@ class EducationalLayer(Strict):
     regime: Regime
     lesson: list[dict] = Field(default_factory=list)  # EducationalAction dumps (teaching.actions), validated there
     predictions: list[dict] = Field(default_factory=list)  # prediction questions (teaching.predictions)
+    decompositions: list[Decomposition] = Field(default_factory=list)
 
 
 # --- Timeline ---------------------------------------------------------------------

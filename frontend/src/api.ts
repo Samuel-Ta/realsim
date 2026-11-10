@@ -18,6 +18,7 @@ import type {
   SimulateResponse,
   VideoInfo,
 } from './types'
+import type { FamilyInfo, ProblemResponse, SolveResponse } from './scene/SceneGraph'
 
 export class ApiError extends Error {
   status: number
@@ -108,3 +109,17 @@ export const prepareFrames = (videoId: string, first: number, last: number, stri
   request<{ frames: number }>(`/api/videos/${videoId}/frames/prepare?first=${first}&last=${last}&stride=${stride}`, { method: 'POST' })
 
 export const suggestBall = (videoId: string) => request<BallSuggestion | null>(`/api/videos/${videoId}/suggest-ball`)
+
+// --- RealSim 2: the physics engine's families ---
+
+export const getFamilies = () => request<FamilyInfo[]>('/api/families')
+
+export const solveFamily = (
+  family: string,
+  params: Record<string, number | string>,
+  version: number,
+  previous: Record<string, number | string> | null,
+  signal?: AbortSignal,
+) => request<SolveResponse>('/api/solve', { method: 'POST', body: JSON.stringify({ family, params, version, previous }), signal })
+
+export const readProblem = (text: string) => request<ProblemResponse>('/api/problem', { method: 'POST', body: JSON.stringify({ text }) })

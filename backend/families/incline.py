@@ -33,6 +33,8 @@ from mechanics.math.rotations import from_axis_angle
 from mechanics.math.vectors import EZ, vec
 from mechanics.numerical.integrators import Event
 from simulation.scene import (
+    Component,
+    Decomposition,
     ConstraintRecord,
     EducationalLayer,
     ForceRecord,
@@ -297,7 +299,7 @@ def solve(p: InclineParams) -> SceneGraph:
         forces.append(
             ForceRecord(
                 id=f"f_{name}", kind="friction", body="body", offset=contact_offset, vector=v3(f * m.d), magnitude=abs(f),
-                symbol="f_s" if static else "f_k", label="static friction" if static else "kinetic friction", regimes=[name], result_id=f"f_{name}",
+                symbol="fₛ" if static else "fₖ", label="static friction" if static else "kinetic friction", regimes=[name], result_id=f"f_{name}",
             )
         )
 
@@ -370,7 +372,7 @@ def solve(p: InclineParams) -> SceneGraph:
     run_x = L * math.cos(th)
     objects = [
         PhysicalObject(id="ground", type="ground", position=(run_x / 2, 0, 0), dimensions={"width": run_x + 2.5 * L, "depth": 1.5 * L}),
-        PhysicalObject(id="slope", type="incline", position=(0, 0, 0), dimensions={"length": L, "angle_deg": p.angle_deg, "depth": max(0.5 * L, 6 * p.size), "run": run_x, "height": H}, label="slope"),
+        PhysicalObject(id="slope", type="incline", position=(0, 0, 0), dimensions={"length": L, "angle_deg": p.angle_deg, "depth": max(0.5 * L, 6 * p.size), "run": run_x, "height": H, "lead": 0.8 * p.size}, label="slope"),
         PhysicalObject(
             id="body", type="block" if p.body == "block" else "ball", position=v3(m.centre(m.start_s)), orientation=tuple(float(x) for x in m.frame.quaternion) if p.body == "block" else (1.0, 0, 0, 0),
             dimensions={"side": p.size} if p.body == "block" else {"radius": p.size}, mass=p.mass_kg, dynamic=True, label=body_name,
@@ -396,7 +398,16 @@ def solve(p: InclineParams) -> SceneGraph:
         frames=[frame_model(m.frame, "along the slope")],
         physical=PhysicalLayer(objects=objects, forces=forces, constraints=constraints),
         visual=visual,
-        educational=EducationalLayer(inputs=inputs, results=results, steps=steps, regime=regime_model, lesson=lesson, predictions=predictions(p, regime0)),
+        educational=EducationalLayer(
+            inputs=inputs, results=results, steps=steps, regime=regime_model, lesson=lesson, predictions=predictions(p, regime0),
+            decompositions=[
+                Decomposition(
+                    force="W", frame="incline",
+                    components=[Component(axis="x", result_id="W_par", symbol="W∥ = mg·sinθ"), Component(axis="y", result_id="W_perp", symbol="W⊥ = mg·cosθ")],
+                    angle_symbol="θ", angle_result_id="angle_deg",
+                )
+            ],
+        ),
         timeline=timeline_model(tl),
         checks=check_models(checks),
     )
