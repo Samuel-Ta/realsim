@@ -126,6 +126,8 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
         setView((v) => ({ ...v, answer: a.target ?? null }))
         break
       case 'play_motion': {
+        // its line comes first ("Now watch it go"), then the motion, with event lines as it passes them
+        if (a.say) await say(a.say, mine)
         setView((v) => ({ ...v, focus: null, contact: null, decompose: null }))
         clock.setSpeed(a.params.speed ?? 0.5)
         if (clock.direction < 0) clock.reverse()
@@ -148,7 +150,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       default:
         break // say, and visuals other families add (tighten_rope, torque_arc…), handled by their components
     }
-    if (a.say) await say(a.say, mine)
+    if (a.say && a.type !== 'play_motion') await say(a.say, mine)
     else if (a.type !== 'play_motion' && a.type !== 'decompose') await wait(Math.min(ms, 1500))
   }
 
