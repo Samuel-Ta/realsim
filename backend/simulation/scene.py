@@ -1,0 +1,208 @@
+"""The scene graph: the contract between the physics, visualization and teaching engines.
+
+Three layers, never mixed:
+- physical: what exists and what acts on it, in SI units and explicit frames;
+- visual: how to draw it (geometry, material, opacity, arrow display scale);
+- educational: inputs and results with ids, worked steps, and the lesson.
+
+Display sizes never change physical values: a force record keeps its true
+vector and magnitude; how long its arrow is drawn lives in the visual layer.
+Mirrored in frontend/src/scene/SceneGraph.ts. Bump SCHEMA_VERSION on any change.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION = "1.0"
+
+Vec3 = tuple[float, float, float]
+Quat4 = tuple[float, float, float, float]
+
+ObjectType = Literal[
+    "block", "ball", "incline", "ground", "table", "cable", "anchor", "ring", "beam", "pin", "roller", "pulley", "rope", "pivot", "spring", "weight"
+]
+ForceKind = Literal["gravity", "normal", "friction", "tension", "applied", "reaction", "spring"]
+ForceStatus = Literal["unique", "bounded", "indeterminate", "unavailable"]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class FrameModel(Strict):
+    id: str
+    origin: Vec3
+    axes: tuple[Vec3, Vec3, Vec3]  # the frame's x, y, z axes in world coordinates
+    label: str = ""
+
+
+# --- Physical layer ------------------------------------------------------------
+
+
+class PhysicalObject(Strict):
+    id: str
+    type: ObjectType
+    position: Vec3  # world, m (centre, or a documented reference point for the type)
+    orientation: Quat4 = (1.0, 0.0, 0.0, 0.0)
+    dimensions: dict[str, float] = Field(default_factory=dict)  # m, or degrees for keys ending in _deg
+    mass: float | None = None
+    dynamic: bool = False  # True: its pose follows the timeline
+    label: str = ""
+
+
+class ForceRecord(Strict):
+    id: str
+    kind: ForceKind
+    body: str
+    offset: Vec3  # application point relative to the body's position (it moves with the body)
+    vector: Vec3  # N, world
+    magnitude: float
+    status: ForceStatus = "unique"
+    range: tuple[float | None, float | None] | None = None  # when not unique
+    symbol: str = ""  # W, N, f_s, T₁ ...
+    label: str = ""
+    regimes: list[str] | None = None  # shown only while the motion is in these regimes (None: always)
+    result_id: str | None = None  # the result that holds its magnitude
+
+
+class ConstraintRecord(Strict):
+    id: str
+    type: Literal["contact", "rope", "hinge", "pin", "roller", "path", "fixed"]
+    bodies: list[str]
+    point: Vec3 | None = None
+    normal: Vec3 | None = None
+    label: str = ""
+
+
+class PhysicalLayer(Strict):
+    objects: list[PhysicalObject]
+    forces: list[ForceRecord]
+    constraints: list[ConstraintRecord] = Field(default_factory=list)
+
+
+# --- Visual layer --------------------------------------------------------------
+
+
+class VisualObject(Strict):
+    id: str  # same id as the physical object
+    geometry: str
+    material: str
+    opacity: float = 1.0
+    asset: str | None = None  # a GLB model, with procedural geometry as the fallback
+
+
+class ForceDisplay(Strict):
+    force_id: str
+    length: float  # drawn length, m (display only)
+    capped: bool = False  # drawn shorter than its scale would give, with a break mark
+
+
+class VisualLayer(Strict):
+    objects: list[VisualObject]
+    forces: list[ForceDisplay]
+    newtons_per_metre: float  # the scene's single arrow scale, shown in the legend
+    bounds: tuple[Vec3, Vec3]  # scene box, for the camera
+
+
+# --- Educational layer -----------------------------------------------------------
+
+
+class Quantity(Strict):
+    id: str
+    symbol: str
+    name: str
+    value: float | None
+    unit: str
+    source: Literal["input", "result"]
+    status: ForceStatus = "unique"
+    range: tuple[float | None, float | None] | None = None
+    note: str = ""
+
+
+class Step(Strict):
+    id: str
+    title: str
+    text: str
+    equation: str = ""  # symbolic, e.g. "a = g(sinθ − μk·cosθ)"
+    substituted: str = ""  # the same with the numbers in, written by code
+    result_ids: list[str] = Field(default_factory=list)
+    show: list[str] = Field(default_factory=list)  # object / force / constraint ids it is about
+
+
+class Regime(Strict):
+    name: str  # e.g. "static hold", "kinetic sliding"
+    reason: str
+    threshold: str = ""  # where it would change, from the solver, e.g. "slides above θ = 21.8°"
+
+
+class EducationalLayer(Strict):
+    inputs: list[Quantity]
+    results: list[Quantity]
+    steps: list[Step]
+    regime: Regime
+    lesson: list[dict] = Field(default_factory=list)  # EducationalAction dumps (teaching.actions), validated there
+    predictions: list[dict] = Field(default_factory=list)  # prediction questions (teaching.predictions)
+
+
+# --- Timeline ---------------------------------------------------------------------
+
+
+class BodySample(Strict):
+    p: Vec3
+    v: Vec3
+    a: Vec3
+    q: Quat4
+    w: Vec3
+
+
+class Sample(Strict):
+    t: float
+    bodies: dict[str, BodySample]
+    energy: dict[str, float] = Field(default_factory=dict)
+
+
+class SegmentModel(Strict):
+    regime: str
+    t0: float
+    t1: float
+    samples: list[Sample]
+
+
+class EventModel(Strict):
+    id: str
+    time: float
+    type: str
+    description: str
+    bodies: list[str]
+    from_regime: str
+    to_regime: str
+    pre: Sample
+    post: Sample
+
+
+class TimelineModel(Strict):
+    segments: list[SegmentModel]
+    events: list[EventModel]
+    t_end: float
+    stop_reason: str
+
+
+class CheckModel(Strict):
+    name: str
+    ok: bool
+    value: float
+    tolerance: float
+    detail: str = ""
+
+
+class SceneGraph(Strict):
+    schema_version: str = SCHEMA_VERSION
+    family: str
+    title: str
+    frames: list[FrameModel]
+    physical: PhysicalLayer
+    visual: VisualLayer
+    educational: EducationalLayer
+    timeline: TimelineModel | None = None
+    checks: list[CheckModel] = Field(default_factory=list)

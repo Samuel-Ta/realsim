@@ -4,7 +4,7 @@ conversion happens here, deterministically."""
 import re
 from typing import Literal, Protocol
 
-LENGTH_UNITS: dict[str, float] = {"m": 1.0, "cm": 0.01, "mm": 0.001, "ft": 0.3048, "in": 0.0254}
+LENGTH_UNITS: dict[str, float] = {"m": 1.0, "cm": 0.01, "mm": 0.001, "km": 1000.0, "ft": 0.3048, "in": 0.0254}
 SPEED_UNITS: dict[str, float] = {
     "m/s": 1.0,
     "cm/s": 0.01,
@@ -13,6 +13,11 @@ SPEED_UNITS: dict[str, float] = {
     "mph": 0.44704,
 }
 ACCELERATION_UNITS: dict[str, float] = {"m/s^2": 1.0, "ft/s^2": 0.3048}
+MASS_UNITS: dict[str, float] = {"kg": 1.0, "g": 0.001, "lbm": 0.45359237, "slug": 14.593903}
+FORCE_UNITS: dict[str, float] = {"N": 1.0, "kN": 1000.0, "lb": 4.4482216152605, "kip": 4448.2216152605}  # lb: pound-force
+ANGLE_UNITS: dict[str, float] = {"deg": 1.0, "rad": 180.0 / 3.141592653589793}  # SI-side angles are kept in degrees
+FORCE_PER_LENGTH_UNITS: dict[str, float] = {"N/m": 1.0, "kN/m": 1000.0, "lb/ft": 14.593903, "lb/in": 175.12683}
+TIME_UNITS: dict[str, float] = {"s": 1.0, "ms": 0.001, "min": 60.0}
 
 
 class HasValueUnit(Protocol):
@@ -38,6 +43,27 @@ def to_si_speed(q: HasValueUnit) -> float:
 
 def to_si_acceleration(q: HasValueUnit) -> float:
     return _convert(q, ACCELERATION_UNITS, "acceleration")
+
+
+def to_si_mass(q: HasValueUnit) -> float:
+    return _convert(q, MASS_UNITS, "mass")
+
+
+def to_si_force(q: HasValueUnit) -> float:
+    return _convert(q, FORCE_UNITS, "force")
+
+
+def to_si_angle(q: HasValueUnit) -> float:
+    """Degrees (angles are the one quantity kept in degrees on the SI side, named *_deg)."""
+    return _convert(q, ANGLE_UNITS, "angle")
+
+
+def to_si_force_per_length(q: HasValueUnit) -> float:
+    return _convert(q, FORCE_PER_LENGTH_UNITS, "force per length")
+
+
+def to_si_time(q: HasValueUnit) -> float:
+    return _convert(q, TIME_UNITS, "time")
 
 
 # --- Quantities written in problem text ---------------------------------------
