@@ -239,6 +239,200 @@
   }
 }
 
+/* Animation or video, with the description beside it (below it on narrow screens) */
+.theatre-body {
+  width: 100%;
+  max-width: 1280px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.theatre-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 860px) {
+  .theatre-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.view-switch {
+  display: inline-flex;
+}
+.view-switch button {
+  border-radius: 0;
+}
+.view-switch button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.view-switch button:last-child {
+  border-radius: 0 8px 8px 0;
+  margin-left: -1px;
+}
+.theatre .view-switch button.on {
+  background: #4d9bff;
+  border-color: #4d9bff;
+  color: #06101f;
+}
+
+/* Buddy's own animation */
+.scene {
+  width: 100%;
+  line-height: 0;
+}
+.scene svg {
+  display: block;
+  margin: 0 auto;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 30% 20%, #1d2735, #121821 70%);
+}
+.s-ground {
+  fill: #1a212b;
+}
+.s-floor {
+  stroke: #7d8896;
+  stroke-width: 2;
+}
+.s-tick line {
+  stroke: #7d8896;
+  stroke-width: 1.5;
+}
+.s-tick text,
+.s-dim text {
+  fill: #a9b2bf;
+  font-size: 13px;
+}
+.s-table {
+  fill: #a47b4f;
+}
+.s-launcher {
+  fill: #6b7380;
+}
+.s-dim line {
+  stroke: #a9b2bf;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.s-ghost polyline {
+  fill: none;
+  stroke: var(--ghost);
+  stroke-width: 3;
+}
+.s-ghost circle {
+  fill: none;
+  stroke: var(--ghost);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 4;
+}
+.s-ghost text {
+  fill: var(--ghost);
+  font-size: 13px;
+  font-weight: 600;
+}
+.s-snap {
+  opacity: 0.28;
+}
+.s-mark-x {
+  stroke: var(--vx);
+  stroke-width: 3;
+}
+.s-mark-y {
+  stroke: var(--vy);
+  stroke-width: 3;
+}
+.s-edge {
+  stroke: #7d8896;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.s-dot {
+  fill: #ff9a3d;
+  opacity: 0.85;
+}
+.s-ball {
+  stroke: rgba(0, 0, 0, 0.45);
+  stroke-width: 1.5;
+}
+.s-shine {
+  fill: #fff;
+  opacity: 0.55;
+}
+.s-label {
+  fill: #f2f4f7;
+  font-size: 14px;
+  font-weight: 600;
+}
+.scene-notes {
+  flex: 0 0 300px;
+  padding: 12px 14px;
+  border: 1px solid #2b3440;
+  border-radius: 10px;
+  background: #121821;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.scene-notes h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.scene-notes p {
+  margin: 0 0 9px;
+  color: #d5dbe3;
+}
+.scene-notes b {
+  color: #f2f4f7;
+}
+.n-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.n-vx b:first-child,
+.c-vx {
+  color: var(--vx) !important;
+}
+.n-vy b:first-child,
+.c-vy {
+  color: var(--vy) !important;
+}
+.n-g b:first-child {
+  color: var(--gravity) !important;
+}
+.n-ghost b:first-child {
+  color: var(--ghost) !important;
+}
+.n-eq {
+  display: block;
+  margin-top: 3px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.82rem;
+  color: #a9b2bf;
+  font-variant-numeric: tabular-nums;
+}
+.n-key {
+  color: #a9b2bf !important;
+}
+.k-ball,
+.k-dot {
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 50%;
+}
+.k-ball {
+  width: 11px;
+  height: 11px;
+  background: #ccc;
+}
+.k-dot {
+  width: 6px;
+  height: 6px;
+  background: #ff9a3d;
+}
+
 /* Marking: a pulsing ring that points at the ball */
 .mark-frame .suggest circle {
   fill: none;

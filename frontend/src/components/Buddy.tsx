@@ -3,11 +3,14 @@ import { buddyAsk, buddyTour, frameUrl, prepareFrames } from '../api'
 import { withSigma } from '../format'
 import type { BuddyAnswer, BuddyStep, CompareRequest, CompareResponse, QA, SimulateResponse, Trial } from '../types'
 import { measuredMotion } from '../motion'
+import { NO_LAYERS, type Layers } from '../buddyLayers'
+import { SceneNotes, SceneStage } from './BuddyScene'
 import './Buddy.css'
 
-// RealSim Buddy: explanations made of speech and drawing, on the student's own
-// video. The script only chooses and orders the drawings below; every position
-// comes from the fit, mapped onto the footage by its metres-to-pixels matrix.
+// RealSim Buddy: explanations made of speech and drawing, either as its own
+// animation of the throw or on the student's own video. The script only chooses
+// and orders the drawings; every position comes from the fit, and on the video
+// it is mapped onto the footage by the fit's metres-to-pixels matrix.
 
 interface Props {
   trials: Trial[]
@@ -17,14 +20,6 @@ interface Props {
   llmStatus: string | null
 }
 
-interface Layers {
-  velocity: boolean
-  gravity: boolean
-  ghost: boolean
-  panel: { kind: 'row' | 'check'; id: string } | null
-}
-
-const NO_LAYERS: Layers = { velocity: false, gravity: false, ghost: false, panel: null }
 const MAX_FRAMES = 90 // preloaded frames per replay
 const SLOW = 0.25 // replay speed
 
@@ -65,6 +60,8 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
   const [error, setError] = useState<string | null>(null)
   const [listening, setListening] = useState(false)
   const [history, setHistory] = useState<QA[]>([])
+  const [view, setView] = useState<'animation' | 'video'>('animation')
+  const framesFor = useRef<string | null>(null) // the video whose frames are loaded
   const run = useRef(0) // the current performance; a new one or Stop makes the old one give up
   const mutedRef = useRef(false)
   const recognition = useRef<Recognition | null>(null)
@@ -113,6 +110,8 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
 
   // Fetch the flight's frames once, so the replay is smooth.
   const prepare = async (t: Trial, token: number) => {
+    if (framesFor.current === t.videoId) return true
+    setLoading('Getting your video ready…')
     const fit = t.m.fit!
     const first = Math.max(0, fit.frames_used[0] - 6)
     const last = Math.min(t.m.t.length - 1, fit.frames_used.at(-1)! + 8)
@@ -137,6 +136,7 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
     }
     setFrames(next)
     setFrameIds(ids)
+    framesFor.current = t.videoId
     return true
   }
 
@@ -183,10 +183,11 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
           setLayers((l) => ({ ...l, panel: null }))
           const from = -0.05
           const seconds = (motion.tLand - from) / SLOW
-          const start = performance.now()
+          let start = -1 // the first frame's time
           await new Promise<void>((resolve) => {
             const tick = (now: number) => {
               if (token !== run.current) return resolve()
+              if (start < 0) start = now
               const elapsed = (now - start) / 1000
               if (elapsed >= seconds) {
                 setTau(motion.tLand)
@@ -220,10 +221,19 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
       setOpen(true)
       setLayers(NO_LAYERS)
       setCaption('')
-      setLoading('Getting your video ready…')
-      const ready = await prepare(trial, token)
-      if (!ready || token !== run.current) return
-      setLoading(null)
+      // The animation needs no frames, so they load in the background, ready for "Your video".
+      const framesReady = prepare(trial, token).then(
+        (ok) => {
+          if (ok && token === run.current) setLoading(null)
+          return ok
+        },
+        (e: Error) => {
+          if (token === run.current) setLoading(`Couldn't load your video: ${e.message}`)
+          return false
+        },
+      )
+      if (view === 'video' && !(await framesReady)) return
+      if (token !== run.current) return
       if (keepHistoryFor) {
         setHistory((h) => [...h, { question: keepHistoryFor, answer: answer.steps.map((s) => s.say).join(' ') }].slice(-4))
       }
@@ -280,6 +290,7 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
   const micUp = () => recognition.current?.stop()
 
   if (!trial || !request) return null
+  const motion = measuredMotion(trial.m.fit!)
 
   return (
     <>
@@ -332,6 +343,18 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
               {source?.source === 'ai' ? 'Written by AI, checked by RealSim' : 'Written by RealSim, from your measurement'} · Trial {trial.n}
             </span>
             <span className="theatre-actions">
+              <span className="view-switch" role="group" aria-label="Show the explanation as">
+                {(
+                  [
+                    ['animation', 'Animation'],
+                    ['video', 'Your video'],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button key={v} type="button" className={view === v ? 'on' : undefined} aria-pressed={view === v} onClick={() => setView(v)}>
+                    {label}
+                  </button>
+                ))}
+              </span>
               <button
                 type="button"
                 onClick={() => {
@@ -347,16 +370,23 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
               </button>
             </span>
           </div>
-          {loading ? (
-            <p className="theatre-loading">{loading}</p>
-          ) : (
-            <Stage trial={trial} frames={frames} frameIds={frameIds} tau={tau} layers={layers} sim={sim} />
-          )}
-          {layers.panel && comparison && <EvidencePanel comparison={comparison} panel={layers.panel} />}
+          <div className="theatre-body">
+            <div className="theatre-main">
+              {view === 'animation' ? (
+                <SceneStage trial={trial} motion={motion} tau={tau} layers={layers} sim={sim} />
+              ) : loading || !frameIds.length ? (
+                <p className="theatre-loading">{loading ?? 'Getting your video ready…'}</p>
+              ) : (
+                <Stage trial={trial} frames={frames} frameIds={frameIds} tau={tau} layers={layers} sim={sim} />
+              )}
+              {layers.panel && comparison && <EvidencePanel comparison={comparison} panel={layers.panel} />}
+            </div>
+            <SceneNotes fit={trial.m.fit!} motion={motion} tau={tau} layers={layers} sim={sim} />
+          </div>
           <p className="theatre-caption" aria-live="polite">
-            {caption || (loading ? '' : 'That was it. Ask me anything else below, or close this.')}
+            {caption || (progress[1] > 0 && progress[0] === progress[1] ? 'That was it. Ask me anything else below, or close this.' : '')}
           </p>
-          {progress[1] > 0 && !loading && (
+          {progress[1] > 0 && (
             <div className="theatre-steps" aria-hidden>
               {Array.from({ length: progress[1] }, (_, i) => (
                 <span key={i} className={i < progress[0] ? 'on' : undefined} />
