@@ -1,0 +1,432 @@
+# RealSim physics curriculum. Format: see curriculum/model.py.
+# Levels: S school (GCSE/IGCSE/A-level/CBSE/AP), U undergraduate, A advanced.
+
+== tools | Mathematical Tools for Physics | Foundations | Units, vectors and the mathematics every chapter uses.
+-- units | Units and Dimensions
+* si_units | SI units and prefixes | S | base and derived units; prefixes; unit conversion
+* dimensional_analysis | Dimensional analysis | S | dimensions; homogeneity of equations; deriving relations from dimensions
+* significant_figures | Significant figures and orders of magnitude | S | significant figures; scientific notation; estimation
+-- vectors | Vectors
+* vector_basics | Scalars and vectors | S | magnitude and direction; components; resolving vectors | arrows that resolve into components as you rotate them
+* vector_algebra | Vector algebra | S | addition; subtraction; dot product; cross product
+-- calculus | Calculus for Physics
+* derivatives | Rates of change | S | gradient; derivative; rate of change
+* integrals | Areas and accumulation | S | integral; area under a graph
+* differential_equations | Differential equations | U | first-order ODEs; second-order ODEs; exponential and oscillatory solutions
+-- methods | Mathematical Methods
+* linear_algebra | Linear algebra | U | matrices; eigenvalues; linear systems
+* fourier | Fourier analysis | U | Fourier series; Fourier transform; spectra | build a waveform from harmonics
+* complex_numbers | Complex numbers in physics | U | phasors; Euler's formula
+* vector_calculus | Vector calculus | U | gradient; divergence; curl; Gauss and Stokes theorems
+* special_functions | Special functions and PDEs | A | Legendre polynomials; Bessel functions; separation of variables
+
+== mechanics | Classical Mechanics | Mechanics | Motion, forces and Newton's laws.
+-- kinematics | Kinematics
+* motion_1d | Motion in one dimension | S | distance and displacement; speed and velocity; acceleration; motion graphs | a cart with live position, velocity and acceleration graphs
+* suvat | Constant acceleration (SUVAT) | S | equations of motion; free fall; braking distance | a ball in free fall with its v–t graph
+* projectiles | Projectile motion | S | horizontal and vertical components; range; maximum height; time of flight | a launched ball with its trajectory and components
+* relative_motion | Relative motion | S | relative velocity; frames of reference | two trains, seen from either one
+* motion_2d | Motion in two and three dimensions | U | position vectors; velocity and acceleration vectors
+-- newtons_laws | Newton's Laws
+* first_law | Inertia and Newton's first law | S | inertia; balanced forces; equilibrium
+* second_law | Newton's second law | S | F = ma; net force; mass and acceleration | push a block and watch the acceleration change
+* third_law | Newton's third law | S | action and reaction pairs
+* free_body | Free-body diagrams | S | identifying forces; weight; normal force; tension | build a free-body diagram for any object
+* connected_bodies | Connected bodies and pulleys | S | Atwood machine; tension; blocks on tables | a pulley system with two masses
+-- forces | Forces in Practice
+* weight | Weight and gravitational field strength | S | mass vs weight; g on other planets
+* friction | Friction | S | static friction; kinetic friction; coefficient of friction | a block on a slope that holds or slides
+* inclines | Inclined planes | S | resolving weight; slopes with friction | the incline lab
+* springs | Springs and Hooke's law | S | spring constant; elastic limit; springs in series and parallel | stretch a spring and plot force against extension
+* drag | Air resistance and terminal velocity | S | drag; terminal velocity; why heavy objects don't always fall faster | the vacuum tube and the air
+-- circular | Circular Motion
+* uniform_circular | Uniform circular motion | S | angular velocity; centripetal acceleration; period | a ball on a string with its velocity and acceleration arrows
+* centripetal_force | Centripetal force | S | banked curves; loops; cars on bends | a car on a banked track
+* vertical_circle | Motion in a vertical circle | S | minimum speed at the top; tension variation
+-- analytical | Analytical Mechanics
+* lagrangian | Lagrangian mechanics | U | generalized coordinates; Euler–Lagrange equations; constraints
+* hamiltonian | Hamiltonian mechanics | A | phase space; Hamilton's equations; canonical transformations | phase-space trajectories of a pendulum
+* noninertial | Non-inertial frames | U | fictitious forces; Coriolis force; centrifugal force | a ball thrown on a rotating platform
+* chaos | Nonlinear dynamics and chaos | A | double pendulum; sensitivity to initial conditions; attractors | two double pendulums that drift apart
+
+== gravitation | Gravitation | Mechanics | Gravity from falling apples to orbits.
+-- universal | Universal Gravitation
+* newton_gravity | Newton's law of gravitation | S | inverse-square law; gravitational constant
+* g_field | Gravitational field strength | S | field of a planet; g with height | field lines around a planet
+* g_potential | Gravitational potential and energy | S | potential; potential energy; escape speed
+-- orbits | Orbits
+* orbital_motion | Circular orbits | S | orbital speed; period; satellites; geostationary orbit | a satellite you can boost into a new orbit
+* kepler | Kepler's laws | S | ellipses; equal areas; T² ∝ a³ | an elliptical orbit sweeping equal areas
+* escape | Escape velocity and black holes | S | escape speed; Schwarzschild radius
+* tides | Tides and tidal forces | U | differential gravity; Roche limit
+-- advanced_gravity | Advanced Gravitation
+* two_body | Two-body problem | U | reduced mass; centre of mass orbits
+* orbital_mechanics | Orbital mechanics | U | Hohmann transfers; orbital energy | plan a transfer between two orbits
+
+== energy | Work, Energy and Power | Mechanics | Energy stores, transfers and conservation.
+-- work | Work
+* work_done | Work done by a force | S | work; force at an angle; work by a variable force
+* work_energy | Work–energy theorem | S | net work; change in kinetic energy
+-- energy_forms | Energy
+* kinetic | Kinetic energy | S | ½mv²; dependence on speed
+* potential | Gravitational potential energy | S | mgh; reference level
+* elastic | Elastic potential energy | S | ½kx²; energy in springs
+* conservation | Conservation of energy | S | energy transfers; roller coasters; losses to friction | a roller coaster with live energy bars
+-- power | Power and Efficiency
+* power_def | Power | S | rate of doing work; power and velocity
+* efficiency | Efficiency | S | useful output; Sankey diagrams
+
+== momentum | Momentum and Collisions | Mechanics | Momentum, impulse and conservation.
+-- momentum_basics | Momentum
+* linear_momentum | Linear momentum | S | p = mv; momentum as a vector
+* impulse | Impulse | S | force–time graphs; impulse–momentum theorem; crumple zones | a collision with its force–time graph
+-- collisions | Collisions
+* conservation_momentum | Conservation of momentum | S | closed systems; explosions; recoil | two carts that collide or push apart
+* elastic_inelastic | Elastic and inelastic collisions | S | kinetic energy in collisions; coefficient of restitution | change the restitution and compare
+* collisions_2d | Collisions in two dimensions | U | oblique collisions; scattering angles
+-- systems | Systems of Particles
+* centre_of_mass | Centre of mass | S | centre of mass; motion of the centre of mass
+* variable_mass | Variable-mass systems | U | rockets; Tsiolkovsky equation | a rocket burning fuel
+
+== rotation | Rotational Mechanics | Mechanics | Torque, angular momentum and rolling.
+-- rotational_kinematics | Rotational Kinematics
+* angular_motion | Angular displacement, velocity and acceleration | S | radians; angular equations of motion
+-- rotational_dynamics | Rotational Dynamics
+* torque | Torque | S | moment of a force; lever arm
+* moment_of_inertia | Moment of inertia | S | rotational inertia; parallel-axis theorem; common shapes | race shapes down a slope
+* newton_rotation | Newton's second law for rotation | S | τ = Iα
+* rotational_energy | Rotational kinetic energy | S | ½Iω²; rolling energy
+* rolling | Rolling motion | S | rolling without slipping; slipping | the rolling ball on the incline
+-- angular_momentum | Angular Momentum
+* conservation_L | Conservation of angular momentum | S | spinning skater; collapsing stars | a skater pulling in their arms
+* gyroscopes | Gyroscopes and precession | U | precession rate | a precessing gyroscope
+* rigid_body | Rigid-body dynamics | A | inertia tensor; Euler's equations
+
+== statics | Statics and Equilibrium | Mechanics | Bodies at rest: forces and moments in balance.
+-- equilibrium | Equilibrium
+* particle_equilibrium | Equilibrium of a particle | S | balanced forces; resolving | a weight held by two cables
+* moments | Moments and levers | S | principle of moments; levers; see-saws | a see-saw you can load
+* rigid_equilibrium | Equilibrium of rigid bodies | S | two conditions of equilibrium; ladders against walls
+* centre_of_gravity | Centre of gravity and stability | S | toppling; stability
+-- structures | Structures
+* beams | Beams | U | supports; reactions; shear force and bending moment diagrams | a loaded beam with its bending moment
+* cables | Cables | U | tension in cables; 3D cable systems
+* trusses | Trusses | U | method of joints; method of sections | a bridge truss with member forces
+
+== matter | Properties of Matter | Matter | Elasticity, solids and surfaces.
+-- elasticity | Elasticity
+* stress_strain | Stress and strain | S | stress; strain; Young modulus | stretch a wire to breaking point
+* elastic_moduli | Elastic moduli | U | bulk modulus; shear modulus; Poisson's ratio
+-- materials | Materials
+* density | Density | S | mass and volume; measuring density
+* surface_tension | Surface tension | S | surface energy; capillary rise; droplets
+
+== fluids | Fluid Mechanics | Matter | Pressure, buoyancy and flow.
+-- fluid_statics | Fluid Statics
+* pressure | Pressure | S | force per area; atmospheric pressure | press a block into the floor and watch the pressure
+* hydrostatic | Pressure in liquids | S | pressure with depth; manometers; hydraulics | a tank with pressure gauges at each depth
+* pascal | Pascal's principle and hydraulics | S | hydraulic press; force multiplication
+* buoyancy | Buoyancy and Archimedes' principle | S | upthrust; floating and sinking | drop objects of different densities into water
+-- fluid_dynamics | Fluid Dynamics
+* continuity | The continuity equation | S | flow rate; narrowing pipes | flow through a pipe that narrows
+* bernoulli | Bernoulli's principle | S | pressure and speed; lift; Venturi meter | a Venturi tube with pressure columns
+* viscosity | Viscosity | U | Stokes' law; laminar flow; Poiseuille's law | a sphere sinking through honey
+* turbulence | Turbulence and Reynolds number | U | Reynolds number; laminar vs turbulent | flow past a cylinder
+* navier_stokes | Navier–Stokes equations | A | momentum equation for fluids; incompressible flow
+
+== oscillations | Oscillations | Waves | Repeating motion: springs, pendulums and resonance.
+-- shm | Simple Harmonic Motion
+* shm_basics | Simple harmonic motion | S | restoring force; amplitude; period; phase | a mass on a spring next to its x–t graph
+* mass_spring | Mass–spring system | S | period of a spring; energy in SHM
+* pendulum | The simple pendulum | S | period of a pendulum; small-angle approximation | a pendulum with adjustable length and gravity
+* shm_energy | Energy in SHM | S | kinetic and potential exchange
+-- damping | Damped and Driven Oscillations
+* damped | Damped oscillations | S | light, critical and heavy damping | three dampers side by side
+* resonance | Forced oscillations and resonance | S | driving frequency; resonance curve | sweep the driving frequency through resonance
+* coupled | Coupled oscillators | U | normal modes; beats | two pendulums joined by a spring
+
+== waves | Waves | Waves | How waves move, add and reflect.
+-- wave_basics | Wave Basics
+* wave_properties | Wave properties | S | wavelength; frequency; speed; amplitude | a wave you can tune
+* transverse_longitudinal | Transverse and longitudinal waves | S | particle motion vs wave motion | a slinky shown both ways
+* wave_equation | The wave equation | U | travelling-wave solutions; wave speed on a string
+-- superposition | Superposition
+* interference | Interference | S | constructive and destructive interference; path difference | two sources and their interference pattern
+* standing_waves | Standing waves | S | nodes and antinodes; harmonics on strings and pipes | a string vibrating in its harmonics
+* beats | Beats | S | beat frequency
+-- wave_behaviour | Wave Behaviour
+* reflection_refraction_waves | Reflection and refraction of waves | S | ripple tanks; change of speed
+* diffraction_waves | Diffraction | S | spreading through gaps
+
+== sound | Sound and Acoustics | Waves | Sound waves, loudness and the Doppler effect.
+-- sound_waves | Sound Waves
+* speed_of_sound | Speed of sound | S | sound in solids, liquids and gases; echoes
+* intensity | Intensity and loudness | S | intensity; decibels; inverse-square law
+* pipes_strings | Musical instruments | S | open and closed pipes; strings; harmonics | an organ pipe with its standing wave
+-- doppler | The Doppler Effect
+* doppler_sound | Doppler effect for sound | S | moving source; moving observer; sonic booms | a moving siren and its wavefronts
+-- acoustics | Acoustics
+* ultrasound | Ultrasound and its uses | S | echolocation; medical imaging
+* room_acoustics | Room acoustics | U | reverberation; absorption
+
+== thermo | Thermodynamics | Thermal | Heat, temperature and the laws of thermodynamics.
+-- temperature_heat | Temperature and Heat
+* temperature | Temperature and thermal equilibrium | S | zeroth law; temperature scales
+* specific_heat | Specific heat capacity | S | Q = mcΔT; calorimetry | heat a block and watch its temperature
+* latent_heat | Changes of state and latent heat | S | melting; boiling; heating curves | a heating curve of ice to steam
+* thermal_expansion | Thermal expansion | S | linear expansion; bimetallic strips
+-- heat_transfer | Heat Transfer
+* conduction | Conduction | S | thermal conductivity; insulation
+* convection | Convection | S | convection currents
+* radiation | Radiation | S | black bodies; Stefan–Boltzmann law; emissivity | a glowing body changing colour with temperature
+-- laws | The Laws of Thermodynamics
+* first_law | The first law | S | internal energy; heat; work done by a gas | a piston that you heat or push
+* processes | Thermodynamic processes | S | isothermal; isobaric; isochoric; adiabatic | p–V diagrams of each process
+* second_law | The second law and entropy | S | entropy; irreversibility
+* heat_engines | Heat engines and refrigerators | S | efficiency; Carnot cycle; coefficient of performance | a Carnot cycle on a p–V diagram
+* third_law | The third law | U | absolute zero; residual entropy
+
+== kinetic_theory | Kinetic Theory and Gases | Thermal | Gases as moving molecules.
+-- gas_laws | Gas Laws
+* boyle_charles | Boyle's, Charles's and the pressure law | S | pV constant; V/T constant; p/T constant | a gas syringe you can squeeze or heat
+* ideal_gas | The ideal gas equation | S | pV = nRT; moles; molar mass
+-- molecular | Molecular Motion
+* kinetic_model | The kinetic model of gases | S | pressure from collisions; mean kinetic energy and temperature | particles bouncing in a box as you heat it
+* molecular_speeds | Molecular speeds | S | rms speed; Maxwell–Boltzmann distribution | the speed distribution changing with temperature
+* real_gases | Real gases | U | van der Waals equation; phase diagrams
+* transport | Transport phenomena | U | mean free path; diffusion
+
+== stat_mech | Statistical Mechanics | Thermal | From microstates to temperature.
+-- ensembles | Ensembles
+* microstates | Microstates and entropy | U | Boltzmann entropy; multiplicity | count the ways to share energy between particles
+* boltzmann_distribution | The Boltzmann distribution | U | partition function; populations
+* quantum_statistics | Quantum statistics | A | Fermi–Dirac; Bose–Einstein; Bose–Einstein condensation
+* phase_transitions | Phase transitions | A | order parameters; Ising model | an Ising model cooling through its critical point
+
+== electrostatics | Electrostatics | Electricity & Magnetism | Charges, fields and potential.
+-- charge | Electric Charge
+* charge_basics | Electric charge | S | conservation of charge; conductors and insulators; charging by friction
+* coulomb | Coulomb's law | S | force between charges; inverse-square law | two charges you can drag around
+-- fields | Electric Fields
+* electric_field | Electric field strength | S | field of a point charge; field lines; uniform fields | field lines around movable charges
+* gauss | Gauss's law | U | flux; symmetric charge distributions
+-- potential | Electric Potential
+* potential | Electric potential and potential energy | S | potential of a point charge; equipotentials; electron-volts | an equipotential map
+* charged_particles | Charged particles in fields | S | acceleration through a potential difference; deflection | an electron beam between plates
+-- capacitors | Capacitors
+* capacitance | Capacitance | S | Q = CV; parallel-plate capacitor; dielectrics
+* capacitor_energy | Energy in a capacitor | S | ½CV²
+* capacitor_networks | Capacitors in series and parallel | S | combining capacitors
+* rc_circuits | Charging and discharging | S | time constant; exponential decay | a capacitor discharging through a resistor
+
+== circuits | Current Electricity | Electricity & Magnetism | Current, voltage, resistance and circuits.
+-- current | Current and Charge
+* current_def | Electric current | S | current as rate of flow of charge; drift velocity
+* voltage | Potential difference and emf | S | emf; terminal voltage; internal resistance
+-- resistance | Resistance
+* ohms_law | Ohm's law | S | V = IR; I–V characteristics | an I–V graph for a resistor, a lamp and a diode
+* resistivity | Resistivity | S | resistance of a wire; temperature dependence
+* resistor_networks | Resistors in series and parallel | S | combining resistors; potential dividers | build a circuit and see current flow
+-- circuit_analysis | Circuit Analysis
+* kirchhoff | Kirchhoff's laws | S | junction rule; loop rule; multi-loop circuits | a two-loop circuit with every current shown
+* electrical_power | Electrical power and energy | S | P = IV; kilowatt-hours; cost of electricity
+* measurement_circuits | Meters and bridges | S | ammeters; voltmeters; Wheatstone bridge
+
+== magnetism | Magnetism | Electricity & Magnetism | Magnetic fields and forces.
+-- magnetic_fields | Magnetic Fields
+* magnets | Magnets and magnetic fields | S | poles; field lines; Earth's field | iron filings around a magnet
+* field_of_currents | Fields of currents | S | straight wire; solenoid; right-hand grip rule | the field around a wire and a solenoid
+* biot_savart | Biot–Savart and Ampère's laws | U | field of a current element; Ampère's circuital law
+-- magnetic_forces | Magnetic Forces
+* force_on_wire | Force on a current-carrying wire | S | F = BIL sinθ; motor effect | a wire kicked sideways in a field
+* force_on_charge | Force on a moving charge | S | F = qvB; circular paths; mass spectrometers | a charged particle curving in a field
+* motors | Electric motors | S | split-ring commutator; torque on a coil | a spinning DC motor
+-- magnetic_materials | Magnetic Materials
+* materials | Ferromagnetism, paramagnetism and diamagnetism | U | domains; hysteresis | domains aligning in an applied field
+
+== induction | Electromagnetic Induction | Electricity & Magnetism | Changing fields make currents.
+-- faraday | Faraday's and Lenz's Laws
+* flux | Magnetic flux | S | Φ = BA cosθ; flux linkage
+* faraday_law | Faraday's law | S | induced emf; rate of change of flux | a magnet dropped through a coil
+* lenz | Lenz's law | S | direction of induced current; eddy currents | a magnet falling slowly through a copper tube
+-- applications | Applications
+* generators | Generators | S | AC generator; emf of a rotating coil | a rotating coil and its sinusoidal emf
+* transformers | Transformers | S | turns ratio; power transmission | a transformer stepping voltage up and down
+* inductance | Self and mutual inductance | U | inductance; energy in an inductor; RL circuits
+
+== ac | Alternating Current | Electricity & Magnetism | AC circuits, reactance and resonance.
+-- ac_basics | AC Basics
+* rms | Peak and rms values | S | rms voltage and current; mains electricity | a sine wave with its rms level
+* reactance | Reactance | S | capacitive and inductive reactance | reactance changing with frequency
+-- ac_circuits | AC Circuits
+* rlc | RLC circuits and impedance | U | phasors; impedance; phase angle | a phasor diagram that rotates
+* ac_resonance | Resonance in AC circuits | U | resonant frequency; Q factor | sweep frequency through an RLC resonance
+* ac_power | Power in AC circuits | U | power factor; real and apparent power
+
+== em_waves | Electromagnetic Waves | Light | Light as an electromagnetic wave.
+-- spectrum | The Electromagnetic Spectrum
+* em_spectrum | The electromagnetic spectrum | S | radio to gamma rays; uses and dangers | the spectrum from radio to gamma
+* em_properties | Properties of EM waves | S | speed of light; transverse nature; c = fλ
+-- maxwell | Maxwell's Equations
+* maxwell_equations | Maxwell's equations | U | the four equations; displacement current
+* em_wave_propagation | Propagation and energy | U | Poynting vector; radiation pressure | a travelling E and B wave
+
+== optics | Geometrical Optics | Light | Rays, mirrors and lenses.
+-- reflection | Reflection
+* plane_mirrors | Reflection at plane mirrors | S | law of reflection; virtual images | a ray bouncing off a mirror
+* curved_mirrors | Curved mirrors | S | concave and convex mirrors; mirror equation | a concave mirror forming an image
+-- refraction | Refraction
+* snell | Refraction and Snell's law | S | refractive index; speed of light in a medium | a ray bending into glass
+* total_internal_reflection | Total internal reflection | S | critical angle; optical fibres | a fibre guiding light
+* dispersion | Dispersion | S | prisms; spectra | white light splitting through a prism
+-- lenses | Lenses
+* thin_lenses | Thin lenses | S | converging and diverging lenses; lens equation; magnification | a ray diagram you can drag
+* lens_power | Power of a lens | S | dioptres; combinations of lenses
+* instruments | Optical instruments | S | the eye; cameras; microscopes; telescopes | a telescope built from two lenses
+* aberrations | Aberrations | U | spherical and chromatic aberration
+
+== wave_optics | Wave Optics | Light | Interference, diffraction and polarization of light.
+-- interference_light | Interference
+* young | Young's double slit | S | fringe spacing; coherence | the double-slit pattern as you change the slits
+* thin_films | Thin-film interference | U | soap films; anti-reflection coatings
+-- diffraction_light | Diffraction
+* single_slit | Single-slit diffraction | S | minima; central maximum width
+* grating | Diffraction gratings | S | grating equation; orders; spectra | a grating splitting a lamp's light
+* resolution | Resolving power | U | Rayleigh criterion
+-- polarization | Polarization
+* polarizers | Polarization and Malus's law | S | polarizers; Malus's law; polarization by reflection | light through two rotating polarizers
+
+== modern | Modern Physics | Modern Physics | The physics that broke classical ideas.
+-- quanta | Quanta
+* photons | Photons | S | photon energy; E = hf
+* photoelectric | The photoelectric effect | S | work function; threshold frequency; stopping potential | light on a metal, with ejected electrons
+* wave_particle | Wave–particle duality | S | de Broglie wavelength; electron diffraction
+* compton | Compton scattering | U | photon momentum; wavelength shift
+-- blackbody | Black-body Radiation
+* planck | Planck's law and Wien's law | S | peak wavelength; ultraviolet catastrophe | black-body spectra at different temperatures
+
+== atomic | Atomic Physics | Modern Physics | Atoms, energy levels and spectra.
+-- atom_models | Models of the Atom
+* rutherford | The nuclear atom | S | alpha scattering; nucleus | alpha particles scattering off a nucleus
+* bohr | The Bohr model | S | energy levels; hydrogen spectrum | electrons jumping between levels with photons
+-- spectra | Atomic Spectra
+* line_spectra | Emission and absorption spectra | S | spectral lines; Rydberg formula
+* lasers | Lasers | U | stimulated emission; population inversion
+* quantum_numbers | Quantum numbers and the periodic table | U | orbitals; Pauli exclusion; electron configuration
+
+== nuclear | Nuclear Physics | Modern Physics | The nucleus, radioactivity and nuclear energy.
+-- radioactivity | Radioactivity
+* decay_types | Alpha, beta and gamma radiation | S | properties; penetration; decay equations | radiation passing through paper, aluminium and lead
+* decay_law | Radioactive decay and half-life | S | decay constant; activity; half-life | a sample decaying with its decay curve
+* dating | Radioactive dating | S | carbon dating
+-- nuclear_energy | Nuclear Energy
+* binding | Mass defect and binding energy | S | E = mc²; binding energy per nucleon
+* fission | Nuclear fission | S | chain reactions; reactors | a chain reaction
+* fusion | Nuclear fusion | S | fusion in stars; fusion reactors
+-- nuclear_models | Nuclear Models
+* nuclear_structure | Nuclear structure | U | liquid drop model; shell model
+
+== quantum | Quantum Physics | Modern Physics | Wavefunctions, probability and quantum systems.
+-- foundations | Foundations
+* wavefunction | Wavefunctions and probability | U | Born rule; normalization | a probability cloud
+* uncertainty | The uncertainty principle | U | position–momentum uncertainty
+* schrodinger | The Schrödinger equation | U | time-independent equation; stationary states
+-- systems | Quantum Systems
+* particle_in_box | Particle in a box | U | quantized energies; wavefunctions | the first few states in a box
+* tunnelling | Quantum tunnelling | U | barriers; transmission | a wave packet hitting a barrier
+* harmonic_oscillator_q | The quantum harmonic oscillator | U | zero-point energy; ladder of levels
+* hydrogen_atom | The hydrogen atom | A | orbitals; angular momentum; spin
+-- advanced_quantum | Advanced Quantum Mechanics
+* spin | Spin and angular momentum | A | Stern–Gerlach; Pauli matrices
+* entanglement | Entanglement and quantum information | A | Bell states; qubits
+* perturbation | Perturbation theory | A | time-independent and time-dependent perturbations
+
+== relativity | Relativity | Modern Physics | Space, time and gravity.
+-- special | Special Relativity
+* postulates | The postulates | S | constancy of c; relativity principle
+* time_dilation | Time dilation | S | Lorentz factor; muon decay | two clocks, one on a fast rocket
+* length_contraction | Length contraction | S | proper length
+* mass_energy | Mass–energy equivalence | S | E = mc²; rest energy; relativistic energy
+* lorentz | Lorentz transformations | U | spacetime diagrams; simultaneity | a spacetime diagram you can boost
+-- general | General Relativity
+* equivalence | The equivalence principle | U | gravity and acceleration
+* curved_spacetime | Curved spacetime | A | geodesics; gravitational time dilation; black holes | light bending around a mass
+* gravitational_waves | Gravitational waves | A | detection; LIGO
+
+== particles | Particle Physics | Modern Physics | The fundamental particles and forces.
+-- standard_model | The Standard Model
+* particles_zoo | Fundamental particles | S | quarks; leptons; bosons | the Standard Model table
+* antimatter | Antimatter | S | annihilation; pair production
+* interactions | Fundamental interactions | S | Feynman diagrams; exchange particles
+* conservation_laws | Conservation laws | S | baryon number; lepton number; charge
+-- accelerators | Accelerators and Detectors
+* accelerators | Particle accelerators | U | cyclotrons; synchrotrons | a particle spiralling in a cyclotron
+
+== solid_state | Solid-State Physics | Matter | The physics of crystals and electrons in solids.
+-- crystals | Crystals
+* lattices | Crystal lattices | U | unit cells; Bragg diffraction | X-rays diffracting off crystal planes
+* band_theory | Band theory | U | conductors, semiconductors and insulators | energy bands filling with electrons
+* superconductivity | Superconductivity | A | zero resistance; Meissner effect
+
+== semiconductors | Semiconductor Physics | Electronics | Semiconductors and the devices built from them.
+-- semiconductor_basics | Semiconductors
+* doping | Intrinsic and doped semiconductors | S | n-type; p-type; holes
+* pn_junction | The p–n junction | S | depletion region; forward and reverse bias | a junction with charges drifting
+-- devices | Devices
+* diodes | Diodes and LEDs | S | I–V characteristic; rectification
+* transistors | Transistors | S | bipolar transistors; current gain; switches
+* logic_gates | Logic gates | S | AND; OR; NOT; truth tables | build a logic circuit
+
+== electronics | Electronics | Electronics | Analogue and digital circuits.
+-- analogue | Analogue Electronics
+* amplifiers | Amplifiers and op-amps | U | gain; inverting and non-inverting amplifiers
+* filters | Filters | U | RC filters; cut-off frequency | a Bode plot of an RC filter
+* oscillator_circuits | Oscillator circuits | U | feedback; LC oscillators
+-- digital | Digital Electronics
+* digital_logic | Digital logic | S | binary; Boolean algebra
+* sequential | Sequential logic | U | flip-flops; counters
+
+== astro | Astrophysics and Cosmology | Space | Stars, galaxies and the universe.
+-- stars | Stars
+* stellar_properties | Luminosity and temperature | S | Stefan–Boltzmann law; Wien's law; HR diagram | stars on the HR diagram
+* stellar_evolution | Stellar evolution | S | main sequence; red giants; white dwarfs; supernovae | a star's life cycle
+* distances | Astronomical distances | S | parallax; standard candles; light years
+-- compact | Compact Objects
+* black_holes | Black holes | S | event horizon; Schwarzschild radius
+* neutron_stars | Neutron stars and pulsars | U | degeneracy pressure
+-- cosmology | Cosmology
+* expansion | The expanding universe | S | Hubble's law; redshift | galaxies receding as space expands
+* big_bang | The Big Bang and the CMB | S | cosmic microwave background; age of the universe
+* dark_matter | Dark matter and dark energy | U | rotation curves; accelerating expansion
+
+== plasma | Plasma Physics | Matter | The fourth state of matter.
+-- plasma_basics | Plasmas
+* plasma_properties | Plasma properties | U | ionization; Debye length; plasma frequency
+* magnetic_confinement | Magnetic confinement | A | tokamaks; magnetic mirrors
+
+== medical | Medical Physics | Applied | Physics in medicine.
+-- imaging | Medical Imaging
+* xrays | X-rays and CT | S | attenuation; contrast
+* ultrasound_imaging | Ultrasound imaging | S | acoustic impedance; A- and B-scans
+* nuclear_medicine | Nuclear medicine | S | tracers; PET; radiation dose
+
+== geophysics | Earth and Atmospheric Physics | Applied | The physics of our planet.
+-- earth | The Earth
+* seismology | Seismic waves | U | P and S waves; Earth's interior | waves travelling through the Earth
+* atmosphere | The atmosphere | U | pressure with altitude; greenhouse effect
+
+== computational | Computational Physics | Methods | Solving physics with computers.
+-- numerical | Numerical Methods
+* numerical_integration | Numerical integration of motion | U | Euler; Runge–Kutta; energy drift | compare integrators on an orbit
+* monte_carlo | Monte Carlo methods | U | random sampling; estimating π
+* finite_difference | Finite differences for PDEs | A | heat equation; wave equation on a grid | heat spreading across a plate
+
+== experimental | Experimental Physics | Methods | Measurement, uncertainty and analysis.
+-- measurement | Measurement
+* instruments_precision | Instruments and precision | S | resolution; zero error; calibration
+* uncertainty | Uncertainties | S | absolute and percentage uncertainty; combining uncertainties
+* errors | Systematic and random errors | S | accuracy vs precision; repeat readings
+-- analysis | Data Analysis
+* graphs | Graphs and gradients | S | linearizing relations; gradients and intercepts
+* fitting | Curve fitting | U | least squares; residuals; goodness of fit
+* video_analysis | Video analysis of motion | S | tracking; calibration; comparing theory with measurement | track a real ball in a video

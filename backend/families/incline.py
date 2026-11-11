@@ -708,6 +708,7 @@ FAMILY = Family(
     ),
     compare=compare,
     reader_check=check_text,
+    sections=("mechanics.forces.inclines", "mechanics.forces.friction", "mechanics.newtons_laws.free_body", "mechanics.newtons_laws.second_law", "rotation.rotational_dynamics.rolling", "tools.vectors.vector_basics"),
     reader_guide="""Fields:
 - body: "block" for a block, box, crate, sled or any object that slides; "ball" for a solid ball, sphere or marble that rolls; \
 "hollow_ball", "cylinder" or "ring" when the problem says so; otherwise "unspecified".

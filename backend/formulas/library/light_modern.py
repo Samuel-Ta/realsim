@@ -1,0 +1,101 @@
+"""EM waves, optics, wave optics, modern, atomic, nuclear and quantum physics, relativity, particles."""
+
+from ._dsl import F
+
+THIN = "thin lens, paraxial rays"
+REAL_POSITIVE = "real-is-positive: u > 0 for a real object, v > 0 for a real image, f > 0 for a converging lens"
+NONREL = "non-relativistic"
+
+FORMULAS = [
+    # --- EM waves
+    F("light_wave_equation", "c = fλ", "c = f*lam", "f:frequency lam:wavelength", "em_waves.spectrum.em_properties",
+      assume=["in a vacuum"], examples=["f=1e8 Hz -> lam=2.9979 m", "lam=500 nm -> f=5.9958e14 Hz"]),
+    # --- geometrical optics
+    F("snell", "Snell's law", "n_1*sin(theta_1) = n_2*sin(theta_2)", "n_1:refractive_index_1 theta_1:incidence_angle n_2:refractive_index_2 theta_2:refraction_angle", "optics.refraction.snell",
+      examples=["n_1=1; theta_1=30 deg; n_2=1.5 -> theta_2=19.471 deg"]),
+    F("refractive_index", "Refractive index", "n = c/v", "n:refractive_index v:light_speed_medium", "optics.refraction.snell", "definition",
+      examples=["n=1.5 -> v=1.99862e8 m/s"]),
+    F("critical_angle", "Critical angle", "sin(theta_c) = n_2/n_1", "theta_c:critical_angle n_1:refractive_index_1 n_2:refractive_index_2", "optics.refraction.total_internal_reflection",
+      requires=["n_1 > n_2"], valid=["from the denser medium (n₁) towards the less dense one (n₂)"], examples=["n_1=1.5; n_2=1 -> theta_c=41.81 deg"]),
+    F("lens_equation", "Thin lens equation", "1/f = 1/u + 1/v", "f:focal_length u:object_distance v:image_distance", "optics.lenses.thin_lenses", "model",
+      assume=[THIN, REAL_POSITIVE], examples=["f=10 cm; u=30 cm -> v=15 cm", "f=-20 cm; u=20 cm -> v=-10 cm"]),
+    F("mirror_equation", "Mirror equation", "1/f = 1/u + 1/v", "f:focal_length u:object_distance v:image_distance", "optics.reflection.curved_mirrors", "model",
+      assume=["paraxial rays", "real-is-positive (f > 0 for a concave mirror)"], examples=["f=10 cm; u=15 cm -> v=30 cm"]),
+    F("magnification", "Linear magnification", "m = -v/u", "m:magnification v:image_distance u:object_distance", "optics.lenses.thin_lenses", "definition",
+      assume=[REAL_POSITIVE, "negative m: inverted image"], examples=["u=30 cm; v=15 cm -> m=-0.5"], also=["optics.reflection.curved_mirrors"]),
+    F("magnification_heights", "Magnification from heights", "m = h_i/h_o", "m:magnification h_i:image_height h_o:object_height", "optics.lenses.thin_lenses", "definition",
+      examples=["h_o=2 cm; m=-0.5 -> h_i=-1 cm"]),
+    F("lens_power", "Power of a lens", "P = 1/f", "P:lens_power f:focal_length", "optics.lenses.lens_power", "definition",
+      examples=["f=25 cm -> P=4 m^-1"]),
+    # --- wave optics
+    F("young_fringes", "Young's double-slit fringe spacing", "dy = lam*D/d", "dy:fringe_spacing lam:wavelength D:screen_distance d:slit_separation", "wave_optics.interference_light.young", "approximation",
+      valid=["screen far away compared with the fringe spacing (small angles)"], examples=["lam=600 nm; D=2 m; d=0.5 mm -> dy=2.4 mm"]),
+    F("grating", "Diffraction grating", "d*sin(theta) = n*lam", "d:grating_spacing theta:angle n:order lam:wavelength", "wave_optics.diffraction_light.grating",
+      valid=["n is a whole number; sin θ ≤ 1"], examples=["d=3.3333e-6 m; lam=600 nm; n=1 -> theta=10.37 deg"]),
+    F("single_slit_minimum", "Single-slit minima", "a*sin(theta) = n*lam", "a:slit_width theta:angle n:order lam:wavelength", "wave_optics.diffraction_light.single_slit",
+      valid=["n = 1, 2, 3 … (dark fringes)"], examples=["a=5 µm; lam=500 nm; n=1 -> theta=5.739 deg"]),
+    F("rayleigh", "Rayleigh criterion", "theta = 1.22*lam/D", "theta:angle lam:wavelength D:diameter", "wave_optics.diffraction_light.resolution", "approximation",
+      assume=["circular aperture", "small angles"], examples=["lam=550 nm; D=0.1 m -> theta=6.71e-6 rad"]),
+    F("malus", "Malus's law", "I = I_0*cos(theta)**2", "I:transmitted_intensity I_0:incident_intensity theta:polarizer_angle", "wave_optics.polarization.polarizers",
+      assume=["light already polarized along the first axis", "ideal polarizer"], examples=["I_0=100 W/m^2; theta=60 deg -> I=25 W/m^2"]),
+    # --- modern physics
+    F("photon_energy", "Photon energy", "E = h*f", "E:photon_energy f:frequency", "modern.quanta.photons",
+      examples=["f=5e14 Hz -> E=3.313e-19 J"], also=["em_waves.spectrum.em_spectrum"]),
+    F("photon_energy_wavelength", "Photon energy from wavelength", "E = h*c/lam", "E:photon_energy lam:wavelength", "modern.quanta.photons",
+      examples=["lam=500 nm -> E=3.9729e-19 J", "lam=500 nm -> E=2.4797 eV"]),
+    F("photoelectric", "Einstein's photoelectric equation", "E_kmax = h*f - phi", "E_kmax:max_kinetic_energy f:frequency phi:work_function", "modern.quanta.photoelectric",
+      requires=["E_kmax >= 0"], valid=["above the threshold frequency"], examples=["f=1e15 Hz; phi=2.3 eV -> E_kmax=1.8357 eV"]),
+    F("threshold_frequency", "Threshold frequency", "phi = h*f_0", "phi:work_function f_0:threshold_frequency", "modern.quanta.photoelectric", "definition",
+      examples=["phi=2.3 eV -> f_0=5.5614e14 Hz"]),
+    F("stopping_potential", "Stopping potential", "e*V_s = E_kmax", "V_s:stopping_potential E_kmax:max_kinetic_energy", "modern.quanta.photoelectric",
+      examples=["E_kmax=1.836 eV -> V_s=1.836 V"]),
+    F("de_broglie", "de Broglie wavelength", "lam = h/p", "lam:de_broglie_wavelength p:momentum", "modern.quanta.wave_particle",
+      examples=["p=1e-24 kg m/s -> lam=6.6261e-10 m"]),
+    F("de_broglie_mv", "de Broglie wavelength of a particle", "lam = h/(m*v)", "lam:de_broglie_wavelength m:particle_mass v:speed", "modern.quanta.wave_particle", "model",
+      assume=[NONREL], examples=["m=9.1093837e-31 kg; v=1e6 m/s -> lam=7.2739e-10 m"]),
+    F("compton", "Compton shift", "dlam = h*(1 - cos(theta))/(m_e*c)", "dlam:wavelength_shift theta:angle", "modern.quanta.compton",
+      assume=["scattering off a free electron at rest"], examples=["theta=90 deg -> dlam=2.4263e-12 m"]),
+    F("wien", "Wien's displacement law", "lam_max*T = b_W", "lam_max:peak_wavelength T:temperature", "modern.blackbody.planck",
+      assume=["black body"], examples=["T=5800 K -> lam_max=4.9962e-7 m"]),
+    # --- atomic
+    F("hydrogen_levels", "Energy levels of hydrogen", "E_n = -E_1H/n**2", "E_n:energy_level n:quantum_number", "atomic.atom_models.bohr", "model",
+      assume=["Bohr model of hydrogen"], examples=["n=2 -> E_n=-3.4014 eV"]),
+    F("hydrogen_transition", "Photon from a hydrogen transition", "E = E_1H*(1/n_1**2 - 1/n_2**2)", "E:photon_energy n_1:quantum_number_1 n_2:quantum_number_2", "atomic.atom_models.bohr", "model",
+      assume=["Bohr model of hydrogen"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> E=1.8897 eV"], also=["atomic.spectra.line_spectra"]),
+    F("rydberg", "Rydberg formula", "1/lam = R_inf*(1/n_1**2 - 1/n_2**2)", "lam:wavelength n_1:quantum_number_1 n_2:quantum_number_2", "atomic.spectra.line_spectra", "model",
+      assume=["hydrogen, infinite nuclear mass (the reduced-mass correction is about 0.05%)"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> lam=656.11 nm"]),
+    # --- nuclear
+    F("decay_law", "Radioactive decay law", "N = N_0*exp(-lam_d*t)", "N:remaining_nuclei N_0:initial_nuclei lam_d:decay_constant t:time", "nuclear.radioactivity.decay_law",
+      examples=["N_0=1000; lam_d=0.1 1/s; t=10 s -> N=367.88"]),
+    F("half_life", "Half-life and decay constant", "t_half = log(2)/lam_d", "t_half:half_life lam_d:decay_constant", "nuclear.radioactivity.decay_law",
+      examples=["t_half=5730 yr -> lam_d=3.8332e-12 1/s"], also=["nuclear.radioactivity.dating"]),
+    F("half_life_count", "Decay in half-lives", "N = N_0*(1/2)**(t/t_half)", "N:remaining_nuclei N_0:initial_nuclei t:time t_half:half_life", "nuclear.radioactivity.decay_law",
+      examples=["N_0=800; t=15 s; t_half=5 s -> N=100", "N_0=100; N=25; t_half=5730 yr -> t=11460 yr"], also=["nuclear.radioactivity.dating"]),
+    F("activity", "Activity", "A = lam_d*N", "A:activity lam_d:decay_constant N:remaining_nuclei", "nuclear.radioactivity.decay_law", "definition",
+      examples=["lam_d=1e-3 1/s; N=1e6 -> A=1000 Bq"]),
+    F("activity_decay", "Activity over time", "A = A_0*exp(-lam_d*t)", "A:activity A_0:initial_activity lam_d:decay_constant t:time", "nuclear.radioactivity.decay_law",
+      examples=["A_0=800 Bq; lam_d=0.0693147 1/s; t=10 s -> A=400 Bq"]),
+    F("mass_energy", "Mass–energy equivalence", "E_0 = m_0*c**2", "E_0:rest_energy m_0:rest_mass", "relativity.special.mass_energy",
+      examples=["m_0=1 g -> E_0=8.9876e13 J"], also=["nuclear.nuclear_energy.binding"]),
+    F("binding_energy", "Binding energy from the mass defect", "E_b = dm*c**2", "E_b:binding_energy dm:mass_defect", "nuclear.nuclear_energy.binding",
+      examples=["dm=0.0304 u -> E_b=28.32 MeV"], also=["nuclear.nuclear_energy.fission", "nuclear.nuclear_energy.fusion"]),
+    # --- quantum
+    F("heisenberg", "Heisenberg uncertainty (minimum)", "dx*dp = hbar/2", "dx:position_uncertainty dp:momentum_uncertainty", "quantum.foundations.uncertainty",
+      note="the smallest possible product; real states have Δx·Δp ≥ ħ/2", examples=["dx=1e-10 m -> dp=5.2729e-25 kg m/s"]),
+    F("particle_in_box", "Particle in a box", "E_n = n**2*h**2/(8*m*L**2)", "E_n:energy_level n:quantum_number m:particle_mass L:box_length", "quantum.systems.particle_in_box", "model",
+      assume=["infinite square well, one dimension"], examples=["n=1; m=9.1093837e-31 kg; L=1 nm -> E_n=6.0247e-20 J"]),
+    F("quantum_oscillator", "Quantum harmonic oscillator levels", "E_n = (n + 1/2)*hbar*omega", "E_n:energy_level n:oscillator_level omega:angular_frequency", "quantum.systems.harmonic_oscillator_q", "model",
+      examples=["n=0; omega=1e14 rad/s -> E_n=5.2729e-21 J"]),
+    # --- relativity
+    F("lorentz_factor", "Lorentz factor", "gamma = 1/sqrt(1 - v**2/c**2)", "gamma:lorentz_factor v:relative_speed", "relativity.special.time_dilation",
+      requires=["v < c"], examples=["v=0.8 c -> gamma=1.66667", "gamma=1.25 -> v=0.6 c"], also=["relativity.special.length_contraction"]),
+    F("time_dilation", "Time dilation", "dt = dt_0/sqrt(1 - v**2/c**2)", "dt:dilated_time dt_0:proper_time v:relative_speed", "relativity.special.time_dilation",
+      requires=["v < c"], examples=["dt_0=2.2 µs; v=0.99 c -> dt=15.596 µs"]),
+    F("length_contraction", "Length contraction", "L = L_0*sqrt(1 - v**2/c**2)", "L:contracted_length L_0:proper_length v:relative_speed", "relativity.special.length_contraction",
+      requires=["v < c"], examples=["L_0=100 m; v=0.6 c -> L=80 m"]),
+    F("relativistic_energy", "Total relativistic energy", "E = gamma*m_0*c**2", "E:total_energy gamma:lorentz_factor m_0:rest_mass", "relativity.special.mass_energy",
+      examples=["gamma=1.25; m_0=1 kg -> E=1.1234e17 J"]),
+    # --- particles
+    F("pair_production", "Pair production threshold", "E = 2*m_e*c**2", "E:photon_energy", "particles.standard_model.antimatter", "model",
+      assume=["electron–positron pair", "momentum taken up by a nearby nucleus"], examples=[" -> E=1.022 MeV"]),
+]

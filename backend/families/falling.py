@@ -530,6 +530,7 @@ FAMILY = Family(
     ),
     compare=make_compare(["t_heavy_air", "t_light_air", "gap", "vt_light", "t_vacuum"]),
     reader_check=check_text,
+    sections=("mechanics.forces.drag", "mechanics.kinematics.suvat", "gravitation.universal.g_field"),
     reader_concept=("Do heavy things fall faster than light things?", "heavier objects fall faster"),
     reader_guide="""Fields:
 - heavy_object, light_object: what is dropped, in a few words (e.g. "bowling ball", "feather"), or null.

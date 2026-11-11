@@ -80,6 +80,8 @@ class Family:
     reader_check: Callable[[BaseModel, str], tuple[BaseModel, list[str]]] | None = None
     # a conceptual question this family answers, and the belief it tests (an example for the reader)
     reader_concept: tuple[str, str] | None = None
+    # the curriculum sections this simulation teaches (for the capability dashboard)
+    sections: tuple[str, ...] = ()
 
 
 def fmt(v: float, digits: int = 3) -> str:
