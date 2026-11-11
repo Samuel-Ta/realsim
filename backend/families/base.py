@@ -77,6 +77,8 @@ class Family:
     reader_examples: tuple[tuple[str, BaseModel], ...] = ()  # worked examples: (problem, spec)
     # checks of non-numeric claims against the text: (spec, text) -> (spec, names cleared)
     reader_check: Callable[[BaseModel, str], tuple[BaseModel, list[str]]] | None = None
+    # a conceptual question this family answers, and the belief it tests (an example for the reader)
+    reader_concept: tuple[str, str] | None = None
 
 
 def fmt(v: float, digits: int = 3) -> str:
@@ -108,3 +110,29 @@ def boundary(regime_of: Callable[[float], str], lo: float, hi: float, iters: int
         else:
             hi = mid
     return (lo + hi) / 2
+
+
+def make_compare(keys: list[str]) -> Callable[[BaseModel, SceneGraph, BaseModel, SceneGraph], dict[str, Any]]:
+    """A ghost-card comparison for any family: the inputs that changed, the regime, and these key results."""
+
+    def compare(old_p: BaseModel, old: SceneGraph, new_p: BaseModel, new: SceneGraph) -> dict[str, Any]:
+        changed = [
+            {"id": q.id, "symbol": q.symbol, "from": o.value, "to": q.value, "unit": q.unit}
+            for q, o in zip(new.educational.inputs, old.educational.inputs)
+            if o.value != q.value
+        ]
+        olds = {q.id: q for q in old.educational.results}
+        news = {q.id: q for q in new.educational.results}
+        values = [
+            {"id": k, "symbol": news[k].symbol, "name": news[k].name, "from": olds[k].value if k in olds else None, "to": news[k].value, "unit": news[k].unit}
+            for k in keys
+            if k in news and (k not in olds or olds[k].value != news[k].value)
+        ]
+        r_old, r_new = old.educational.regime, new.educational.regime
+        if r_old.name != r_new.name:
+            reason = f"It changed from {r_old.name} to {r_new.name}: {r_new.reason}."
+        else:
+            reason = f"Still {r_new.name}: {r_new.reason}."
+        return {"inputs": changed, "regime": {"from": r_old.name, "to": r_new.name}, "values": values, "reason": reason}
+
+    return compare

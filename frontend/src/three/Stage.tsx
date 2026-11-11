@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import * as THREE from 'three'
 import type { SceneGraph } from '../scene/SceneGraph'
 import { stateAt } from '../scene/timeline'
-import { PhysicalAnnotations, EquationPanels } from './annotations'
+import { EquationPanels, PhysicalAnnotations, SceneAnnotations } from './annotations'
 import { computeBlend, type ViewBlend } from './blend'
 import { BuddyOrb } from './buddy'
 import { CameraDirector, sceneSize, type EventCue } from './camera'
@@ -20,7 +20,7 @@ import { EnergyStreams, FloatingAxes, LightingRig, Platform, ReferenceRings, Sky
 import { ForceRibbon } from './forces'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector } from './labels'
 import { AccelerationWake, ContactActivity, DissipationParticles, EventGhosts, VelocityTrail } from './motion'
-import { Body, Wedge } from './objects'
+import { Body, Tube, Wedge } from './objects'
 import { createPoses, type CameraCommand, type Poses, type ViewState } from './view'
 import { CAMERA, CAMERA_CUES, ENVIRONMENTS, MODES, MOTION, POST, QUALITY, type QualityTier, type VisualMode } from './visualConfig'
 
@@ -53,6 +53,7 @@ function TimelineDriver({ scene, ghost, clock, poses, ghostPoses }: { scene: Sce
     const st = stateAt(s.timeline, t)
     into.t = st.t
     into.regime = st.regime
+    into.forces = st.forces
     for (const [id, b] of Object.entries(st.bodies)) {
       const cur = into.bodies.get(id)
       const q = new THREE.Quaternion(b.q[1], b.q[2], b.q[3], b.q[0])
@@ -95,22 +96,30 @@ function Content({ scene, ghost, view, blend, mode, poses, ghostPoses, quality, 
   const decomposition = view.decompose ? scene.educational.decompositions.find((d) => d.force === view.decompose!.force) : undefined
   const focusIsObject = !!view.focus && scene.physical.objects.some((o) => o.id === view.focus)
   const focusIsForce = !!view.focus && scene.physical.forces.some((x) => x.id === view.focus)
-  const body = scene.physical.objects.find((o) => o.dynamic)
+  const movers = scene.physical.objects.filter((o) => o.dynamic)
+  const multi = movers.length > 1
+  const slope = scene.physical.objects.some((o) => o.type === 'incline')
   const moving = !!scene.timeline && scene.timeline.segments.some((s) => s.regime !== 'holds')
   const axesStep = scene.educational.steps.find((s) => s.id === 'axes')
   return (
     <>
       {scene.physical.objects.map((o) => {
         if (o.type === 'incline') return <Wedge key={o.id} obj={o} vis={visById.get(o.id)} look={look} />
+        if (o.type === 'tube') return <Tube key={o.id} obj={o} look={look} />
         if (o.dynamic) return <Body key={o.id} obj={o} vis={visById.get(o.id)} poses={poses} look={look} highlight={view.focus === o.id} dim={focusIsObject && view.focus !== o.id ? 0.6 : 1} />
         return null
       })}
       {ghost && view.ghost && ghost.physical.objects.filter((o) => o.dynamic).map((o) => <Body key={`ghost-${o.id}`} obj={o} poses={ghostPoses} look={look} ghost />)}
       {ghost && view.ghost && ghost.physical.objects.filter((o) => o.type === 'incline').map((o) => <Wedge key={`ghost-${o.id}`} obj={o} look={look} ghost />)}
 
-      {moving && <VelocityTrail scene={scene} poses={poses} size={size} emphasis={em.trails} quality={q} />}
-      {moving && <AccelerationWake scene={scene} poses={poses} size={size} emphasis={em.trails} />}
-      {moving && <EventGhosts scene={scene} poses={poses} body={body} onEvent={onEvent} />}
+      {moving &&
+        movers.map((b, i) => (
+          <group key={`motion-${b.id}`}>
+            <VelocityTrail scene={scene} bodyId={b.id} poses={poses} size={size} emphasis={em.trails} quality={q} />
+            <AccelerationWake scene={scene} bodyId={b.id} poses={poses} size={size} emphasis={em.trails} />
+            <EventGhosts scene={scene} poses={poses} body={b} onEvent={onEvent} announce={i === 0} multi={multi} />
+          </group>
+        ))}
       <ContactActivity scene={scene} poses={poses} size={size} emphasis={em.contact * (view.contact ? 1.6 : Math.max(0.35, blend.forceVisibility))} quality={q} />
       {moving && em.particles > 0 && <DissipationParticles scene={scene} poses={poses} size={size} emphasis={em.particles} quality={q} />}
 
@@ -145,7 +154,8 @@ function Content({ scene, ghost, view, blend, mode, poses, ghostPoses, quality, 
           />
         )
       })()}
-      <PhysicalAnnotations scene={scene} poses={poses} size={size} alpha={0.55 + 0.45 * blend.labelVisibility} />
+      {slope && <PhysicalAnnotations scene={scene} poses={poses} size={size} alpha={0.55 + 0.45 * blend.labelVisibility} />}
+      <SceneAnnotations scene={scene} poses={poses} size={size} alpha={0.55 + 0.45 * blend.labelVisibility} />
       <EquationPanels scene={scene} view={view} poses={poses} size={size} analytical={blend.equationVisibility} />
       <BuddyOrb scene={scene} poses={poses} buddy={view.buddy} size={size} emphasis={em.buddy} />
       {ENVIRONMENTS[envId].axes && <FloatingAxes size={size} alpha={0.4 + 0.6 * blend.gridVisibility} />}

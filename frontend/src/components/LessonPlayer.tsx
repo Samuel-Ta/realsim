@@ -209,7 +209,8 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       if (time === undefined) continue
       unsubs.current.push(clock.onPass(time, () => void (mine === token.current && apply(a, mine))))
     }
-    const prediction = withPrediction ? scene.educational.predictions[0] : undefined
+    const prediction = withPrediction ? scene.educational.predictions.find((p) => p.kind !== 'check') : undefined
+    const check = withPrediction ? scene.educational.predictions.find((p) => p.kind === 'check') : undefined
     for (let i = 0; i < ordered.length; i++) {
       if (mine !== token.current) return
       const a = ordered[i]
@@ -223,9 +224,21 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       if (prediction && (a.type === 'play_motion' || (i === ordered.length - 1 && !ordered.some((x) => x.type === 'play_motion')))) {
         // the result, against what they predicted
         const g = guessRef.current
-        if (g) await say(g.choice === g.prediction.answer ? 'You predicted that correctly.' : "That's not what you predicted. The worked solution shows why.", mine)
+        if (g) {
+          const verdict = g.choice === g.prediction.answer ? 'You predicted that correctly.' : "That's not what you predicted."
+          await say(g.prediction.explanation ? `${verdict} ${g.prediction.explanation}` : `${verdict} The worked solution shows why.`, mine)
+        }
       }
       await wait(200)
+    }
+    if (check && mine === token.current) {
+      // the understanding check: the same idea in a new situation, after the lesson
+      buddy({ active: true, target: null, mode: 'idle', speaking: true })
+      await say(check.question, mine)
+      const choice = await askPrediction(check)
+      if (mine !== token.current) return
+      const verdict = choice === check.answer ? "That's right." : `Not quite: the answer is “${check.choices.find((c) => c.id === check.answer)?.label}”.`
+      await say(check.explanation ? `${verdict} ${check.explanation}` : verdict, mine)
     }
     if (mine === token.current) {
       setRunning(false)
@@ -325,6 +338,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
         <p className={`small prediction-result ${guess.choice === guess.prediction.answer ? 'right' : 'wrong'}`}>
           You predicted “{guess.prediction.choices.find((c) => c.id === guess.choice)?.label}”:{' '}
           {guess.choice === guess.prediction.answer ? 'right.' : `it was “${guess.prediction.choices.find((c) => c.id === guess.prediction.answer)?.label}”.`}
+          {guess.prediction.explanation && <> {guess.prediction.explanation}</>}
         </p>
       )}
       <form

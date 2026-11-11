@@ -1,9 +1,9 @@
 """All problem families RealSim can solve, by name."""
 
-from . import incline
+from . import falling, incline
 from .base import Family
 
-FAMILIES: dict[str, Family] = {f.name: f for f in (incline.FAMILY,)}
+FAMILIES: dict[str, Family] = {f.name: f for f in (incline.FAMILY, falling.FAMILY)}
 
 
 def get(name: str) -> Family:

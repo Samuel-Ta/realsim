@@ -8,9 +8,9 @@ import { useFrame } from '@react-three/fiber'
 import katex from 'katex'
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import type { SceneGraph, Step } from '../scene/SceneGraph'
+import type { Annotation, Quantity, SceneGraph, Step } from '../scene/SceneGraph'
 import { useLabel } from './labels'
-import type { Poses, ViewState } from './view'
+import { centroid, type Poses, type ViewState } from './view'
 
 const tex = (s: string) => (s ? katex.renderToString(s, { throwOnError: false }) : '')
 const num = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(Number(v.toPrecision(4))))
@@ -99,17 +99,21 @@ function Panel({ step, anchor, alpha, primary }: { step: Step; anchor: THREE.Vec
   return null
 }
 
-const ANALYTICAL_STEPS = ['friction', 'grip', 'newton', 'rolling', 'slipping']
+const ANALYTICAL_STEPS = ['friction', 'grip', 'newton', 'rolling', 'slipping'] // scenes from before steps carried `key`
 
 /** Glass panels: the lesson's current equation in any mode; the key equations in analytical mode. */
 export function EquationPanels({ scene, view, poses, size, analytical }: { scene: SceneGraph; view: ViewState; poses: Poses; size: number; analytical: number }) {
   const steps = scene.educational.steps.filter((s) => s.equation_tex)
+  const keyed = steps.some((s) => s.key)
+  const isKey = (s: Step) => (keyed ? s.key : ANALYTICAL_STEPS.includes(s.id))
   const current = view.equations.length ? steps.find((s) => s.id === view.equations.at(-1)) : undefined
-  const extra = analytical > 0.02 ? steps.filter((s) => ANALYTICAL_STEPS.includes(s.id) && s.id !== current?.id).slice(0, 2) : []
+  const extra = analytical > 0.02 ? steps.filter((s) => isKey(s) && s.id !== current?.id).slice(0, 2) : []
   const anchors = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
+  const movers = useMemo(() => scene.physical.objects.filter((o) => o.dynamic).map((o) => o.id), [scene])
+  const base = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
-    const b = poses.bodies.get('body')
-    const base = b ? b.p : new THREE.Vector3()
+    // beside the body (or the middle of the bodies), so the equation stays next to what it explains
+    if (!centroid(poses, movers, base)) base.set(0, 0, 0)
     anchors[0].copy(base).add(new THREE.Vector3(size * 0.06, size * 0.16, 0))
     anchors[1].copy(base).add(new THREE.Vector3(size * 0.1, -size * 0.02, 0))
     anchors[2].copy(base).add(new THREE.Vector3(size * 0.12, -size * 0.14, 0))
@@ -119,6 +123,58 @@ export function EquationPanels({ scene, view, poses, size, analytical }: { scene
       {current && <Panel key={`c-${current.id}`} step={current} anchor={anchors[0]} alpha={1} primary />}
       {extra.map((s, i) => (
         <Panel key={s.id} step={s} anchor={anchors[i + 1]} alpha={analytical} primary={false} />
+      ))}
+    </>
+  )
+}
+
+const fmtValue = (q: Quantity | undefined) => (q && q.value !== null ? `${num(q.value)}${q.unit ? ` ${q.unit}` : ''}` : '')
+
+/** One annotation from the scene graph: a label, a dimension line or an arc. Its value is an input or a result. */
+function AnnotationMark({ a, quantity, poses, size, alpha }: { a: Annotation; quantity: Quantity | undefined; poses: Poses; size: number; alpha: number }) {
+  const label = useLabel(`ann:${a.id}`, '', '#dfe9f7', 'physical')
+  const value = fmtValue(quantity)
+  label.html = `<span class="lv">${[a.text, value].filter(Boolean).join(' ')}</span>${a.caption ? `<span class="lc">${a.caption}</span>` : ''}`
+  const line = useMemo(() => (a.kind === 'label' ? null : arcLine('#cfe2ff')), [a.kind])
+  const pts = useMemo(() => {
+    const p = a.points.map((x) => new THREE.Vector3(...x))
+    if (a.kind !== 'dimension' || p.length !== 2) return p
+    // a dimension: the line with a tick across each end
+    const d = p[1].clone().sub(p[0]).normalize()
+    const n = new THREE.Vector3(-d.y, d.x, 0).multiplyScalar(size * 0.015)
+    return [p[0].clone().add(n), p[0].clone().sub(n), p[0], p[1], p[1].clone().sub(n), p[1].clone().add(n)]
+  }, [a, size])
+  const offset = useMemo(() => new THREE.Vector3(...a.anchor), [a.anchor])
+  useFrame(() => {
+    const follow = a.follows ? poses.bodies.get(a.follows) : undefined
+    if (a.follows && !follow) {
+      label.visible = false
+      return
+    }
+    label.anchor.copy(offset)
+    if (follow) label.anchor.add(follow.p)
+    label.visible = alpha > 0.02
+    label.alpha = alpha
+    if (line) {
+      const at = line.geometry.getAttribute('position') as THREE.BufferAttribute
+      pts.slice(0, 48).forEach((p, i) => at.setXYZ(i, p.x, p.y, p.z))
+      line.geometry.setDrawRange(0, Math.min(pts.length, 48))
+      at.needsUpdate = true
+      line.geometry.computeBoundingSphere()
+      ;(line.material as THREE.LineBasicMaterial).opacity = 0.75 * alpha
+      line.visible = alpha > 0.02
+    }
+  })
+  return line ? <primitive object={line} /> : null
+}
+
+/** Every annotation the scene graph declares (the incline's own markings are drawn by PhysicalAnnotations). */
+export function SceneAnnotations({ scene, poses, size, alpha }: { scene: SceneGraph; poses: Poses; size: number; alpha: number }) {
+  const quantities = useMemo(() => new Map([...scene.educational.inputs, ...scene.educational.results].map((q) => [q.id, q])), [scene])
+  return (
+    <>
+      {scene.educational.annotations.map((a) => (
+        <AnnotationMark key={a.id} a={a} quantity={a.quantity_id ? quantities.get(a.quantity_id) : undefined} poses={poses} size={size} alpha={alpha} />
       ))}
     </>
   )

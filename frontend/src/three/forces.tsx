@@ -10,7 +10,7 @@ import type { ForceDisplay, ForceRecord } from '../scene/SceneGraph'
 import { ARROW, FORCE_BEHAVIOUR } from './config/grammar'
 import { FORCE_COLORS } from './config/palettes'
 import { useLabel } from './labels'
-import { forceLabel, forceTransform } from './truth/visualTruth'
+import { forceLabel, forceNow, forceTransform } from './truth/visualTruth'
 import { ease, type Poses } from './view'
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -135,9 +135,9 @@ export function ForceRibbon({ force, display, poses, size, revealedAt, alpha, gl
   const color = FORCE_COLORS[force.kind]
   const offset = useMemo(() => new THREE.Vector3(...force.offset), [force.offset])
   const text = forceLabel(force)
-  const [, value] = text.split(' = ')
   const label = useLabel(`force:${force.id}`, text, color)
-  label.html = `<span class="lv">${value}</span><span class="lc"><i>${force.symbol}</i> · ${force.label}</span>`
+  const html = (f: ForceRecord) => `<span class="lv">${forceLabel(f).split(' = ')[1]}</span><span class="lc"><i>${f.symbol}</i> · ${f.label}</span>`
+  label.html = html(force)
   const behaviour = FORCE_BEHAVIOUR[force.kind]
   const kinetic = force.kind === 'friction' && force.symbol.includes('ₖ')
   const flow = behaviour === 'stream' ? 0.9 : kinetic ? 2.4 : behaviour === 'elastic' ? 0.6 : 0
@@ -155,7 +155,10 @@ export function ForceRibbon({ force, display, poses, size, revealedAt, alpha, gl
     if (ring.current) ring.current.visible = show && (behaviour === 'pulse' || behaviour === 'wave')
     if (!show || !pose) return
     origin.copy(pose.p).add(offset)
-    const t = forceTransform(origin, force, display, grow)
+    // a time-varying force (drag): this moment's vector and label, from the timeline
+    const now = forceNow(force, poses.forces[force.id])
+    if (now !== force) label.html = html(now)
+    const t = forceTransform(origin, now, display, grow, force)
     layoutArrow(g.current, origin, t.direction, t.length, size, t.capped)
     tip.copy(origin).addScaledVector(t.direction, t.length)
     label.anchor.copy(tip)

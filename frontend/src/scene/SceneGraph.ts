@@ -1,8 +1,8 @@
 // The scene graph: the contract between the physics, visualization and teaching engines.
-// Mirrors backend/simulation/scene.py (schema_version "1.2"). The renderer only reads it:
+// Mirrors backend/simulation/scene.py (schema_version "1.3"). The renderer only reads it:
 // every physical value comes from here, never from the renderer or the lesson.
 
-export const SCHEMA_VERSION = '1.2'
+export const SCHEMA_VERSION = '1.3'
 
 export type Vec3 = [number, number, number]
 export type Quat4 = [number, number, number, number] // w, x, y, z
@@ -24,6 +24,7 @@ export type ObjectType =
   | 'pivot'
   | 'spring'
   | 'weight'
+  | 'tube' // a vacuum tube (glass chamber)
 export type ForceKind = 'gravity' | 'normal' | 'friction' | 'tension' | 'applied' | 'reaction' | 'spring'
 export type ForceStatus = 'unique' | 'bounded' | 'indeterminate' | 'unavailable'
 
@@ -58,6 +59,7 @@ export interface ForceRecord {
   label: string
   regimes: string[] | null
   result_id: string | null
+  varies: boolean // its vector changes with time: read it from the timeline samples (vector here = the largest)
 }
 
 export interface ConstraintRecord {
@@ -93,6 +95,7 @@ export interface Quantity {
   status: ForceStatus
   range: [number | null, number | null] | null
   note: string
+  key: boolean // one of the answers the student should see first
 }
 
 export interface Step {
@@ -105,6 +108,7 @@ export interface Step {
   substituted_tex: string
   result_ids: string[]
   show: string[]
+  key: boolean // a key equation, shown as a panel in analytical view
 }
 
 export interface RegimeInfo {
@@ -118,6 +122,41 @@ export interface Prediction {
   question: string
   choices: { id: string; label: string }[]
   answer: string
+  kind?: 'check' // asked after the lesson, to check understanding
+  explanation?: string
+}
+
+/** A labelled marking: the value shown always comes from an input or result id. */
+export interface Annotation {
+  id: string
+  kind: 'label' | 'dimension' | 'arc'
+  quantity_id: string | null
+  text: string
+  caption: string
+  points: Vec3[]
+  anchor: Vec3
+  follows: string | null // a body id: the anchor is relative to that body's position
+}
+
+export interface Series {
+  id: string
+  label: string
+  body: string | null
+  style: 'solid' | 'dashed'
+  color: string // a palette key
+  t: number[]
+  y: number[]
+}
+
+export interface GraphDefinition {
+  id: string
+  title: string
+  x_label: string
+  x_unit: string
+  y_label: string
+  y_unit: string
+  series: Series[]
+  guides: { y: number; label: string; quantity_id: string }[]
 }
 
 export interface Decomposition {
@@ -140,6 +179,7 @@ export interface Sample {
   t: number
   bodies: Record<string, BodySample>
   energy: Record<string, number>
+  forces: Record<string, Vec3> // vectors of forces that vary with time (N)
 }
 
 export interface Segment {
@@ -191,6 +231,9 @@ export interface SceneGraph {
     lesson: Record<string, unknown>[]
     predictions: Prediction[]
     decompositions: Decomposition[]
+    annotations: Annotation[]
+    graphs: GraphDefinition[]
+    assumptions: string[]
   }
   timeline: TimelineModel | null
   checks: CheckModel[]
@@ -238,6 +281,24 @@ export interface ProblemResponse {
   from_problem?: string[]
   assumed?: string[]
   dropped?: string[]
+  analysis?: QuestionAnalysis
+  plan?: LearningPlan
   scene?: SceneGraph
   families?: FamilyInfo[]
+}
+
+/** What the reader understood about the question (the LLM's reading, checked by code). */
+export interface QuestionAnalysis {
+  subject: string
+  topic: string
+  question_type: 'conceptual' | 'numerical'
+  belief: string
+  reason: string
+  assumptions: string[]
+}
+
+/** How RealSim will teach it: chosen by code from the question type and the scene. */
+export interface LearningPlan {
+  strategy: string
+  stages: { id: string; title: string; detail: string }[]
 }

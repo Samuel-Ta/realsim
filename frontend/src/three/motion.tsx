@@ -16,7 +16,7 @@ import type { Poses } from './view'
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2])
 
 /** A tapered, fading ribbon of where the body was over the last moment of simulation time. */
-export function VelocityTrail({ scene, poses, size, emphasis, quality }: { scene: SceneGraph; poses: Poses; size: number; emphasis: number; quality: QualitySettings }) {
+export function VelocityTrail({ scene, bodyId, poses, size, emphasis, quality }: { scene: SceneGraph; bodyId: string; poses: Poses; size: number; emphasis: number; quality: QualitySettings }) {
   const n = quality.trails === 'full' ? 64 : quality.trails === 'reduced' ? 32 : 12
   const mesh = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -49,7 +49,7 @@ export function VelocityTrail({ scene, poses, size, emphasis, quality }: { scene
     const at = mesh.geometry.getAttribute('aT') as THREE.BufferAttribute
     const w = size * MOTION.trailWidth
     const pts: THREE.Vector3[] = []
-    for (let i = 0; i < n; i++) pts.push(v3(stateAt(tl, t0 + ((t1 - t0) * i) / (n - 1)).bodies.body.p))
+    for (let i = 0; i < n; i++) pts.push(v3(stateAt(tl, t0 + ((t1 - t0) * i) / (n - 1)).bodies[bodyId].p))
     let moving = 0
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)]
@@ -74,7 +74,7 @@ export function VelocityTrail({ scene, poses, size, emphasis, quality }: { scene
 }
 
 /** A golden glow behind an accelerating body; its size is a visual gain on |a| from the timeline. */
-export function AccelerationWake({ scene, poses, size, emphasis }: { scene: SceneGraph; poses: Poses; size: number; emphasis: number }) {
+export function AccelerationWake({ scene, bodyId, poses, size, emphasis }: { scene: SceneGraph; bodyId: string; poses: Poses; size: number; emphasis: number }) {
   const ref = useRef<THREE.Mesh>(null)
   const { camera } = useThree()
   const mat = useMemo(
@@ -93,7 +93,8 @@ export function AccelerationWake({ scene, poses, size, emphasis }: { scene: Scen
   useFrame(() => {
     const tl = scene.timeline
     if (!tl || !ref.current) return
-    const b = stateAt(tl, poses.t).bodies.body
+    const b = stateAt(tl, poses.t).bodies[bodyId]
+    if (!b) return
     const a = v3(b.a)
     const mag = a.length()
     const moving = Math.hypot(...b.v) > 1e-3
@@ -112,8 +113,12 @@ export function AccelerationWake({ scene, poses, size, emphasis }: { scene: Scen
   )
 }
 
-/** When playback passes an event, a translucent copy marks where it happened and fades. */
-export function EventGhosts({ scene, poses, body, onEvent }: { scene: SceneGraph; poses: Poses; body: PhysicalObject | undefined; onEvent: (type: string, time: number) => void }) {
+/**
+ * When playback passes an event, a translucent copy marks where it happened and fades. With several
+ * bodies, only those the event changes (their velocity jumps) are marked; `announce` (one instance)
+ * reports the event to the stage for camera and post-processing cues.
+ */
+export function EventGhosts({ scene, poses, body, onEvent, announce = true, multi = false }: { scene: SceneGraph; poses: Poses; body: PhysicalObject | undefined; onEvent: (type: string, time: number) => void; announce?: boolean; multi?: boolean }) {
   const last = useRef(poses.t)
   const pool = useRef<{ born: number; p: THREE.Vector3; q: THREE.Quaternion }[]>([])
   const meshes = useRef<(THREE.Mesh | null)[]>([])
@@ -127,9 +132,12 @@ export function EventGhosts({ scene, poses, body, onEvent }: { scene: SceneGraph
     if (tl && poses.t > last.current) {
       for (const e of tl.events) {
         if (e.time > last.current && e.time <= poses.t) {
-          const pre = e.pre.bodies.body
-          if (pre) pool.current.push({ born: now, p: v3(pre.p), q: new THREE.Quaternion(pre.q[1], pre.q[2], pre.q[3], pre.q[0]) })
-          onEvent(e.type, e.time)
+          const id = body?.id ?? 'body'
+          const pre = e.pre.bodies[id]
+          const post = e.post.bodies[id]
+          const changed = !multi || (!!pre && !!post && Math.hypot(pre.v[0] - post.v[0], pre.v[1] - post.v[1], pre.v[2] - post.v[2]) > 1e-9)
+          if (pre && changed) pool.current.push({ born: now, p: v3(pre.p), q: new THREE.Quaternion(pre.q[1], pre.q[2], pre.q[3], pre.q[0]) })
+          if (announce) onEvent(e.type, e.time)
         }
       }
     }
@@ -275,7 +283,7 @@ export function DissipationParticles({ scene, poses, size, emphasis, quality }: 
       // the emission rate follows the physical rate of dissipation, relative to the weight's scale
       const rate = dissipationRate(scene.timeline, poses.t)
       state.debt += Math.min(140, (rate / W) * 55 * emphasis) * dt
-      const vb = scene.timeline ? v3(stateAt(scene.timeline, poses.t).bodies.body.v) : new THREE.Vector3()
+      const vb = scene.timeline ? v3(stateAt(scene.timeline, poses.t).bodies[owner.id]?.v ?? [0, 0, 0]) : new THREE.Vector3()
       while (state.debt >= 1) {
         state.debt -= 1
         const i = state.next++ % count

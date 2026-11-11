@@ -238,7 +238,10 @@ READER_CLASSIFY_PROMPT = """\
 You sort physics problems for RealSim, a teaching app with a 3D physics engine. \
 Pick the one problem family that matches the physical situation described, or \
 "unsupported" if none does. Judge by the situation, not by the question asked. \
-Give a one-sentence reason. Families:
+Give a one-sentence reason. Also say whether the question is "conceptual" (asks why \
+or whether something happens, with no values to work with) or "numerical" (gives \
+values and asks for a result), and, if it tests a common belief, state that belief \
+in a few words (e.g. "heavier objects fall faster"), or "" if none. Families:
 """
 
 READER_EXTRACT_PROMPT = """\
@@ -256,10 +259,27 @@ class ProblemRead:
     reason: str
     spec: BaseModel | None = None
     dropped: list[str] = field(default_factory=list)  # values the model gave that aren't in the text
+    question_type: str = "numerical"  # "conceptual" or "numerical"
+    belief: str = ""  # the common belief the question tests, in the model's words ("" if none)
 
 
 def _family_choice_model(names: list[str]) -> type[BaseModel]:
-    return create_model("FamilyChoice", family=(Literal[tuple([*names, "unsupported"])], ...), reason=(str, ...))
+    return create_model(
+        "FamilyChoice",
+        family=(Literal[tuple([*names, "unsupported"])], ...),
+        reason=(str, ...),
+        question_type=(Literal["conceptual", "numerical"], "numerical"),
+        belief=(str, ""),
+    )
+
+
+def question_type(text: str, said: str) -> str:
+    """A question with no numbers in it can't be numerical, whatever the model said."""
+    return "conceptual" if not re.search(r"\d", text) else said
+
+
+def _choice(family: str, reason: str, qtype: str = "numerical", belief: str = "") -> dict:
+    return {"role": "assistant", "content": json.dumps({"family": family, "reason": reason, "question_type": qtype, "belief": belief})}
 
 
 def read_problem(text: str) -> ProblemRead:
@@ -273,18 +293,25 @@ def read_problem(text: str) -> ProblemRead:
         message
         for f in families.values()
         for problem, _ in f.reader_examples[:1]
+        for message in ({"role": "user", "content": problem}, _choice(f.name, f"It is a {f.title.lower()} problem.", question_type(problem, "numerical")))
+    ]
+    examples += [
+        message
+        for f in families.values()
+        if f.reader_concept
         for message in (
-            {"role": "user", "content": problem},
-            {"role": "assistant", "content": json.dumps({"family": f.name, "reason": f"It is a {f.title.lower()} problem."})},
+            {"role": "user", "content": f.reader_concept[0]},
+            _choice(f.name, f"It asks about {f.title.lower()}.", "conceptual", f.reader_concept[1]),
         )
     ]
     examples += [
         {"role": "user", "content": "A capacitor of 10 microfarads is charged to 5 V. How much energy does it store?"},
-        {"role": "assistant", "content": json.dumps({"family": "unsupported", "reason": "It is about electric circuits, not mechanics."})},
+        _choice("unsupported", "It is about electric circuits, not mechanics."),
     ]
     choice = _structured(READER_CLASSIFY_PROMPT + listing, "", [*examples, {"role": "user", "content": text}], choice_model, "problem reader")
+    qtype, belief = question_type(text, choice.question_type), choice.belief.strip()[:120]
     if choice.family == "unsupported":
-        return ProblemRead("unsupported", choice.reason)
+        return ProblemRead("unsupported", choice.reason, question_type=qtype, belief=belief)
     fam = families[choice.family]
     worked = [
         message
@@ -296,7 +323,7 @@ def read_problem(text: str) -> ProblemRead:
     if fam.reader_check:
         spec, cleared = fam.reader_check(spec, text)
         dropped = sorted({*dropped, *cleared})
-    return ProblemRead(fam.name, choice.reason, spec, dropped)
+    return ProblemRead(fam.name, choice.reason, spec, dropped, qtype, belief)
 
 
 # quantity class name -> (dimension, converter to SI)

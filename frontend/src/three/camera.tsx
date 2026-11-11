@@ -9,7 +9,7 @@ import type { SceneGraph } from '../scene/SceneGraph'
 import { stateAt } from '../scene/timeline'
 import type { Clock } from './clock'
 import { CAMERA, CAMERA_CUES } from './config/rendering'
-import type { CameraCommand, Poses } from './view'
+import { centroid, type CameraCommand, type Poses } from './view'
 
 interface Props {
   scene: SceneGraph
@@ -154,14 +154,14 @@ export function CameraDirector({
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, false)
   }, [scene, poses])
 
-  const tmp = useMemo(() => ({ t: new THREE.Vector3(), p: new THREE.Vector3(), off: new THREE.Vector3() }), [])
+  const tmp = useMemo(() => ({ t: new THREE.Vector3(), p: new THREE.Vector3(), off: new THREE.Vector3(), c: new THREE.Vector3() }), [])
+  const movers = useMemo(() => scene.physical.objects.filter((o) => o.dynamic).map((o) => o.id), [scene])
   useFrame((_, dt) => {
     const c = ref.current
     if (!c) return
     // the focus point (for depth of field): what the shot is about
     if (focus) {
-      const b = poses.bodies.get('body')
-      if (b) focus.lerp(b.p, 1 - Math.exp(-dt * 4))
+      if (centroid(poses, movers, tmp.c)) focus.lerp(tmp.c, 1 - Math.exp(-dt * 4))
     }
     if (!cinematic || !drivingRef.current) return
     if (decomposeStart !== null && performance.now() - decomposeStart < 2800) {
@@ -171,9 +171,18 @@ export function CameraDirector({
     const tl = scene.timeline
     if (clock?.playing && tl) {
       // track the moving body, leading it slightly so its destination stays in view
-      const st = stateAt(tl, clock.t).bodies.body
-      if (!st) return
-      tmp.t.set(st.p[0] + st.v[0] * CAMERA.lookAhead, st.p[1] + st.v[1] * CAMERA.lookAhead, st.p[2])
+      // (with several bodies, their middle)
+      const bodies = stateAt(tl, clock.t).bodies
+      const ids = movers.filter((id) => bodies[id])
+      if (!ids.length) return
+      tmp.t.set(0, 0, 0)
+      for (const id of ids) {
+        const st = bodies[id]
+        tmp.t.x += st.p[0] + st.v[0] * CAMERA.lookAhead
+        tmp.t.y += st.p[1] + st.v[1] * CAMERA.lookAhead
+        tmp.t.z += st.p[2]
+      }
+      tmp.t.multiplyScalar(1 / ids.length)
       c.getTarget(tmp.p)
       const k = 1 - Math.exp(-dt * CAMERA.trackDamping)
       tmp.p.lerp(tmp.t, k)

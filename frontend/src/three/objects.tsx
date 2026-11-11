@@ -132,3 +132,25 @@ function HighlightShell({ radius }: { radius: number }) {
     </mesh>
   )
 }
+
+/** A glass vacuum tube: an open cylinder standing on the ground, around the bodies inside it. */
+export function Tube({ obj, look }: { obj: PhysicalObject; look: Look }) {
+  const r = obj.dimensions.radius
+  const h = obj.dimensions.height
+  const geometry = useMemo(() => new THREE.CylinderGeometry(r, r, h, 64, 1, true), [r, h])
+  const rim = useMemo(() => new THREE.TorusGeometry(r, r * 0.025, 8, 96), [r])
+  const glass = 0.1 + 0.08 * (1 - look.blend.bodyOpacity)
+  return (
+    <group position={[obj.position[0], obj.position[1] + h / 2, obj.position[2]]}>
+      <mesh geometry={geometry} renderOrder={1}>
+        <meshPhysicalMaterial color="#b7d9ee" roughness={0.08} metalness={0} transparent opacity={glass} depthWrite={false} side={THREE.DoubleSide} envMapIntensity={0.8} clearcoat={1} />
+      </mesh>
+      <Edges geometry={geometry} opacity={Math.max(0.12, look.blend.diagramWireframe * 0.5)} />
+      {[-h / 2, h / 2].map((y) => (
+        <mesh key={y} geometry={rim} position={[0, y, 0]} rotation-x={Math.PI / 2}>
+          <meshStandardMaterial color="#9fb6c8" metalness={0.9} roughness={0.3} />
+        </mesh>
+      ))}
+    </group>
+  )
+}

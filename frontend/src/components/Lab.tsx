@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, getFamilies, readProblem, solveFamily } from '../api'
-import type { ComparisonCard, FamilyInfo, SceneGraph } from '../scene/SceneGraph'
+import type { ComparisonCard, FamilyInfo, LearningPlan, QuestionAnalysis, SceneGraph } from '../scene/SceneGraph'
 import { createClock } from '../three/clock'
 import { Stage } from '../three/Stage'
 import { INITIAL_VIEW, type CameraCommand, type ViewState } from '../three/view'
 import { deepFreeze, ENCODINGS } from '../three/truth/visualTruth'
 import { MODES, type QualityTier, type VisualMode } from '../three/visualConfig'
 import { LessonPlayer, type LessonHandle } from './LessonPlayer'
+import { LiveGraph } from './LiveGraph'
 import './Lab.css'
 
 type Params = Record<string, number | string>
@@ -29,6 +30,7 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
   const [problem, setProblem] = useState('')
   const [reading, setReading] = useState(false)
   const [readNote, setReadNote] = useState<string | null>(null)
+  const [understood, setUnderstood] = useState<{ analysis: QuestionAnalysis; plan: LearningPlan } | null>(null)
   const [view, setView] = useState<ViewState>(INITIAL_VIEW)
   const [camera, setCamera] = useState<CameraCommand | null>(null)
   const [driving, setDriving] = useState(true)
@@ -103,6 +105,7 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
         return
       }
       lesson.current?.stop()
+      setUnderstood(r.analysis && r.plan ? { analysis: r.analysis, plan: r.plan } : null)
       solvedParams.current = null // a new problem: no ghost
       setGhost(null)
       setCard(null)
@@ -121,7 +124,10 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
 
   const fam = families.find((f) => f.name === family)
   const results = scene ? new Map(scene.educational.results.map((q) => [q.id, q])) : new Map()
-  const keyResults = ['a0', 'f_holds', 'f_rolls', 'f_slides_down', 'N', 't_bottom', 'v_bottom', 't_stop', 'd_stop', 'angle_crit'].filter((k) => results.has(k))
+  const quantities = scene ? new Map([...scene.educational.inputs, ...scene.educational.results].map((q) => [q.id, q])) : new Map()
+  // the answers to show first: the results the solver marks as key (older scenes: a fixed list)
+  const keyed = scene?.educational.results.filter((q) => q.key).map((q) => q.id) ?? []
+  const keyResults = keyed.length ? keyed : ['a0', 'f_holds', 'f_rolls', 'f_slides_down', 'N', 't_bottom', 'v_bottom', 't_stop', 'd_stop', 'angle_crit'].filter((k) => results.has(k))
   const checksOk = scene ? scene.checks.every((c) => c.ok) : true
 
   return (
@@ -138,11 +144,13 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
           <button type="button" className="primary" onClick={read} disabled={reading || !!llmStatus || !problem.trim()} title={llmStatus ?? undefined}>
             {reading ? 'Reading…' : 'Solve it in 3D'}
           </button>
-          {fam?.examples.map((ex, i) => (
-            <button key={i} type="button" className="chip" onClick={() => setProblem(ex)}>
-              Example {i + 1}
-            </button>
-          ))}
+          {families.flatMap((f) =>
+            f.examples.slice(0, 2).map((ex, i) => (
+              <button key={`${f.name}-${i}`} type="button" className="chip" title={ex} onClick={() => setProblem(ex)}>
+                {f.title} {i + 1}
+              </button>
+            )),
+          )}
         </div>
         {llmStatus && <p className="small muted">{llmStatus} You can still use the sliders below.</p>}
         {readNote && <p className="small note">{readNote}</p>}
@@ -176,6 +184,9 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
               )}
             </div>
             <Playback clock={clock} now={now} end={scene.timeline?.t_end ?? 0} />
+            {scene.educational.graphs.map((g) => (
+              <LiveGraph key={g.id} graph={g} now={now} quantities={quantities} onSeek={(t) => clock.seek(t)} />
+            ))}
             <div className="lab-modes">
               <label htmlFor="mode">View</label>
               <input
@@ -253,6 +264,38 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
           </div>
 
           <aside className="lab-side">
+            {understood && (
+              <div className="understood-card" role="region" aria-label="What RealSim understood">
+                <h3>What RealSim understood</h3>
+                <p className="small">
+                  <span className="tag">{understood.analysis.subject}</span> <span className="tag">{understood.analysis.topic}</span>{' '}
+                  <span className="tag">{understood.analysis.question_type === 'conceptual' ? 'a “why” question' : 'a problem to solve'}</span>
+                </p>
+                {understood.analysis.belief && (
+                  <p className="small">
+                    It tests the idea that <em>“{understood.analysis.belief}”</em>.
+                  </p>
+                )}
+                <p className="small muted">How we'll work through it ({understood.plan.strategy}):</p>
+                <ol className="plan small">
+                  {understood.plan.stages.map((st) => (
+                    <li key={st.id}>
+                      <b>{st.title}</b>: {st.detail}
+                    </li>
+                  ))}
+                </ol>
+                {understood.analysis.assumptions.length > 0 && (
+                  <details className="small">
+                    <summary>Assumptions in the model</summary>
+                    <ul>
+                      {understood.analysis.assumptions.map((a) => (
+                        <li key={a}>{a}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
             <div className="regime-card">
               <h3>What happens</h3>
               <p>

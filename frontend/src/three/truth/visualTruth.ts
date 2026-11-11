@@ -21,15 +21,29 @@ export function deepFreeze<T>(o: T): T {
 
 const UP = new THREE.Vector3(0, 1, 0)
 
-/** Where and how to draw a force: direction from physics, length from the visual layer. */
-export function forceTransform(origin: THREE.Vector3, force: ForceRecord, display: ForceDisplay, grow = 1) {
+/**
+ * A force at this moment. A force that varies with time (drag) takes its vector from the timeline
+ * sample; its record keeps the largest value. Returns a new record: the frozen one is never touched.
+ */
+export function forceNow(force: ForceRecord, sampled: [number, number, number] | undefined): ForceRecord {
+  if (!force.varies || !sampled) return force
+  return { ...force, vector: sampled, magnitude: Math.hypot(...sampled) }
+}
+
+/**
+ * Where and how to draw a force: direction from physics, length from the visual layer. For a
+ * varying force, the drawn length scales with |F(t)| on the scene's same single arrow scale (the
+ * display length belongs to the recorded, largest magnitude).
+ */
+export function forceTransform(origin: THREE.Vector3, force: ForceRecord, display: ForceDisplay, grow = 1, recorded?: ForceRecord) {
   const direction = new THREE.Vector3(...force.vector).normalize()
+  const ratio = recorded && recorded.magnitude > 0 ? Math.min(force.magnitude / recorded.magnitude, 1) : 1
   return {
     position: origin.clone(),
     direction,
     quaternion: new THREE.Quaternion().setFromUnitVectors(UP, direction),
-    length: display.length * Math.min(Math.max(grow, 0), 1),
-    capped: display.capped,
+    length: display.length * ratio * Math.min(Math.max(grow, 0), 1),
+    capped: display.capped && ratio > 0.999,
   }
 }
 

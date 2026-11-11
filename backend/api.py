@@ -612,6 +612,7 @@ def read_and_solve(req: ProblemRequest) -> dict:
         raise HTTPException(status_code=502, detail=str(e)) from e
     if read.family == "unsupported":
         return {"supported": False, "reason": read.reason, "families": registry.describe()}
+    from teaching.plan import learning_plan
     fam = registry.get(read.family)
     try:
         params, given, assumed = fam.from_spec(read.spec)
@@ -626,6 +627,15 @@ def read_and_solve(req: ProblemRequest) -> dict:
         "from_problem": given,
         "assumed": assumed,
         "dropped": read.dropped,
+        "analysis": {
+            "subject": "physics",
+            "topic": fam.title,
+            "question_type": read.question_type,
+            "belief": read.belief,
+            "reason": read.reason,
+            "assumptions": scene.educational.assumptions,
+        },
+        "plan": learning_plan(read.question_type, scene, bool(fam.fields)),
         "scene": scene.model_dump(mode="json"),
     }
 

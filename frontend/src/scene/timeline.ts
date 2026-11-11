@@ -9,6 +9,7 @@ export interface TimelineState {
   regime: string
   segment: number
   bodies: Record<string, BodySample>
+  forces: Record<string, Vec3> // forces that vary with time, interpolated linearly
 }
 
 const add = (a: Vec3, b: Vec3, s = 1): Vec3 => [a[0] + s * b[0], a[1] + s * b[1], a[2] + s * b[2]]
@@ -55,6 +56,14 @@ function interpolate(a: Sample, b: Sample, t: number): Record<string, BodySample
   return out
 }
 
+function interpolateForces(a: Sample, b: Sample, u: number): Record<string, Vec3> {
+  const out: Record<string, Vec3> = {}
+  const fa = a.forces ?? {}
+  const fb = b.forces ?? {}
+  for (const k of Object.keys(fa)) out[k] = lerp3(fa[k], fb[k] ?? fa[k], u)
+  return out
+}
+
 /** The segment holding time t: [t0, t1), the last one closed at its end. */
 export function segmentIndex(tl: TimelineModel, t: number): number {
   const segs = tl.segments
@@ -70,7 +79,7 @@ export function stateAt(tl: TimelineModel, time: number): TimelineState {
   const seg = tl.segments[si]
   const s = seg.samples
   const tt = Math.min(Math.max(t, seg.t0), seg.t1)
-  if (s.length === 1) return { t: tt, regime: seg.regime, segment: si, bodies: s[0].bodies }
+  if (s.length === 1) return { t: tt, regime: seg.regime, segment: si, bodies: s[0].bodies, forces: s[0].forces ?? {} }
   // binary search for the samples around tt
   let lo = 0
   let hi = s.length - 1
@@ -81,6 +90,6 @@ export function stateAt(tl: TimelineModel, time: number): TimelineState {
   }
   const a = s[lo]
   const b = s[hi]
-  if (b.t === a.t) return { t: tt, regime: seg.regime, segment: si, bodies: a.bodies }
-  return { t: tt, regime: seg.regime, segment: si, bodies: interpolate(a, b, tt) }
+  if (b.t === a.t) return { t: tt, regime: seg.regime, segment: si, bodies: a.bodies, forces: a.forces ?? {} }
+  return { t: tt, regime: seg.regime, segment: si, bodies: interpolate(a, b, tt), forces: interpolateForces(a, b, (tt - a.t) / (b.t - a.t)) }
 }

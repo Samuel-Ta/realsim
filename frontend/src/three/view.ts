@@ -54,10 +54,26 @@ export interface Poses {
   t: number
   regime: string
   bodies: Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>
+  forces: Record<string, [number, number, number]> // time-varying force vectors at t (from the timeline)
 }
 
 export function createPoses(): Poses {
-  return { t: 0, regime: '', bodies: new Map() }
+  return { t: 0, regime: '', bodies: new Map(), forces: {} }
+}
+
+/** The middle of the moving bodies: what the camera follows when there is more than one. */
+export function centroid(poses: Poses, ids: string[], out: THREE.Vector3): boolean {
+  out.set(0, 0, 0)
+  let n = 0
+  for (const id of ids) {
+    const b = poses.bodies.get(id)
+    if (b) {
+      out.add(b.p)
+      n++
+    }
+  }
+  if (n) out.multiplyScalar(1 / n)
+  return n > 0
 }
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
