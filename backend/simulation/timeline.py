@@ -92,7 +92,8 @@ def interpolate(a: SimulationState, b: SimulationState, t: float) -> SimulationS
             (1 - u) * sa.angular_velocity + u * sb.angular_velocity,
         )
     energy = {k: (1 - u) * a.energy[k] + u * b.energy.get(k, a.energy[k]) for k in a.energy}
-    return SimulationState(t, bodies, energy, a.regime)
+    forces = {k: (1 - u) * a.forces[k] + u * b.forces.get(k, a.forces[k]) for k in a.forces}
+    return SimulationState(t, bodies, energy, a.regime, forces)
 
 
 def _sample_times(solver_t: np.ndarray, t0: float, t1: float, dt: float) -> np.ndarray:

@@ -27,6 +27,7 @@ def sample(s: SimulationState) -> Sample:
             for k, b in s.bodies.items()
         },
         energy={k: float(v) for k, v in s.energy.items()},
+        forces={k: v3(v) for k, v in s.forces.items()},
     )
 
 

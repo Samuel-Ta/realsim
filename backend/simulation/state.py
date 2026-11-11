@@ -23,6 +23,7 @@ class SimulationState:
     bodies: dict[str, BodyState]
     energy: dict[str, float] = field(default_factory=dict)  # kinetic, potential, dissipated, ...
     regime: str = ""
+    forces: dict[str, np.ndarray] = field(default_factory=dict)  # time-varying force vectors, by force id
 
 
 @dataclass

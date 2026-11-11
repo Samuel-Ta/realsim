@@ -14,13 +14,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.2"
+SCHEMA_VERSION = "1.3"
 
 Vec3 = tuple[float, float, float]
 Quat4 = tuple[float, float, float, float]
 
 ObjectType = Literal[
-    "block", "ball", "incline", "ground", "table", "cable", "anchor", "ring", "beam", "pin", "roller", "pulley", "rope", "pivot", "spring", "weight"
+    "block", "ball", "incline", "ground", "table", "cable", "anchor", "ring", "beam", "pin", "roller", "pulley", "rope", "pivot", "spring", "weight",
+    "tube",  # a vacuum tube (glass chamber)
 ]
 ForceKind = Literal["gravity", "normal", "friction", "tension", "applied", "reaction", "spring"]
 ForceStatus = Literal["unique", "bounded", "indeterminate", "unavailable"]
@@ -64,6 +65,7 @@ class ForceRecord(Strict):
     label: str = ""
     regimes: list[str] | None = None  # shown only while the motion is in these regimes (None: always)
     result_id: str | None = None  # the result that holds its magnitude
+    varies: bool = False  # True: its vector changes with time; the timeline samples carry it (vector here = the largest)
 
 
 class ConstraintRecord(Strict):
@@ -118,6 +120,7 @@ class Quantity(Strict):
     status: ForceStatus = "unique"
     range: tuple[float | None, float | None] | None = None
     note: str = ""
+    key: bool = False  # one of the answers the student should see first
 
 
 class Step(Strict):
@@ -130,6 +133,7 @@ class Step(Strict):
     substituted_tex: str = ""
     result_ids: list[str] = Field(default_factory=list)
     show: list[str] = Field(default_factory=list)  # object / force / constraint ids it is about
+    key: bool = False  # a key equation, shown as a panel in analytical view
 
 
 class Regime(Strict):
@@ -154,6 +158,46 @@ class Decomposition(Strict):
     angle_result_id: str | None = None
 
 
+class Annotation(Strict):
+    """A labelled marking on the scene: what the problem stated or what the solver found.
+
+    The value shown always comes from an input or result id; the geometry is in world coordinates
+    (or, with `follows`, relative to that body's position).
+    """
+
+    id: str
+    kind: Literal["label", "dimension", "arc"]
+    quantity_id: str | None = None  # the input or result whose value is shown
+    text: str = ""  # shown before the value, e.g. "θ ="
+    caption: str = ""  # small caps line under it, e.g. "SLOPE ANGLE"
+    points: list[Vec3] = Field(default_factory=list)  # polyline for a dimension or an arc
+    anchor: Vec3 = (0.0, 0.0, 0.0)
+    follows: str | None = None  # a body id: the anchor moves with it
+
+
+class Series(Strict):
+    id: str
+    label: str
+    body: str | None = None
+    style: Literal["solid", "dashed"] = "solid"
+    color: str = "velocity"  # a palette key, not a colour
+    t: list[float]
+    y: list[float]
+
+
+class GraphDefinition(Strict):
+    """A graph of solver output against time, linked to the playback clock."""
+
+    id: str
+    title: str
+    x_label: str
+    x_unit: str
+    y_label: str
+    y_unit: str
+    series: list[Series]
+    guides: list[dict] = Field(default_factory=list)  # horizontal reference lines: {y, label, quantity_id}
+
+
 class EducationalLayer(Strict):
     inputs: list[Quantity]
     results: list[Quantity]
@@ -162,6 +206,9 @@ class EducationalLayer(Strict):
     lesson: list[dict] = Field(default_factory=list)  # EducationalAction dumps (teaching.actions), validated there
     predictions: list[dict] = Field(default_factory=list)  # prediction questions (teaching.predictions)
     decompositions: list[Decomposition] = Field(default_factory=list)
+    annotations: list[Annotation] = Field(default_factory=list)
+    graphs: list[GraphDefinition] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)  # what the model assumes, stated to the student
 
 
 # --- Timeline ---------------------------------------------------------------------
@@ -179,6 +226,7 @@ class Sample(Strict):
     t: float
     bodies: dict[str, BodySample]
     energy: dict[str, float] = Field(default_factory=dict)
+    forces: dict[str, Vec3] = Field(default_factory=dict)  # vectors of forces that vary with time (N)
 
 
 class SegmentModel(Strict):
