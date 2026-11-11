@@ -144,7 +144,7 @@ def test_the_milestone_question_is_routed_analysed_and_solved(monkeypatch):
     assert body["supported"] and body["family"] == "falling"
     assert body["analysis"]["question_type"] == "conceptual" and body["analysis"]["belief"] == "heavier objects fall faster"
     assert body["plan"]["stages"][0]["id"] == "predict" and body["plan"]["stages"][-1]["id"] == "check"
-    assert body["assumed"] and body["scene"]["schema_version"] == "1.3"
+    assert body["assumed"] and body["scene"]["schema_version"] == "1.4"
     # the reader saw a conceptual example for this family
     stage1 = calls[0][1]
     assert any(m["role"] == "user" and m["content"] == falling.FAMILY.reader_concept[0] for m in stage1)

@@ -39,7 +39,7 @@ def test_solve_returns_a_scene_and_echoes_the_version():
     out = r.json()
     assert out["version"] == 7 and out["comparison"] is None
     scene = out["scene"]
-    assert scene["schema_version"] == "1.3" and scene["educational"]["regime"]["name"] == "kinetic sliding"
+    assert scene["schema_version"] == "1.4" and scene["educational"]["regime"]["name"] == "kinetic sliding"
     assert all(c["ok"] for c in scene["checks"])
 
 

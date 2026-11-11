@@ -234,7 +234,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
     if (check && mine === token.current) {
       // the understanding check: the same idea in a new situation, after the lesson
       buddy({ active: true, target: null, mode: 'idle', speaking: true })
-      await say(check.question, mine)
+      await say(`Check your understanding. ${check.question}`, mine)
       const choice = await askPrediction(check)
       if (mine !== token.current) return
       const verdict = choice === check.answer ? "That's right." : `Not quite: the answer is “${check.choices.find((c) => c.id === check.answer)?.label}”.`
@@ -324,7 +324,10 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       </div>
       {asking && (
         <div className="prediction" role="group" aria-label="Make a prediction">
-          <strong>{asking.question}</strong>
+          <strong>
+            {asking.kind === 'check' && <span className="check-tag">Check your understanding · </span>}
+            {asking.question}
+          </strong>
           <div>
             {asking.choices.map((c) => (
               <button key={c.id} type="button" onClick={() => answer.current?.(c.id)}>

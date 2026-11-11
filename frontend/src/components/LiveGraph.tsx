@@ -12,9 +12,9 @@ const SERIES_COLORS: Record<string, string> = {
   acceleration: '#ffd23f',
 }
 
-const W = 340
-const H = 190
-const PAD = { l: 40, r: 12, t: 12, b: 30 }
+const W = 640
+const H = 220
+const PAD = { l: 44, r: 14, t: 12, b: 32 }
 
 /** Round tick steps (1, 2, 5 × 10ⁿ) covering [0, max]. */
 function ticks(max: number, n = 4): number[] {
@@ -95,7 +95,7 @@ export function LiveGraph({ graph, now, quantities, onSeek }: { graph: GraphDefi
           return (
             <g key={g.quantity_id} className="guide">
               <line x1={PAD.l} x2={W - PAD.r} y1={y(g.y)} y2={y(g.y)} />
-              <text x={W - PAD.r - 2} y={y(g.y) - 4} textAnchor="end">
+              <text x={PAD.l + 6} y={y(g.y) - 4} textAnchor="start">
                 {g.label}
                 {q && q.value !== null ? ` ${Number(q.value.toPrecision(3))} ${q.unit}` : ''}
               </text>
@@ -114,9 +114,10 @@ export function LiveGraph({ graph, now, quantities, onSeek }: { graph: GraphDefi
           />
         ))}
         <line x1={x(tt)} x2={x(tt)} y1={PAD.t} y2={H - PAD.b} className="cursor" />
-        {graph.series.map((s) => (
-          <circle key={s.id} cx={x(tt)} cy={y(valueAt(s.t, s.y, tt))} r={3.2} fill={SERIES_COLORS[s.color] ?? '#ccc'} />
-        ))}
+        {graph.series.map((s) =>
+          // a series ends where its body stops (a ball landing): no dot after that
+          tt <= s.t[s.t.length - 1] + 1e-9 ? <circle key={s.id} cx={x(tt)} cy={y(valueAt(s.t, s.y, tt))} r={3.2} fill={SERIES_COLORS[s.color] ?? '#ccc'} /> : null,
+        )}
       </svg>
     </figure>
   )

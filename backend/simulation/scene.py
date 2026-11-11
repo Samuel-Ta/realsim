@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 
 Vec3 = tuple[float, float, float]
 Quat4 = tuple[float, float, float, float]
@@ -105,6 +105,9 @@ class VisualLayer(Strict):
     forces: list[ForceDisplay]
     newtons_per_metre: float  # the scene's single arrow scale, shown in the legend
     bounds: tuple[Vec3, Vec3]  # scene box, for the camera
+    # the size of the things being explained (m), for arrow thickness, labels and effects, when it is much
+    # smaller than the scene box (a ball in a 10 m drop). None: the scene box size. A visual value only.
+    detail_scale: float | None = None
 
 
 # --- Educational layer -----------------------------------------------------------

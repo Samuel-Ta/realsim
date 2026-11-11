@@ -280,7 +280,7 @@ def solve(p: FallingParams) -> SceneGraph:
         },
         {
             "id": "moon_check", "kind": "check",
-            "question": "Check your understanding: on the Moon there is no air. An astronaut drops a hammer and a feather together. Which lands first?",
+            "question": "On the Moon there is no air. An astronaut drops a hammer and a feather together. Which lands first?",
             "choices": [{"id": "hammer", "label": "The hammer"}, {"id": "feather", "label": "The feather"}, {"id": "together", "label": "They land together"}],
             "answer": "together",
             "explanation": "With no air there is no drag, so a = mg/m = g for both, exactly like the vacuum tube. (Apollo 15 did this in 1971.)",
@@ -313,13 +313,15 @@ def solve(p: FallingParams) -> SceneGraph:
             PhysicalObject(id=b, type="ball", position=(m.x[b], m.y0, 0), dimensions={"radius": m.r}, mass=m.m[b], dynamic=True, label=NAMES[b])
         )
     size = max(top, span * 2)
-    displays, npm = force_display(forces, size)
+    detail = max(12 * m.r, 1.0)  # what the eye works at: a few ball sizes, not the 10 m drop
+    displays, npm = force_display(forces, detail)
     visual = VisualLayer(
         objects=[VisualObject(id="ground", geometry="plane", material="graphite"), VisualObject(id="tube", geometry="tube", material="frosted_glass")]
         + [VisualObject(id=b, geometry="sphere", material="steel" if b.startswith("heavy") else "rubber_orange") for b in BODIES],
         forces=displays,
         newtons_per_metre=npm,
         bounds=((m.x["heavy_vacuum"] - tube_r * 2, 0.0, -tube_r * 2), (m.x["light_air"] + tube_r * 2, top * 1.05, tube_r * 2)),
+        detail_scale=detail,
     )
 
     x_dim = m.x["heavy_vacuum"] - tube_r * 1.6
@@ -340,7 +342,7 @@ def solve(p: FallingParams) -> SceneGraph:
             )
         )
 
-    graphs = [speed_graph(tl, vt)]
+    graphs = [speed_graph(tl, vt, land)]
     return SceneGraph(
         family="falling",
         title=f"A {fmt_in(p.mass_heavy_kg)} kg ball and a {fmt_in(p.mass_light_kg)} kg ball, the same size, dropped {fmt_in(h)} m",
@@ -365,7 +367,8 @@ def finite(v: float) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def speed_graph(tl: Timeline, vt: dict) -> GraphDefinition:
+def speed_graph(tl: Timeline, vt: dict, land: dict) -> GraphDefinition:
+    """Each ball's speed until it lands (its last point is the speed just before landing)."""
     t_end = tl.t_end
     ts = [t_end * i / 200 for i in range(201)]
     series = []
@@ -375,7 +378,10 @@ def speed_graph(tl: Timeline, vt: dict) -> GraphDefinition:
         ("heavy_air", "heavy, air", "solid", "heavy"),
         ("light_air", "light, air", "solid", "light"),
     ):
-        series.append(Series(id=b, label=label, body=b, style=style, color=color, t=ts, y=[abs(float(tl.state_at(t).bodies[b].velocity[1])) for t in ts]))
+        t_land, v_land = land[b]
+        tb = [t for t in ts if t < t_land]
+        yb = [abs(float(tl.state_at(t).bodies[b].velocity[1])) for t in tb]
+        series.append(Series(id=b, label=label, body=b, style=style, color=color, t=tb + [t_land], y=yb + [v_land]))
     top = max(s for se in series for s in se.y)
     guides = [
         {"y": vt[b], "label": f"terminal speed, {b.split('_')[0]} ball", "quantity_id": f"vt_{b.split('_')[0]}"}

@@ -1,8 +1,8 @@
 // The scene graph: the contract between the physics, visualization and teaching engines.
-// Mirrors backend/simulation/scene.py (schema_version "1.3"). The renderer only reads it:
+// Mirrors backend/simulation/scene.py (schema_version "1.4"). The renderer only reads it:
 // every physical value comes from here, never from the renderer or the lesson.
 
-export const SCHEMA_VERSION = '1.3'
+export const SCHEMA_VERSION = '1.4'
 
 export type Vec3 = [number, number, number]
 export type Quat4 = [number, number, number, number] // w, x, y, z
@@ -222,7 +222,8 @@ export interface SceneGraph {
   title: string
   frames: FrameModel[]
   physical: { objects: PhysicalObject[]; forces: ForceRecord[]; constraints: ConstraintRecord[] }
-  visual: { objects: VisualObject[]; forces: ForceDisplay[]; newtons_per_metre: number; bounds: [Vec3, Vec3] }
+  // detail_scale: the size of what's being explained (m), for arrows, labels and effects; null: the scene box size
+  visual: { objects: VisualObject[]; forces: ForceDisplay[]; newtons_per_metre: number; bounds: [Vec3, Vec3]; detail_scale?: number | null }
   educational: {
     inputs: Quantity[]
     results: Quantity[]

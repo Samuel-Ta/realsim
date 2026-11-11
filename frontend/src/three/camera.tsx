@@ -25,7 +25,9 @@ export function sceneSize(scene: SceneGraph) {
   const [b0, b1] = scene.visual.bounds
   const lo = v(b0)
   const hi = v(b1)
-  return { centre: lo.clone().add(hi).multiplyScalar(0.5), size: Math.max(hi.x - lo.x, hi.y - lo.y, 0.5) }
+  const size = Math.max(hi.x - lo.x, hi.y - lo.y, 0.5)
+  // `size` frames the camera and the environment; `detail` sizes arrows, labels and effects
+  return { centre: lo.clone().add(hi).multiplyScalar(0.5), size, detail: scene.visual.detail_scale ?? size }
 }
 
 export function viewFor(cmd: CameraCommand, scene: SceneGraph, poses: Poses, fov: number): { pos: THREE.Vector3; target: THREE.Vector3 } {
@@ -183,6 +185,26 @@ export function CameraDirector({
         tmp.t.z += st.p[2]
       }
       tmp.t.multiplyScalar(1 / ids.length)
+      if (ids.length > 1) {
+        // a medium shot that keeps the whole group in frame (the scene box can be much bigger than the bodies)
+        let spread = 0
+        for (const id of ids) {
+          const p = bodies[id].p
+          spread = Math.max(spread, Math.hypot(p[0] - tmp.t.x, p[1] - tmp.t.y, p[2] - tmp.t.z))
+        }
+        const cam = c.camera as THREE.PerspectiveCamera
+        const { detail } = sceneSize(scene)
+        const want = Math.max(spread * 2.6, detail * 2.2) / (2 * Math.tan(((cam.fov ?? CAMERA.fov) * Math.PI) / 360))
+        c.getTarget(tmp.c)
+        c.getPosition(tmp.off)
+        tmp.off.sub(tmp.c)
+        const dist = tmp.off.length()
+        const k = 1 - Math.exp(-dt * CAMERA.trackDamping * 0.6)
+        tmp.c.lerp(tmp.t, 1 - Math.exp(-dt * CAMERA.trackDamping))
+        tmp.off.setLength(dist + (want - dist) * k)
+        void c.setLookAt(tmp.c.x + tmp.off.x, tmp.c.y + tmp.off.y, tmp.c.z + tmp.off.z, tmp.c.x, tmp.c.y, tmp.c.z, false)
+        return
+      }
       c.getTarget(tmp.p)
       const k = 1 - Math.exp(-dt * CAMERA.trackDamping)
       tmp.p.lerp(tmp.t, k)

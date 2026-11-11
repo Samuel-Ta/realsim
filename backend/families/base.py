@@ -112,6 +112,12 @@ def boundary(regime_of: Callable[[float], str], lo: float, hi: float, iters: int
     return (lo + hi) / 2
 
 
+def _differs(a: float | None, b: float | None) -> bool:
+    if a is None or b is None:
+        return a is not b
+    return not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
+
+
 def make_compare(keys: list[str]) -> Callable[[BaseModel, SceneGraph, BaseModel, SceneGraph], dict[str, Any]]:
     """A ghost-card comparison for any family: the inputs that changed, the regime, and these key results."""
 
@@ -126,7 +132,7 @@ def make_compare(keys: list[str]) -> Callable[[BaseModel, SceneGraph, BaseModel,
         values = [
             {"id": k, "symbol": news[k].symbol, "name": news[k].name, "from": olds[k].value if k in olds else None, "to": news[k].value, "unit": news[k].unit}
             for k in keys
-            if k in news and (k not in olds or olds[k].value != news[k].value)
+            if k in news and (k not in olds or _differs(olds[k].value, news[k].value))
         ]
         r_old, r_new = old.educational.regime, new.educational.regime
         if r_old.name != r_new.name:

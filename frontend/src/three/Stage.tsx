@@ -85,7 +85,7 @@ interface ContentProps {
 }
 
 function Content({ scene, ghost, view, blend, mode, poses, ghostPoses, quality, onEvent }: ContentProps) {
-  const { size } = sceneSize(scene)
+  const { detail: size } = sceneSize(scene) // what's drawn on the bodies is sized to them, not to the scene box
   const q = QUALITY[quality]
   const preset = MODES[mode]
   const em = preset.emphasis
