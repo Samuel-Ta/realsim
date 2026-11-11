@@ -14,7 +14,19 @@ export interface ViewState {
   equations: string[] // worked steps pinned in the scene (analytical)
   answer: string | null // result id being shown
   ghost: boolean
+  scanAt: number // when the view slider last moved (performance.now): the holographic scan band sweeps
+  buddy: BuddyState
 }
+
+/** Buddy's 3D presence: where it points and what it's doing. Presentation only. */
+export interface BuddyState {
+  active: boolean
+  target: string | null // an object, force or contact id
+  mode: 'idle' | 'point' | 'trace' | 'construct'
+  speaking: boolean
+}
+
+export const IDLE_BUDDY: BuddyState = { active: false, target: null, mode: 'idle', speaking: false }
 
 export const INITIAL_VIEW: ViewState = {
   mode: 0,
@@ -26,6 +38,8 @@ export const INITIAL_VIEW: ViewState = {
   equations: [],
   answer: null,
   ghost: true,
+  scanAt: 0,
+  buddy: IDLE_BUDDY,
 }
 
 export interface CameraCommand {

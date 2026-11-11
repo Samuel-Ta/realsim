@@ -506,9 +506,54 @@ def worked_steps(p, m, regime0, why0, tl, friction_by_regime, results) -> list[S
                     result_ids=["a0"], show=["W", "f_slides_spinning_down"],
                 )
             )
+    steps = [s.model_copy(update=_tex(s.id, p, m, regime0)) for s in steps]
     for e in tl.events:
         steps.append(Step(id=f"event_{e.id}", title=e.type.replace("_", " ").capitalize(), text=f"The simulation: it {e.description}.", show=["body"]))
     return steps
+
+
+def _tex(step_id: str, p, m, regime0: str) -> dict:
+    """TeX versions of a step's equation and its numbers, for the typeset panels (same values as the text)."""
+    th, W, N, g = fmt_in(p.angle_deg), m.W, m.N, fmt_in(p.g)
+    deg = r"^\circ"
+    unit = lambda u: r"\,\mathrm{" + u + "}"  # noqa: E731
+    k = p.k
+    table = {
+        "fbd": (r"W = m g", rf"W = {fmt_in(p.mass_kg)} \times {g} = {fmt(W)}{unit('N')}"),
+        "axes": (
+            r"W_{\parallel} = m g \sin\theta, \quad W_{\perp} = m g \cos\theta",
+            rf"W_{{\parallel}} = {fmt(W)} \sin {th}{deg} = {fmt(m.pull)}{unit('N')}, \quad W_{{\perp}} = {fmt(N)}{unit('N')}",
+        ),
+        "normal": (r"N = W_{\perp} = m g \cos\theta", rf"N = {fmt(N)}{unit('N')}"),
+        "friction": (
+            r"W_{\parallel} \;\; \text{vs} \;\; \mu_s N",
+            rf"{fmt(m.pull)}{unit('N')} \; {r'\le' if regime0 == 'holds' else '>'} \; {fmt_in(p.mu_s)} \times {fmt(N)} = {fmt(p.mu_s * N)}{unit('N')}",
+        ),
+        "rolling": (
+            r"a = \dfrac{g \sin\theta}{1 + I/(m r^2)}",
+            rf"a = \dfrac{{{g} \sin {th}{deg}}}{{1 + {fmt(k)}}} = {fmt(p.g * math.sin(m.th) / (1 + k))}{unit('m/s^2')}",
+        ),
+        "grip": (
+            r"\tfrac{k}{1+k}\, m g \sin\theta \;\; \text{vs} \;\; \mu_s N",
+            rf"{fmt(k / (1 + k) * m.pull)}{unit('N')} \; {r'\le' if regime0 == 'rolls' else '>'} \; {fmt(p.mu_s * N)}{unit('N')}",
+        ),
+        "slipping": (
+            r"a = g(\sin\theta - \mu_k \cos\theta), \quad \alpha = \dfrac{\mu_k N r}{I}",
+            rf"a = {fmt(p.g * (math.sin(m.th) - p.mu_k * math.cos(m.th)))}{unit('m/s^2')}",
+        ),
+    }
+    if step_id == "newton":
+        up = p.initial_speed_m_s < 0 and regime0 == "slides_up"
+        sign = "+" if up else "-"
+        a = p.g * (math.sin(m.th) + (1 if up else -1) * p.mu_k * math.cos(m.th))
+        return {
+            "equation_tex": (r"m a = m g \sin\theta " + sign + r" \mu_k N \;\Rightarrow\; a = g(\sin\theta " + sign + r" \mu_k \cos\theta)"),
+            "substituted_tex": rf"a = {g}(\sin {th}{deg} {sign} {fmt_in(p.mu_k)} \cos {th}{deg}) = {fmt(a)}{unit('m/s^2')}",
+        }
+    if step_id in table:
+        eq, sub = table[step_id]
+        return {"equation_tex": eq, "substituted_tex": sub}
+    return {}
 
 
 def build_lesson(p, steps: list[Step], regime0: str, tl) -> list[dict]:
@@ -520,11 +565,13 @@ def build_lesson(p, steps: list[Step], regime0: str, tl) -> list[dict]:
     L.add("grow_force", "N", duration=0.8)
     for f in by["fbd"].show[2:]:
         L.add("grow_force", f, duration=0.8)
+    L.add("buddy_trace", "W", duration=0.5)
     L.add("decompose", "W", say=by["axes"].text, frame="incline", view="force_focus", duration=1.8)
     L.add("show_equation", "axes", duration=1.2)
     L.add("show_equation", "normal", say=by["normal"].text, duration=1.2)
     for sid in ("friction", "grip"):
         if sid in by:
+            L.add("buddy_point", "contact", duration=0.5)
             L.add("highlight_contact", "contact", say=by[sid].text, view="contact_focus", duration=1.2)
             L.add("show_equation", sid, duration=1.5)
     for sid in ("newton", "rolling", "slipping"):

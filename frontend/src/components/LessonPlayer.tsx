@@ -10,7 +10,7 @@ import type { Prediction, SceneGraph } from '../scene/SceneGraph'
 import { LessonError, validateLesson, type EducationalAction } from '../teaching/actions'
 import { hush, speak } from '../teaching/speech'
 import type { Clock } from '../three/clock'
-import { INITIAL_VIEW, type CameraCommand, type ViewState } from '../three/view'
+import { IDLE_BUDDY, INITIAL_VIEW, type BuddyState, type CameraCommand, type ViewState } from '../three/view'
 
 export interface LessonHandle {
   stop: () => void
@@ -65,9 +65,13 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
   const unsubs = useRef<(() => void)[]>([])
   const nonce = useRef(0)
 
+  // Buddy's 3D presence follows the lesson (presentation only)
+  const buddy = (patch: Partial<BuddyState>) => setView((v) => ({ ...v, buddy: { ...v.buddy, ...patch } }))
+
   const stop = () => {
     token.current += 1
     hush()
+    setView((v) => ({ ...v, buddy: IDLE_BUDDY }))
     unsubs.current.forEach((u) => u())
     unsubs.current = []
     setRunning(false)
@@ -85,7 +89,9 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
   const say = async (text: string, mine: number) => {
     if (!text) return
     setCaption(text)
+    buddy({ speaking: true })
     await speak(text, mutedRef.current, () => mine === token.current)
+    buddy({ speaking: false })
   }
 
   const apply = async (a: EducationalAction, mine: number) => {
@@ -94,27 +100,40 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
     switch (a.type) {
       case 'show_scene':
         setView((v) => ({ ...v, focus: null, contact: null }))
+        buddy({ active: true, target: null, mode: 'idle' })
         camera(a.params.view ?? 'overview', null, a.duration)
         break
       case 'focus':
         setView((v) => ({ ...v, focus: a.target ?? null }))
+        buddy({ target: a.target ?? null, mode: 'point' })
         camera(a.params.view ?? 'object_focus', a.target ?? null, a.duration)
         break
       case 'grow_force':
         // forces need the bodies see-through enough to show the ones acting at the contact
         setView((v) => ({ ...v, revealed: { ...v.revealed, [a.target!]: now }, mode: Math.max(v.mode, 0.7) }))
+        buddy({ target: a.target ?? null, mode: 'point' })
         break
       case 'decompose':
         setView((v) => ({ ...v, decompose: { force: a.target!, frame: a.params.frame!, start: now }, focus: a.target ?? null, mode: Math.max(v.mode, 0.8) }))
         camera(a.params.view ?? 'force_focus', a.target ?? null, a.duration)
+        buddy({ target: a.target ?? null, mode: 'construct' })
         await wait(2700)
+        buddy({ mode: 'point' })
         break
       case 'highlight_contact':
         setView((v) => ({ ...v, contact: a.target ?? null, focus: a.target ?? null }))
         camera(a.params.view ?? 'contact_focus', a.target ?? null, a.duration)
+        buddy({ target: a.target ?? null, mode: 'point' })
+        break
+      case 'buddy_point':
+        buddy({ active: true, target: a.target ?? null, mode: 'point' })
+        break
+      case 'buddy_trace':
+        buddy({ active: true, target: a.target ?? null, mode: 'trace' })
         break
       case 'show_equation':
         setView((v) => ({ ...v, equations: [...v.equations.filter((e) => e !== a.target), a.target!] }))
+        buddy({ target: 'body', mode: 'idle' })
         // scroll the solution panel only, never the page (the stage must stay in view)
         requestAnimationFrame(() => {
           const li = document.querySelector<HTMLElement>(`.steps li[data-step="${a.target}"]`)
@@ -129,6 +148,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
         // its line comes first ("Now watch it go"), then the motion, with event lines as it passes them
         if (a.say) await say(a.say, mine)
         setView((v) => ({ ...v, focus: null, contact: null, decompose: null }))
+        buddy({ target: 'body', mode: 'idle' })
         clock.setSpeed(a.params.speed ?? 0.5)
         if (clock.direction < 0) clock.reverse()
         clock.seek(0)
@@ -178,7 +198,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       return
     }
     setRunning(true)
-    setView((v) => ({ ...INITIAL_VIEW, mode: 0, ghost: v.ghost }))
+    setView((v) => ({ ...INITIAL_VIEW, mode: 0, ghost: v.ghost, buddy: { ...IDLE_BUDDY, active: true } }))
     clock.pause()
     clock.seek(0)
     const timed = actions.filter((a) => a.clock !== 'lesson')
@@ -210,6 +230,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
     if (mine === token.current) {
       setRunning(false)
       setCaption('')
+      buddy({ active: false, target: null, mode: 'idle', speaking: false })
     }
   }
   const guessRef = useRef(guess)

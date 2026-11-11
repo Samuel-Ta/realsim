@@ -20,6 +20,7 @@ from simulation.scene import SceneGraph
 ActionType = Literal[
     "show_scene", "focus", "grow_force", "decompose", "highlight_contact", "tighten_rope", "torque_arc",
     "play_motion", "freeze", "ghost", "energy_bars", "moment_gradient", "show_equation", "show_answer", "say", "clear",
+    "buddy_point", "buddy_trace",  # Buddy's 3D presence: presentation only
 ]
 Clock = Literal["lesson", "simulation", "event"]
 CameraView = Literal["overview", "object_focus", "force_focus", "contact_focus", "top_view", "side_view", "diagram_view"]
@@ -89,6 +90,8 @@ def check_action(a: EducationalAction, scene: SceneGraph) -> None:
         "moment_gradient": (ids["beams"], "a beam"),
         "show_equation": (ids["steps"], "a worked step"),
         "show_answer": (ids["results"], "a result"),
+        "buddy_point": (focusable, "something in the scene"),
+        "buddy_trace": (ids["forces"], "a force"),
     }
     if a.type in need:
         pool, what = need[a.type]

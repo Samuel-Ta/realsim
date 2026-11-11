@@ -4,7 +4,8 @@ import type { ComparisonCard, FamilyInfo, SceneGraph } from '../scene/SceneGraph
 import { createClock } from '../three/clock'
 import { Stage } from '../three/Stage'
 import { INITIAL_VIEW, type CameraCommand, type ViewState } from '../three/view'
-import type { QualityTier } from '../three/visualConfig'
+import { deepFreeze, ENCODINGS } from '../three/truth/visualTruth'
+import { MODES, type QualityTier, type VisualMode } from '../three/visualConfig'
 import { LessonPlayer, type LessonHandle } from './LessonPlayer'
 import './Lab.css'
 
@@ -32,6 +33,8 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
   const [camera, setCamera] = useState<CameraCommand | null>(null)
   const [driving, setDriving] = useState(true)
   const [quality, setQuality] = useState<QualityTier>('high')
+  const [mode, setMode] = useState<VisualMode>('physical')
+  const [showKey, setShowKey] = useState(false)
   const [now, setNow] = useState(0)
   const clock = useMemo(() => createClock(), [])
   const version = useRef(0)
@@ -68,7 +71,7 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
         .then((r) => {
           if (r.version !== version.current) return
           if (sceneRef.current && previous) setGhost(sceneRef.current)
-          setScene(r.scene)
+          setScene(deepFreeze(r.scene)) // the renderer and lessons get read-only physics
           setCard(r.comparison)
           setError(null)
           solvedParams.current = r.params
@@ -159,6 +162,7 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
                 ghost={ghost}
                 clock={clock}
                 view={view}
+                mode={mode}
                 camera={camera}
                 cameraDriving={driving}
                 onUserCamera={onUserCamera}
@@ -181,13 +185,32 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
                 max={2}
                 step={0.01}
                 value={view.mode}
-                onChange={(e) => setView((v) => ({ ...v, mode: Number(e.target.value), allForces: true }))}
+                onChange={(e) => setView((v) => ({ ...v, mode: Number(e.target.value), allForces: true, scanAt: performance.now() }))}
               />
               <div className="mode-names" aria-hidden>
                 <span>Physical</span>
                 <span>Diagram</span>
                 <span>Analytical</span>
               </div>
+              <label className="small visual-mode">
+                Look{' '}
+                <select
+                  value={mode}
+                  onChange={(e) => {
+                    setMode(e.target.value as VisualMode)
+                    setView((v) => ({ ...v, scanAt: performance.now() }))
+                  }}
+                >
+                  {Object.values(MODES).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="small key-button" onClick={() => setShowKey((k) => !k)} aria-expanded={showKey}>
+                ⓘ What am I seeing?
+              </button>
               <label className="small quality">
                 Quality{' '}
                 <select value={quality} onChange={(e) => setQuality(e.target.value as QualityTier)}>
@@ -197,6 +220,26 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
                 </select>
               </label>
             </div>
+            {showKey && (
+              <div className="visual-key" role="region" aria-label="What each visual means">
+                <p className="small muted">Every visual element, and where it comes from. Glow and motion only point your eye; numbers come from the physics engine.</p>
+                <table className="small">
+                  <tbody>
+                    {ENCODINGS.map((e) => (
+                      <tr key={e.element}>
+                        <td>
+                          <b>{e.element}</b>
+                        </td>
+                        <td>
+                          <span className={`src src-${e.sourceType}`}>{e.sourceType === 'physical_result' ? 'physics' : e.sourceType === 'input' ? 'your input' : 'visual'}</span>
+                        </td>
+                        <td>{e.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
             <LessonPlayer
               ref={lesson}
               scene={scene}

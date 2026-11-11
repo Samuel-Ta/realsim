@@ -451,3 +451,150 @@ button.link {
   cursor: pointer;
   font-weight: 600;
 }
+
+/* --- Living Physics: spatial typography --------------------------------------------------- */
+/* Class B, forces and components: the number dominates, the caption says what it is. */
+.lbl {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+.lbl .lv {
+  display: block;
+  font: 600 14px/1.15 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.lbl .lc {
+  display: block;
+  margin-top: 1px;
+  font: 600 9.5px/1.2 Inter, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.lbl-force,
+.lbl-component {
+  border-left: 2px solid currentColor;
+  border-radius: 4px 7px 7px 4px;
+  background: rgba(8, 12, 22, 0.66);
+  padding: 3px 8px 3px 7px;
+}
+/* Class A, what the problem stated: quiet, attached to objects. */
+.lbl-physical {
+  background: rgba(8, 12, 22, 0.38);
+  border: 1px solid rgba(207, 226, 255, 0.18);
+  padding: 2px 7px;
+}
+.lbl-physical .lv {
+  font-size: 12.5px;
+}
+.lbl-physical .lc {
+  font-size: 8.5px;
+}
+/* Class C, analytical: floating glass panels with typeset equations. */
+.lbl-panel {
+  white-space: normal;
+  max-width: 340px;
+  padding: 8px 12px 9px;
+  border-radius: 10px;
+  color: #e8f1ff !important;
+  background: linear-gradient(160deg, rgba(20, 34, 58, 0.72), rgba(8, 14, 26, 0.66));
+  border: 1px solid rgba(140, 190, 255, 0.38);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(6px);
+  font-family: Inter, system-ui, sans-serif;
+}
+.lbl-panel .pt {
+  font: 600 9.5px/1.2 Inter, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fc2ff;
+  margin-bottom: 4px;
+}
+.lbl-panel .katex {
+  font-size: 1.02em;
+  color: #f2f6ff;
+}
+.lbl-panel .ps {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(140, 190, 255, 0.18);
+}
+.lbl-panel .ps .katex {
+  font-size: 0.92em;
+  color: #9fd6ff;
+}
+.lbl-note {
+  font: 600 12px/1.2 Inter, system-ui, sans-serif;
+}
+
+/* the mode picker and the visual key */
+.lab-modes {
+  grid-template-columns: auto 1fr auto auto auto;
+}
+.lab-modes .visual-mode {
+  grid-row: 1;
+  grid-column: 3;
+}
+.lab-modes .key-button {
+  grid-row: 1;
+  grid-column: 4;
+  white-space: nowrap;
+}
+.lab-modes .quality {
+  grid-column: 5;
+}
+@media (max-width: 720px) {
+  .lab-modes {
+    grid-template-columns: auto 1fr;
+  }
+  .lab-modes .visual-mode,
+  .lab-modes .key-button,
+  .lab-modes .quality {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+.visual-key {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.visual-key p {
+  margin: 0 0 6px;
+}
+.visual-key table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.visual-key td {
+  padding: 3px 6px;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.src {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.src-physical_result {
+  background: #1f3b2c;
+  color: #9fe3b8;
+}
+.src-input {
+  background: #2a3a52;
+  color: #cfe0ff;
+}
+.src-visual_parameter {
+  background: #3a2f14;
+  color: #f3d58c;
+}
+
+.lbl .lc i {
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 10.5px;
+}

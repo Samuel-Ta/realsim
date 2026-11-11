@@ -9,6 +9,9 @@ export interface Clock {
   playing: boolean
   speed: number // 0.25 … 2
   direction: 1 | -1
+  /** Playback-rate shaping at simulation time t (physics moments). Changes only how fast the
+   * timeline is read, never the physics. */
+  rate: ((t: number) => number) | null
   advance: (dt: number) => void
   play: () => void
   pause: () => void
@@ -34,10 +37,11 @@ export function createClock(end = 0): Clock {
     playing: false,
     speed: 0.5,
     direction: 1,
+    rate: null,
     advance(dt) {
       if (!c.playing || c.end <= 0) return
       const from = c.t
-      const next = c.t + c.direction * dt * c.speed
+      const next = c.t + c.direction * dt * c.speed * (c.rate ? c.rate(c.t) : 1)
       c.t = Math.min(Math.max(next, 0), c.end)
       if (c.direction > 0) firePasses(from, c.t)
       if (c.t === c.end || c.t === 0) c.playing = false

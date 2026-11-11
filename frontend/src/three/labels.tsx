@@ -14,7 +14,8 @@ export interface LabelEntry {
   anchor: THREE.Vector3
   visible: boolean
   alpha: number
-  kind: 'force' | 'equation' | 'note'
+  kind: 'force' | 'equation' | 'note' | 'physical' | 'panel' | 'component'
+  html?: string // rich content (value + caption, or a typeset equation): rendered instead of text
   el?: HTMLDivElement
   leader?: SVGLineElement
 }
@@ -63,7 +64,12 @@ export function LabelProjector() {
         e.leader = document.createElementNS('http://www.w3.org/2000/svg', 'line')
         svg.appendChild(e.leader)
       }
-      if (e.el.textContent !== e.text) e.el.textContent = e.text
+      if (e.html !== undefined) {
+        if (e.el.dataset.html !== e.html) {
+          e.el.innerHTML = e.html
+          e.el.dataset.html = e.html
+        }
+      } else if (e.el.textContent !== e.text) e.el.textContent = e.text
       e.el.style.color = e.color
       e.leader!.setAttribute('stroke', e.color)
       tmp.copy(e.anchor).project(camera)
@@ -96,7 +102,7 @@ export function LabelProjector() {
       el.style.transform = `translate(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px)`
       const cx = it.x
       const cy = it.y + it.h / 2
-      const moved = Math.hypot(cx - LABEL.pad - it.ax, cy - it.ay) > LABEL.leaderAfterPx
+      const moved = it.e.kind === 'panel' || Math.hypot(cx - LABEL.pad - it.ax, cy - it.ay) > LABEL.leaderAfterPx
       const l = it.e.leader!
       l.setAttribute('opacity', moved ? String(0.7 * it.e.alpha) : '0')
       l.setAttribute('x1', it.ax.toFixed(1))

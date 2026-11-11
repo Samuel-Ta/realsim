@@ -1,8 +1,8 @@
 // The scene graph: the contract between the physics, visualization and teaching engines.
-// Mirrors backend/simulation/scene.py (schema_version "1.1"). The renderer only reads it:
+// Mirrors backend/simulation/scene.py (schema_version "1.2"). The renderer only reads it:
 // every physical value comes from here, never from the renderer or the lesson.
 
-export const SCHEMA_VERSION = '1.1'
+export const SCHEMA_VERSION = '1.2'
 
 export type Vec3 = [number, number, number]
 export type Quat4 = [number, number, number, number] // w, x, y, z
@@ -101,6 +101,8 @@ export interface Step {
   text: string
   equation: string
   substituted: string
+  equation_tex: string
+  substituted_tex: string
   result_ids: string[]
   show: string[]
 }

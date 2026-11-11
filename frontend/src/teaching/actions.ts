@@ -21,6 +21,8 @@ export const ACTION_TYPES = [
   'show_answer',
   'say',
   'clear',
+  'buddy_point',
+  'buddy_trace',
 ] as const
 export type ActionType = (typeof ACTION_TYPES)[number]
 export const CAMERA_VIEWS = ['overview', 'object_focus', 'force_focus', 'contact_focus', 'top_view', 'side_view', 'diagram_view'] as const
@@ -101,6 +103,8 @@ export function parseAction(raw: Record<string, unknown>, scene: SceneGraph): Ed
     moment_gradient: [s.beams, 'a beam'],
     show_equation: [s.steps, 'a worked step'],
     show_answer: [s.results, 'a result'],
+    buddy_point: [focusable, 'something in the scene'],
+    buddy_trace: [s.forces, 'a force'],
   }
   const req = need[a.type]
   if (req && !req[0].has(a.target ?? '')) throw new LessonError(`${a.id}: ${a.type} needs ${req[1]}`)

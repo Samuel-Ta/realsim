@@ -2,9 +2,13 @@
 // it hands over control and stays out of the way until they give it back.
 
 import { CameraControls } from '@react-three/drei'
-import { useEffect, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { SceneGraph } from '../scene/SceneGraph'
+import { stateAt } from '../scene/timeline'
+import type { Clock } from './clock'
+import { CAMERA, CAMERA_CUES } from './config/rendering'
 import type { CameraCommand, Poses } from './view'
 
 interface Props {
@@ -71,7 +75,29 @@ export function viewFor(cmd: CameraCommand, scene: SceneGraph, poses: Poses, fov
   }
 }
 
-export function CameraDirector({ scene, poses, command, driving, onUserTookOver }: Props) {
+export interface EventCue {
+  type: string
+  nonce: number
+}
+
+/**
+ * The cinematic camera. Lesson commands set named views (with an establishing move for the
+ * overview). While the motion plays it tracks the body with a little look-ahead; during a
+ * decomposition it orbits slowly; at a simulation event it reframes. Any drag by the student
+ * hands control over until they give it back. Presentation only: it reads poses, never writes them.
+ */
+export function CameraDirector({
+  scene,
+  poses,
+  command,
+  driving,
+  onUserTookOver,
+  cinematic = false,
+  clock,
+  decomposeStart = null,
+  cue = null,
+  focus,
+}: Props & { cinematic?: boolean; clock?: Clock; decomposeStart?: number | null; cue?: EventCue | null; focus?: THREE.Vector3 }) {
   const ref = useRef<CameraControls>(null)
   const drivingRef = useRef(driving)
   drivingRef.current = driving
@@ -85,14 +111,37 @@ export function CameraDirector({ scene, poses, command, driving, onUserTookOver 
     return () => c.removeEventListener('controlstart', take)
   }, [onUserTookOver])
 
+  const lastView = useRef<{ view: CameraCommand['view']; target: string | null }>({ view: 'overview', target: null })
+
   useEffect(() => {
     const c = ref.current
     if (!c || !command || !drivingRef.current) return
     const cam = c.camera as THREE.PerspectiveCamera
-    const { pos, target } = viewFor(command, scene, poses, cam.fov ?? 35)
-    c.smoothTime = Math.min(Math.max(command.duration * 0.3, 0.2), 1.0)
+    const { pos, target } = viewFor(command, scene, poses, cam.fov ?? CAMERA.fov)
+    lastView.current = { view: command.view, target: command.target }
+    if (cinematic && command.view === 'overview' && command.nonce > 0) {
+      // establishing shot: start wide and high, then settle into the overview
+      const { size } = sceneSize(scene)
+      void c.setLookAt(pos.x + size * 0.6, pos.y + size * 0.9, pos.z + size * 1.4, target.x, target.y, target.z, false)
+      c.smoothTime = 0.9
+    } else {
+      c.smoothTime = Math.min(Math.max(command.duration * 0.3, 0.2), 1.0)
+    }
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, true)
-  }, [command, scene, poses])
+  }, [command, scene, poses, cinematic])
+
+  // a simulation event reframes the shot (wide, medium or macro), as a presentation cue
+  useEffect(() => {
+    const c = ref.current
+    if (!c || !cue || !cinematic || !drivingRef.current) return
+    const plan = CAMERA_CUES[cue.type]
+    if (!plan) return
+    const view: CameraCommand['view'] = plan.framing === 'wide' ? 'overview' : plan.framing === 'macro' ? 'contact_focus' : 'object_focus'
+    const contact = scene.physical.constraints.find((x) => x.type === 'contact')?.id ?? null
+    const { pos, target } = viewFor({ view, target: plan.framing === 'macro' ? contact : 'body', duration: plan.seconds, nonce: cue.nonce }, scene, poses, CAMERA.fov)
+    c.smoothTime = plan.seconds * 0.4
+    void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, true)
+  }, [cue, cinematic, scene, poses])
 
   // start framed on the whole scene (once per family: moving a slider mustn't yank the camera)
   const framed = useRef<string | null>(null)
@@ -101,9 +150,40 @@ export function CameraDirector({ scene, poses, command, driving, onUserTookOver 
     if (!c || framed.current === scene.family) return
     framed.current = scene.family
     const cam = c.camera as THREE.PerspectiveCamera
-    const { pos, target } = viewFor({ view: 'overview', target: null, duration: 0, nonce: 0 }, scene, poses, cam.fov ?? 35)
+    const { pos, target } = viewFor({ view: 'overview', target: null, duration: 0, nonce: 0 }, scene, poses, cam.fov ?? CAMERA.fov)
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, false)
   }, [scene, poses])
+
+  const tmp = useMemo(() => ({ t: new THREE.Vector3(), p: new THREE.Vector3(), off: new THREE.Vector3() }), [])
+  useFrame((_, dt) => {
+    const c = ref.current
+    if (!c) return
+    // the focus point (for depth of field): what the shot is about
+    if (focus) {
+      const b = poses.bodies.get('body')
+      if (b) focus.lerp(b.p, 1 - Math.exp(-dt * 4))
+    }
+    if (!cinematic || !drivingRef.current) return
+    if (decomposeStart !== null && performance.now() - decomposeStart < 2800) {
+      c.rotate(CAMERA.orbitSpeed * dt, 0, false) // a slow orbit shows the construction in depth
+      return
+    }
+    const tl = scene.timeline
+    if (clock?.playing && tl) {
+      // track the moving body, leading it slightly so its destination stays in view
+      const st = stateAt(tl, clock.t).bodies.body
+      if (!st) return
+      tmp.t.set(st.p[0] + st.v[0] * CAMERA.lookAhead, st.p[1] + st.v[1] * CAMERA.lookAhead, st.p[2])
+      c.getTarget(tmp.p)
+      const k = 1 - Math.exp(-dt * CAMERA.trackDamping)
+      tmp.p.lerp(tmp.t, k)
+      c.getPosition(tmp.off)
+      const cur = new THREE.Vector3()
+      c.getTarget(cur)
+      tmp.off.sub(cur)
+      void c.setLookAt(tmp.p.x + tmp.off.x, tmp.p.y + tmp.off.y, tmp.p.z + tmp.off.z, tmp.p.x, tmp.p.y, tmp.p.z, false)
+    }
+  })
 
   return <CameraControls ref={ref} makeDefault minDistance={0.2} maxDistance={200} dollyToCursor />
 }

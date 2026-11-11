@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 Vec3 = tuple[float, float, float]
 Quat4 = tuple[float, float, float, float]
@@ -126,6 +126,8 @@ class Step(Strict):
     text: str
     equation: str = ""  # symbolic, e.g. "a = g(sinθ − μk·cosθ)"
     substituted: str = ""  # the same with the numbers in, written by code
+    equation_tex: str = ""  # the same two, as TeX for typeset panels (written by code too)
+    substituted_tex: str = ""
     result_ids: list[str] = Field(default_factory=list)
     show: list[str] = Field(default_factory=list)  # object / force / constraint ids it is about
 
