@@ -3,7 +3,7 @@
 // visualization, and the screen-space HUD (labels and panels).
 
 import { ContactShadows, PerformanceMonitor } from '@react-three/drei'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, ChromaticAberration, DepthOfField, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { BlendFunction, ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
@@ -24,6 +24,14 @@ import { Body, Tube, Wedge } from './objects'
 import { createPoses, type CameraCommand, type Poses, type ViewState } from './view'
 import { CAMERA, CAMERA_CUES, ENVIRONMENTS, MODES, MOTION, POST, QUALITY, type QualityTier, type VisualMode } from './visualConfig'
 
+/** How much of the canvas the floating interface covers (px), so the scene is framed in what's left. */
+export interface StageInset {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
 interface StageProps {
   scene: SceneGraph
   ghost: SceneGraph | null
@@ -35,6 +43,7 @@ interface StageProps {
   onUserCamera: () => void
   quality: QualityTier
   onQuality: (q: QualityTier) => void
+  inset?: StageInset
 }
 
 const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2])
@@ -187,7 +196,34 @@ function Effects({ quality, size, dof, focus, chroma }: { quality: QualityTier; 
 
 const TIERS: QualityTier[] = ['low', 'medium', 'high']
 
-export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, onUserCamera, quality, onQuality }: StageProps) {
+/**
+ * Centres the projection on the free part of the canvas (between the panels, above the dock): the
+ * picture shifts, the camera and the physics don't. Presentation only.
+ */
+function ViewInset({ inset }: { inset: StageInset }) {
+  const { camera, size } = useThree()
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera
+    const dx = (inset.left - inset.right) / 2
+    const dy = (inset.top - inset.bottom) / 2
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) cam.clearViewOffset()
+    else cam.setViewOffset(size.width, size.height, -dx, -dy, size.width, size.height)
+    cam.updateProjectionMatrix()
+  }, [camera, size.width, size.height, inset.left, inset.right, inset.top, inset.bottom])
+  return null
+}
+
+/** How far to pull every view back so the scene fits the free area (1 when nothing covers the canvas). */
+function frameScaleFor(inset: StageInset | undefined) {
+  if (!inset || typeof window === 'undefined') return 1
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const fx = w / Math.max(w - inset.left - inset.right, w * 0.35)
+  const fy = h / Math.max(h - inset.top - inset.bottom, h * 0.35)
+  return Math.min(2.2, Math.max(1, Math.max(fx, fy) * 0.82))
+}
+
+export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, onUserCamera, quality, onQuality, inset }: StageProps) {
   const registry = useMemo(() => createLabelRegistry(), [])
   const poses = useMemo(() => createPoses(), [])
   const ghostPoses = useMemo(() => createPoses(), [])
@@ -268,7 +304,9 @@ export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, 
             decomposeStart={view.decompose?.start ?? null}
             cue={cue}
             focus={focus}
+            frameScale={frameScaleFor(inset)}
           />
+          {inset && <ViewInset inset={inset} />}
           <LabelProjector />
           <Effects quality={quality} size={size} dof={dof} focus={focus} chroma={chroma.current} />
         </LabelContext.Provider>

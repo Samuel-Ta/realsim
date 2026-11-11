@@ -248,6 +248,7 @@ export interface FamilyField {
   max: number
   step: number
   choices: [string, string][]
+  group: string // the panel section it belongs in
 }
 
 export interface FamilyInfo {

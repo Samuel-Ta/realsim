@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from './api'
 import Lab from './components/Lab'
+import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
 import './App.css'
 
@@ -14,29 +15,34 @@ export default function App() {
       .catch((e: Error) => setLlmStatus(e.message))
   }, [])
 
+  useEffect(() => {
+    if (!video) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setVideo(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [video])
+
   return (
     <div className="app">
-      <header>
-        <h1>
-          Real<span>Sim</span>
-        </h1>
-        <p>Where textbook physics meets the real world.</p>
-      </header>
+      <Lab llmStatus={llmStatus} onVideo={() => setVideo(true)} />
 
-      <Lab llmStatus={llmStatus} />
-
-      <details className="video-section" onToggle={(e) => setVideo((e.target as HTMLDetailsElement).open)}>
-        <summary>Check a projectile against a real video (optional)</summary>
-        <p className="small muted">
-          Predict a ball leaving a table, then track a real throw in a video and compare, with honest uncertainties.
-        </p>
-        {video && <VideoLab llmStatus={llmStatus} />}
-      </details>
-
-      <footer className="muted small">
-        Every force, motion and number comes from RealSim's deterministic physics engine. The AI only reads the problem and
-        chooses how to explain it; it can't change the physics.
-      </footer>
+      {video && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Check a projectile against a real video">
+          <div className="overlay-panel">
+            <header className="overlay-head">
+              <div>
+                <span className="eyebrow">Optional · real experiment</span>
+                <h2>Check a projectile against a real video</h2>
+                <p className="muted small">Predict a ball leaving a table, then track a real throw in a video and compare, with honest uncertainties.</p>
+              </div>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setVideo(false)}>
+                <Close />
+              </button>
+            </header>
+            <VideoLab llmStatus={llmStatus} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

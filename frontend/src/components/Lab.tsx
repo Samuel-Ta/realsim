@@ -1,25 +1,30 @@
+// The RealSim workspace: the 3D stage fills the screen; the tutor, the experiment controls, the
+// playback dock and the information sheet float over it. The solving logic is unchanged: inputs are
+// debounced, cancellable and versioned, and every scene is frozen before anything reads it.
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, getFamilies, readProblem, solveFamily } from '../api'
 import type { ComparisonCard, FamilyInfo, LearningPlan, QuestionAnalysis, SceneGraph } from '../scene/SceneGraph'
 import { createClock } from '../three/clock'
 import { Stage } from '../three/Stage'
+import { deepFreeze } from '../three/truth/visualTruth'
 import { INITIAL_VIEW, type CameraCommand, type ViewState } from '../three/view'
-import { deepFreeze, ENCODINGS } from '../three/truth/visualTruth'
 import { MODES, type QualityTier, type VisualMode } from '../three/visualConfig'
 import { LessonPlayer, type LessonHandle } from './LessonPlayer'
-import { LiveGraph } from './LiveGraph'
+import { FloatPanel } from './ui/controls'
+import { Camera, Close, Focus, Settings, Sliders, Spark, Video } from './ui/icons'
+import { Dock, type SheetTab } from './workspace/Dock'
+import { ExperimentPanel } from './workspace/ExperimentPanel'
+import { InfoSheet } from './workspace/InfoSheet'
 import './Lab.css'
+import './Workspace.css'
 
 type Params = Record<string, number | string>
 
-const fmt = (v: number | null, unit = '') => {
-  if (v === null) return '–'
-  const a = Math.abs(v)
-  const s = a === 0 ? '0' : a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toPrecision(3)
-  return unit ? `${s} ${unit}` : s
-}
+const FALLBACK_KEYS = ['a0', 'f_holds', 'f_rolls', 'f_slides_down', 'N', 't_bottom', 'v_bottom', 't_stop', 'd_stop', 'angle_crit']
+const wide = () => typeof window === 'undefined' || window.matchMedia('(min-width: 900px)').matches
 
-export default function Lab({ llmStatus }: { llmStatus: string | null }) {
+export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; onVideo: () => void }) {
   const [families, setFamilies] = useState<FamilyInfo[]>([])
   const [family, setFamily] = useState('incline')
   const [params, setParams] = useState<Params | null>(null)
@@ -36,14 +41,48 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
   const [driving, setDriving] = useState(true)
   const [quality, setQuality] = useState<QualityTier>('high')
   const [mode, setMode] = useState<VisualMode>('physical')
-  const [showKey, setShowKey] = useState(false)
   const [now, setNow] = useState(0)
+  // workspace layout (presentation only)
+  const [tutorOpen, setTutorOpen] = useState(wide)
+  const [expOpen, setExpOpen] = useState(wide)
+  const [tab, setTab] = useState<SheetTab | null>(null)
+  const [focus, setFocus] = useState(false)
+  const [menu, setMenu] = useState<'examples' | 'display' | null>(null)
   const clock = useMemo(() => createClock(), [])
   const version = useRef(0)
   const solvedParams = useRef<Params | null>(null)
   const lesson = useRef<LessonHandle>(null)
   const sceneRef = useRef<SceneGraph | null>(null)
   sceneRef.current = scene
+  const modeAnim = useRef(0)
+  const [vw, setVw] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth))
+  useEffect(() => {
+    const onResize = () => setVw(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  // the dock's real height (it wraps on narrow screens): panels, sheet and labels sit above it
+  const wsRef = useRef<HTMLDivElement>(null)
+  const [dockH, setDockH] = useState(108)
+  useEffect(() => {
+    const dock = wsRef.current?.querySelector<HTMLElement>('.dock')
+    if (!dock) return
+    const ro = new ResizeObserver(() => setDockH(Math.round(dock.getBoundingClientRect().height)))
+    ro.observe(dock)
+    return () => ro.disconnect()
+  }, [scene !== null]) // eslint-disable-line react-hooks/exhaustive-deps
+  // on a small screen the panels are drawers in the same place: one at a time
+  const small = vw < 900
+  const openTutor = (o: boolean) => {
+    setTutorOpen(o)
+    if (o && small) setExpOpen(false)
+  }
+  const openExp = (o: boolean) => {
+    setExpOpen(o)
+    if (o && small) setTutorOpen(false)
+  }
+  // if both were open when the window narrowed, the tutor wins
+  const expShown = expOpen && !(small && tutorOpen)
 
   // the readout follows the clock ~15 times a second (the 3D view itself runs every frame)
   useEffect(() => {
@@ -91,13 +130,50 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
     }
   }, [family, params, clock])
 
+  // Focus mode: Escape brings the workspace back; F toggles it (outside text fields)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest('input, textarea, select')
+      if (e.key === 'Escape') {
+        setFocus(false)
+        setMenu(null)
+      } else if (!typing && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey) setFocus((f) => !f)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const onUserCamera = useCallback(() => setDriving(false), [])
+
+  // the reader's note fades after a while (the assumptions stay in Overview and the tutor)
+  useEffect(() => {
+    if (!readNote) return
+    const id = setTimeout(() => setReadNote(null), 9000)
+    return () => clearTimeout(id)
+  }, [readNote])
+
+  // the view blend glides to the chosen mode (the scene blends materials, forces and labels along the way)
+  const goMode = (target: number) => {
+    const from = view.mode
+    const t0 = performance.now()
+    const id = ++modeAnim.current
+    const tick = () => {
+      if (id !== modeAnim.current) return
+      const u = Math.min(1, (performance.now() - t0) / 650)
+      const e = u * u * (3 - 2 * u)
+      setView((v) => ({ ...v, mode: from + (target - from) * e, allForces: true, scanAt: u === 0 ? performance.now() : v.scanAt }))
+      if (u < 1) requestAnimationFrame(tick)
+    }
+    setView((v) => ({ ...v, scanAt: performance.now() }))
+    requestAnimationFrame(tick)
+  }
 
   const read = async () => {
     if (!problem.trim()) return
     setReading(true)
     setReadNote(null)
     setError(null)
+    setMenu(null)
     try {
       const r = await readProblem(problem)
       if (!r.supported) {
@@ -111,6 +187,7 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
       setCard(null)
       setFamily(r.family!)
       setParams(r.params!)
+      if (wide()) setTutorOpen(true)
       const notes = []
       if (r.assumed?.length) notes.push(`Assumed (not in the problem): ${r.assumed.map((a) => labelOf(families, r.family!, a)).join(', ')}.`)
       if (r.dropped?.length) notes.push(`Ignored values the problem doesn't state: ${r.dropped.join(', ')}.`)
@@ -123,134 +200,185 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
   }
 
   const fam = families.find((f) => f.name === family)
-  const results = scene ? new Map(scene.educational.results.map((q) => [q.id, q])) : new Map()
-  const quantities = scene ? new Map([...scene.educational.inputs, ...scene.educational.results].map((q) => [q.id, q])) : new Map()
-  // the answers to show first: the results the solver marks as key (older scenes: a fixed list)
   const keyed = scene?.educational.results.filter((q) => q.key).map((q) => q.id) ?? []
-  const keyResults = keyed.length ? keyed : ['a0', 'f_holds', 'f_rolls', 'f_slides_down', 'N', 't_bottom', 'v_bottom', 't_stop', 'd_stop', 'angle_crit'].filter((k) => results.has(k))
+  const keyIds = keyed.length ? keyed : FALLBACK_KEYS.filter((k) => scene?.educational.results.some((q) => q.id === k))
+  const currentStep = view.equations.length ? scene?.educational.steps.find((s) => s.id === view.equations.at(-1)) : undefined
+  const tabs: { id: SheetTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'measurements', label: 'Measurements' },
+    { id: 'solution', label: 'Worked solution' },
+    ...(scene?.educational.graphs.length ? [{ id: 'graphs' as const, label: 'Graphs' }] : []),
+    { id: 'validation', label: 'Validation' },
+    { id: 'legend', label: 'Legend' },
+  ]
   const checksOk = scene ? scene.checks.every((c) => c.ok) : true
+  // what the floating interface covers, so the stage frames the scene in the free area (mirrors Workspace.css)
+  const desktop = vw >= 900
+  const panelW = (vw <= 1280 ? 300 : 340) + 16
+  const inset = focus
+    ? { left: 0, right: 0, top: 0, bottom: dockH + 14 }
+    : {
+        left: desktop && tutorOpen ? panelW : 0,
+        right: desktop && expShown ? panelW : 0,
+        top: desktop ? 100 : 120,
+        bottom: dockH + (desktop ? 14 : 50),
+      }
+  const keyResults = scene ? keyIds.map((k) => scene.educational.results.find((q) => q.id === k)!).filter(Boolean).slice(0, 4) : []
 
   return (
-    <section className="lab" aria-label="3D physics lab">
-      <div className="lab-problem">
-        <textarea
-          aria-label="Type a statics or dynamics problem"
-          placeholder="Type a problem, e.g. A 5 kg block rests on a 30° incline with μs = 0.4 and μk = 0.3. Does it slide?"
-          value={problem}
-          onChange={(e) => setProblem(e.target.value)}
-          rows={2}
-        />
-        <div className="lab-problem-actions">
-          <button type="button" className="primary" onClick={read} disabled={reading || !!llmStatus || !problem.trim()} title={llmStatus ?? undefined}>
-            {reading ? 'Reading…' : 'Solve it in 3D'}
-          </button>
-          {families.flatMap((f) =>
-            f.examples.slice(0, 2).map((ex, i) => (
-              <button key={`${f.name}-${i}`} type="button" className="chip" title={ex} onClick={() => setProblem(ex)}>
-                {f.title} {i + 1}
-              </button>
-            )),
-          )}
-        </div>
-        {llmStatus && <p className="small muted">{llmStatus} You can still use the sliders below.</p>}
-        {readNote && <p className="small note">{readNote}</p>}
-        {error && <p className="error small">{error}</p>}
+    <div ref={wsRef} className={`ws ${focus ? 'is-focus' : ''} ${tab ? 'has-sheet' : ''}`} data-mode={mode} style={{ ['--dock-h' as string]: `${dockH}px` }}>
+      {/* the stage: the whole workspace */}
+      <div className="ws-stage">
+        {scene ? (
+          <Stage
+            scene={scene}
+            ghost={ghost}
+            clock={clock}
+            view={view}
+            mode={mode}
+            camera={camera}
+            cameraDriving={driving}
+            onUserCamera={onUserCamera}
+            quality={quality}
+            onQuality={setQuality}
+            inset={inset}
+          />
+        ) : (
+          <div className="ws-loading" aria-live="polite">
+            <span className="orb" />
+            {error ?? 'Preparing the lab…'}
+          </div>
+        )}
       </div>
 
-      {scene && (
-        <div className="lab-main">
-          <div className="lab-stage-col">
-            <div className="lab-stage-head">
-              <h2>{scene.title}</h2>
-              <span className={`regime-pill ${scene.educational.regime.name === 'static hold' ? 'hold' : 'move'}`}>{scene.educational.regime.name}</span>
-            </div>
-            <div className="lab-stage-wrap">
-              <Stage
-                scene={scene}
-                ghost={ghost}
-                clock={clock}
-                view={view}
-                mode={mode}
-                camera={camera}
-                cameraDriving={driving}
-                onUserCamera={onUserCamera}
-                quality={quality}
-                onQuality={setQuality}
-              />
-              {!driving && (
-                <button type="button" className="give-camera" onClick={() => setDriving(true)}>
-                  🎥 Let Buddy move the camera
-                </button>
-              )}
-            </div>
-            <Playback clock={clock} now={now} end={scene.timeline?.t_end ?? 0} />
-            {scene.educational.graphs.map((g) => (
-              <LiveGraph key={g.id} graph={g} now={now} quantities={quantities} onSeek={(t) => clock.seek(t)} />
-            ))}
-            <div className="lab-modes">
-              <label htmlFor="mode">View</label>
-              <input
-                id="mode"
-                type="range"
-                min={0}
-                max={2}
-                step={0.01}
-                value={view.mode}
-                onChange={(e) => setView((v) => ({ ...v, mode: Number(e.target.value), allForces: true, scanAt: performance.now() }))}
-              />
-              <div className="mode-names" aria-hidden>
-                <span>Physical</span>
-                <span>Diagram</span>
-                <span>Analytical</span>
-              </div>
-              <label className="small visual-mode">
-                Look{' '}
-                <select
-                  value={mode}
-                  onChange={(e) => {
-                    setMode(e.target.value as VisualMode)
-                    setView((v) => ({ ...v, scanAt: performance.now() }))
-                  }}
-                >
-                  {Object.values(MODES).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
+      {/* top bar: identity, where you are, the question */}
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden />
+          <span className="brand-name">
+            Real<b>Sim</b>
+          </span>
+          <span className="crumbs">
+            Physics <i>/</i> Mechanics <i>/</i> <em>{fam?.title ?? '…'}</em>
+          </span>
+        </div>
+        <form
+          className="qbar"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void read()
+          }}
+        >
+          <Spark size={16} className="qbar-icon" />
+          <input
+            aria-label="Ask a physics question or type a problem"
+            placeholder="Ask a question or type a problem, e.g. Why doesn't a heavier object fall faster?"
+            value={problem}
+            onChange={(e) => setProblem(e.target.value)}
+          />
+          <button type="button" className="qbar-examples" aria-expanded={menu === 'examples'} onClick={() => setMenu(menu === 'examples' ? null : 'examples')}>
+            Examples
+          </button>
+          <button type="submit" className="btn-primary" disabled={reading || !!llmStatus || !problem.trim()} title={llmStatus ?? undefined}>
+            {reading ? 'Reading…' : 'Explore'}
+          </button>
+          {menu === 'examples' && (
+            <div className="menu examples-menu" role="menu">
+              {families.map((f) => (
+                <div key={f.name}>
+                  <span className="eyebrow">{f.title}</span>
+                  {f.examples.map((ex) => (
+                    <button
+                      key={ex}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProblem(ex)
+                        setMenu(null)
+                      }}
+                    >
+                      {ex}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <button type="button" className="small key-button" onClick={() => setShowKey((k) => !k)} aria-expanded={showKey}>
-                ⓘ What am I seeing?
-              </button>
-              <label className="small quality">
-                Quality{' '}
-                <select value={quality} onChange={(e) => setQuality(e.target.value as QualityTier)}>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-              </label>
+                </div>
+              ))}
             </div>
-            {showKey && (
-              <div className="visual-key" role="region" aria-label="What each visual means">
-                <p className="small muted">Every visual element, and where it comes from. Glow and motion only point your eye; numbers come from the physics engine.</p>
-                <table className="small">
-                  <tbody>
-                    {ENCODINGS.map((e) => (
-                      <tr key={e.element}>
-                        <td>
-                          <b>{e.element}</b>
-                        </td>
-                        <td>
-                          <span className={`src src-${e.sourceType}`}>{e.sourceType === 'physical_result' ? 'physics' : e.sourceType === 'input' ? 'your input' : 'visual'}</span>
-                        </td>
-                        <td>{e.note}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          )}
+        </form>
+        <div className="top-actions">
+          <button type="button" className="icon-btn" aria-label="Display settings" aria-expanded={menu === 'display'} title="Display" onClick={() => setMenu(menu === 'display' ? null : 'display')}>
+            <Settings />
+          </button>
+          <button type="button" className="icon-btn" aria-label="Compare with a real video" title="Check a projectile against a real video" onClick={onVideo}>
+            <Video />
+          </button>
+          <button type="button" className={`icon-btn ${focus ? 'on' : ''}`} aria-label="Focus mode" aria-pressed={focus} title="Focus mode (F, Esc to leave)" onClick={() => setFocus((f) => !f)}>
+            <Focus />
+          </button>
+          {menu === 'display' && (
+            <div className="menu display-menu" role="dialog" aria-label="Display settings">
+              <span className="eyebrow">Look</span>
+              <div className="look-grid">
+                {Object.values(MODES).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={mode === m.id ? 'on' : undefined}
+                    aria-pressed={mode === m.id}
+                    onClick={() => {
+                      setMode(m.id as VisualMode)
+                      setView((v) => ({ ...v, scanAt: performance.now() }))
+                    }}
+                  >
+                    {m.label}
+                  </button>
+                ))}
               </div>
-            )}
+              <span className="eyebrow">Rendering quality</span>
+              <div className="look-grid three">
+                {(['high', 'medium', 'low'] as QualityTier[]).map((q) => (
+                  <button key={q} type="button" className={quality === q ? 'on' : undefined} aria-pressed={quality === q} onClick={() => setQuality(q)}>
+                    {q[0].toUpperCase() + q.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {(readNote || error || llmStatus) && (
+        <div className="toasts" aria-live="polite">
+          {llmStatus && <p className="toast warn">{llmStatus} You can still use the experiment controls.</p>}
+          {readNote && (
+            <p className="toast">
+              {readNote}
+              <button type="button" className="icon-btn" aria-label="Dismiss" onClick={() => setReadNote(null)}>
+                <Close size={14} />
+              </button>
+            </p>
+          )}
+          {error && scene && <p className="toast bad">{error}</p>}
+        </div>
+      )}
+
+      {scene && (
+        <>
+          {/* the scene's title and outcome, over the stage */}
+          <div className="scene-title">
+            <h1>{scene.title}</h1>
+            <span className={`regime ${scene.educational.regime.name === 'static hold' ? 'hold' : ''}`}>{scene.educational.regime.name}</span>
+          </div>
+
+          <FloatPanel
+            side="left"
+            title="Buddy"
+            icon={<span className="buddy-dot" aria-hidden />}
+            open={tutorOpen}
+            onToggle={() => openTutor(!tutorOpen)}
+            className="tutor-panel"
+            actions={<span className="panel-sub">AI tutor</span>}
+          >
             <LessonPlayer
               ref={lesson}
               scene={scene}
@@ -260,194 +388,106 @@ export default function Lab({ llmStatus }: { llmStatus: string | null }) {
               setView={setView}
               setCamera={setCamera}
               llmStatus={llmStatus}
+              currentStep={currentStep}
+              intro={understood && <Understood analysis={understood.analysis} plan={understood.plan} />}
             />
+          </FloatPanel>
+
+          <FloatPanel side="right" title="Experiment" icon={<Sliders size={16} />} open={expShown} onToggle={() => openExp(!expShown)} className="exp-panel">
+            <div className="exp-results" aria-label="Key results">
+              {keyResults.map((q) => (
+                <div key={q.id} className={`kr ${view.answer === q.id ? 'lit' : ''}`} title={q.name}>
+                  <span className="kr-name">{q.name}</span>
+                  <span className="kr-val" key={String(q.value)}>
+                    {q.value === null ? '–' : Number(q.value.toPrecision(3))}
+                    <small>{q.unit}</small>
+                  </span>
+                </div>
+              ))}
+            </div>
+            {fam && params && (
+              <ExperimentPanel
+                fam={fam}
+                params={params}
+                setParams={(u) => setParams((p) => (p ? u(p) : p))}
+                card={ghost ? card : null}
+                onClearGhost={() => {
+                  setGhost(null)
+                  setCard(null)
+                }}
+              />
+            )}
+            <button type="button" className={`checks-chip ${checksOk ? 'ok' : 'bad'}`} onClick={() => setTab('validation')}>
+              {checksOk ? `✓ ${scene.checks.length} physics checks passed` : '⚠ A physics check failed'}
+            </button>
+          </FloatPanel>
+
+          {!driving && (
+            <button type="button" className="give-camera" onClick={() => setDriving(true)}>
+              <Camera size={16} /> Let Buddy move the camera
+            </button>
+          )}
+
+          {tab && (
+            <InfoSheet
+              scene={scene}
+              tab={tab}
+              onClose={() => setTab(null)}
+              lit={view.answer}
+              litStep={view.equations.at(-1) ?? null}
+              now={now}
+              onSeek={(t) => clock.seek(t)}
+              keyIds={keyIds}
+            />
+          )}
+
+          <Dock clock={clock} now={now} end={scene.timeline?.t_end ?? 0} mode={view.mode} onMode={goMode} tabs={tabs} tab={tab} onTab={setTab} />
+
+          <div className="mobile-toggles">
+            <button type="button" className={tutorOpen ? 'on' : undefined} aria-pressed={tutorOpen} onClick={() => openTutor(!tutorOpen)}>
+              Buddy
+            </button>
+            <button type="button" className={expShown ? 'on' : undefined} aria-pressed={expShown} onClick={() => openExp(!expShown)}>
+              Experiment
+            </button>
           </div>
 
-          <aside className="lab-side">
-            {understood && (
-              <div className="understood-card" role="region" aria-label="What RealSim understood">
-                <h3>What RealSim understood</h3>
-                <p className="small">
-                  <span className="tag">{understood.analysis.subject}</span> <span className="tag">{understood.analysis.topic}</span>{' '}
-                  <span className="tag">{understood.analysis.question_type === 'conceptual' ? 'a “why” question' : 'a problem to solve'}</span>
-                </p>
-                {understood.analysis.belief && (
-                  <p className="small">
-                    It tests the idea that <em>“{understood.analysis.belief}”</em>.
-                  </p>
-                )}
-                <p className="small muted">How we'll work through it ({understood.plan.strategy}):</p>
-                <ol className="plan small">
-                  {understood.plan.stages.map((st) => (
-                    <li key={st.id}>
-                      <b>{st.title}</b>: {st.detail}
-                    </li>
-                  ))}
-                </ol>
-                {understood.analysis.assumptions.length > 0 && (
-                  <details className="small">
-                    <summary>Assumptions in the model</summary>
-                    <ul>
-                      {understood.analysis.assumptions.map((a) => (
-                        <li key={a}>{a}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            )}
-            <div className="regime-card">
-              <h3>What happens</h3>
-              <p>
-                <strong>{scene.educational.regime.name}</strong>: {scene.educational.regime.reason}.
-              </p>
-              {scene.educational.regime.threshold && <p className="small muted">It {scene.educational.regime.threshold}.</p>}
-              <dl className="answers">
-                {keyResults.map((k) => {
-                  const q = results.get(k)!
-                  return (
-                    <div key={k} className={view.answer === k ? 'lit' : undefined}>
-                      <dt>{q.name}</dt>
-                      <dd>
-                        {q.symbol} = {fmt(q.value, q.unit)}
-                      </dd>
-                    </div>
-                  )
-                })}
-              </dl>
-              <p className={`small checks ${checksOk ? 'ok' : 'bad'}`} title={scene.checks.map((c) => `${c.name}: ${c.value.toExponential(1)}`).join('\n')}>
-                {checksOk ? `✓ Physics checks passed (${scene.checks.map((c) => c.name).join(', ')})` : '⚠ A physics check failed: please report this problem.'}
-              </p>
-            </div>
-
-            {card && ghost && (
-              <div className="ghost-card">
-                <h3>
-                  What changed <button type="button" className="link" onClick={() => { setGhost(null); setCard(null) }}>clear ghost</button>
-                </h3>
-                {card.inputs.map((i) => (
-                  <p key={i.id} className="small">
-                    {i.symbol}: {fmt(i.from, i.unit)} → <strong>{fmt(i.to, i.unit)}</strong>
-                  </p>
-                ))}
-                {card.regime.from !== card.regime.to && (
-                  <p className="regime-change">
-                    {card.regime.from} → <strong>{card.regime.to}</strong>
-                  </p>
-                )}
-                <table className="small">
-                  <tbody>
-                    {card.values.map((v) => (
-                      <tr key={v.id}>
-                        <td>{v.name}</td>
-                        <td className="ghost-old">{fmt(v.from, v.unit)}</td>
-                        <td>→ {fmt(v.to, v.unit)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="small">{card.reason}</p>
-                <p className="small muted">The amber ghost is the previous run, on the same clock.</p>
-              </div>
-            )}
-
-            {fam && params && (
-              <div className="sliders">
-                <h3>Change it</h3>
-                {fam.fields.map((f) =>
-                  f.choices.length ? (
-                    <div key={f.id} className="choice" role="group" aria-label={f.label}>
-                      {f.choices.map(([val, lab]) => (
-                        <button key={val} type="button" className={params[f.id] === val ? 'on' : undefined} onClick={() => setParams((p) => ({ ...p!, [f.id]: val }))}>
-                          {lab}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <label key={f.id} className="slider">
-                      <span>
-                        {f.label} <b>{fmt(Number(params[f.id]), f.unit)}</b>
-                      </span>
-                      <input
-                        type="range"
-                        min={f.min}
-                        max={f.max}
-                        step={f.step}
-                        value={Number(params[f.id])}
-                        aria-label={f.label}
-                        onChange={(e) => {
-                          const val = Number(e.target.value)
-                          setParams((p) => {
-                            const next = { ...p!, [f.id]: val }
-                            // keep μk ≤ μs while dragging either
-                            if (f.id === 'mu_s' && Number(next.mu_k) > val) next.mu_k = val
-                            if (f.id === 'mu_k' && Number(next.mu_s) < val) next.mu_s = val
-                            return next
-                          })
-                        }}
-                      />
-                    </label>
-                  ),
-                )}
-              </div>
-            )}
-
-            <div className="steps">
-              <h3>Worked solution</h3>
-              <ol className="steps-scroll">
-                {scene.educational.steps.map((s) => (
-                  <li key={s.id} data-step={s.id} className={view.equations.at(-1) === s.id ? 'lit' : undefined}>
-                    <strong>{s.title}</strong>
-                    <p className="small">{s.text}</p>
-                    {s.equation && <code>{s.equation}</code>}
-                    {s.substituted && <code className="sub">{s.substituted}</code>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </aside>
-        </div>
+          {focus && (
+            <button type="button" className="focus-exit" onClick={() => setFocus(false)}>
+              Exit focus <kbd>Esc</kbd>
+            </button>
+          )}
+        </>
       )}
-    </section>
+    </div>
+  )
+}
+
+/** What the reader understood, and the plan code chose for it. */
+function Understood({ analysis, plan }: { analysis: QuestionAnalysis; plan: LearningPlan }) {
+  return (
+    <div className="understood">
+      <span className="eyebrow">What I understood</span>
+      <div className="tags">
+        <span>{analysis.topic}</span>
+        <span>{analysis.question_type === 'conceptual' ? 'a “why” question' : 'a problem to solve'}</span>
+      </div>
+      {analysis.belief && (
+        <p>
+          It tests the idea that <em>“{analysis.belief}”</em>.
+        </p>
+      )}
+      <ol className="plan">
+        {plan.stages.map((s) => (
+          <li key={s.id} title={s.detail}>
+            {s.title}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
 function labelOf(families: FamilyInfo[], family: string, id: string) {
   return families.find((f) => f.name === family)?.fields.find((x) => x.id === id)?.label ?? id
-}
-
-function Playback({ clock, now, end }: { clock: ReturnType<typeof createClock>; now: number; end: number }) {
-  const [, force] = useState(0)
-  useEffect(() => clock.subscribe(() => force((n) => n + 1)), [clock])
-  if (end <= 0) return <p className="small muted playback-static">Nothing moves: this is a statics problem.</p>
-  return (
-    <div className="playback" role="group" aria-label="Playback">
-      <button type="button" onClick={() => clock.seek(0)} aria-label="Back to the start">
-        ⏮
-      </button>
-      <button type="button" onClick={() => clock.step(-1 / 60)} aria-label="Step back">
-        ◂
-      </button>
-      <button type="button" className="primary" onClick={() => (clock.playing ? clock.pause() : clock.play())} aria-label={clock.playing ? 'Pause' : 'Play'}>
-        {clock.playing ? '⏸' : '▶'}
-      </button>
-      <button type="button" onClick={() => clock.step(1 / 60)} aria-label="Step forward">
-        ▸
-      </button>
-      <button type="button" className={clock.direction < 0 ? 'on' : undefined} onClick={() => clock.reverse()} aria-label="Play in reverse">
-        ⇄
-      </button>
-      <input type="range" min={0} max={end} step={0.001} value={now} aria-label="Time" onChange={(e) => clock.seek(Number(e.target.value))} />
-      <span className="t">
-        {now.toFixed(2)} / {end.toFixed(2)} s
-      </span>
-      <select value={clock.speed} onChange={(e) => clock.setSpeed(Number(e.target.value))} aria-label="Speed">
-        {[0.25, 0.5, 1, 2].map((s) => (
-          <option key={s} value={s}>
-            {s}×
-          </option>
-        ))}
-      </select>
-    </div>
-  )
 }

@@ -81,6 +81,12 @@ export function LabelProjector() {
       }
       const ax = (tmp.x * 0.5 + 0.5) * size.width
       const ay = (-tmp.y * 0.5 + 0.5) * size.height
+      // an anchor outside the view hides its label (rather than pinning it to the edge, away from what it labels)
+      if (ax < -24 || ax > size.width + 24 || ay < -24 || ay > size.height + 24) {
+        e.el.style.opacity = '0'
+        e.leader!.setAttribute('opacity', '0')
+        continue
+      }
       const w = e.el.offsetWidth
       const h = e.el.offsetHeight
       items.push({ e, ax, ay, x: ax + LABEL.pad, y: ay - h / 2, w, h })

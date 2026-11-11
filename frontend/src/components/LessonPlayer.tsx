@@ -3,14 +3,16 @@
 // fire when playback passes their moment, so pausing or scrubbing never desynchronises them.
 // Actions can only reveal, focus, play, freeze or narrate; numbers come from the scene graph.
 
-import { useEffect, useImperativeHandle, useRef, useState, type Dispatch, type PointerEvent, type Ref, type SetStateAction } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Dispatch, type PointerEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { askLesson } from '../api'
 import type { QA } from '../types'
-import type { Prediction, SceneGraph } from '../scene/SceneGraph'
+import type { Prediction, SceneGraph, Step } from '../scene/SceneGraph'
 import { LessonError, validateLesson, type EducationalAction } from '../teaching/actions'
 import { hush, speak } from '../teaching/speech'
 import type { Clock } from '../three/clock'
 import { IDLE_BUDDY, INITIAL_VIEW, type BuddyState, type CameraCommand, type ViewState } from '../three/view'
+import { Tex } from './ui/controls'
+import { Mic, Mute, Play, Send, Sound, Stop } from './ui/icons'
 
 export interface LessonHandle {
   stop: () => void
@@ -25,6 +27,8 @@ interface Props {
   setView: Dispatch<SetStateAction<ViewState>>
   setCamera: Dispatch<SetStateAction<CameraCommand | null>>
   llmStatus: string | null
+  currentStep?: Step // the worked step the lesson is on (shown with its equation)
+  intro?: ReactNode // what RealSim understood about the question, above the lesson
 }
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -45,7 +49,7 @@ function speechCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
-export function LessonPlayer({ ref, scene, family, params, clock, setView, setCamera, llmStatus }: Props) {
+export function LessonPlayer({ ref, scene, family, params, clock, setView, setCamera, llmStatus, currentStep, intro }: Props) {
   const [question, setQuestion] = useState('')
   const [thinking, setThinking] = useState(false)
   const [listening, setListening] = useState(false)
@@ -292,43 +296,55 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
   }
   const micUp = () => recognition.current?.stop()
 
+  const follow = scene.educational.steps
+    .filter((s) => s.key)
+    .slice(0, 3)
+    .map((s) => `Explain “${s.title.toLowerCase()}”`)
+  const right = guess ? guess.choice === guess.prediction.answer : false
+
   return (
-    <div className="lesson">
-      <div className="lesson-bar">
+    <div className="tutor">
+      {intro}
+
+      <div className="tutor-lesson">
         {running ? (
-          <button type="button" onClick={stop}>
-            ■ Stop
+          <button type="button" className="btn-ghost" onClick={stop}>
+            <Stop size={14} /> Stop the lesson
           </button>
         ) : (
-          <button type="button" className="primary" onClick={() => void start()}>
-            ▶ Teach me this
+          <button type="button" className="btn-primary" onClick={() => void start()}>
+            <Play size={15} /> Teach me this
           </button>
         )}
         <button
           type="button"
+          className="icon-btn"
+          aria-label={muted ? 'Turn the voice on' : 'Turn the voice off'}
+          title={muted ? 'Voice off' : 'Voice on'}
           onClick={() => {
             mutedRef.current = !muted
             setMuted(!muted)
             if (!muted) hush()
           }}
         >
-          {muted ? '🔇 Sound off' : '🔊 Sound on'}
+          {muted ? <Mute /> : <Sound />}
         </button>
-        {running && progress[1] > 0 && (
-          <span className="lesson-steps" aria-hidden>
-            {Array.from({ length: progress[1] }, (_, i) => (
-              <span key={i} className={i < progress[0] ? 'on' : undefined} />
-            ))}
-          </span>
-        )}
       </div>
+      {running && progress[1] > 0 && (
+        <div className="tutor-progress" aria-label={`Step ${progress[0]} of ${progress[1]}`}>
+          <span style={{ width: `${(progress[0] / progress[1]) * 100}%` }} />
+        </div>
+      )}
+
+      <p className={`tutor-caption ${caption ? '' : 'empty'}`} aria-live="polite">
+        {caption || (running ? '' : 'Press “Teach me this” for a guided lesson, or ask me anything about this problem.')}
+      </p>
+
       {asking && (
-        <div className="prediction" role="group" aria-label="Make a prediction">
-          <strong>
-            {asking.kind === 'check' && <span className="check-tag">Check your understanding · </span>}
-            {asking.question}
-          </strong>
-          <div>
+        <div className="tutor-ask-card" role="group" aria-label="Make a prediction">
+          <span className="eyebrow">{asking.kind === 'check' ? 'Check your understanding' : 'Your prediction'}</span>
+          <strong>{asking.question}</strong>
+          <div className="tutor-choices">
             {asking.choices.map((c) => (
               <button key={c.id} type="button" onClick={() => answer.current?.(c.id)}>
                 {c.label}
@@ -338,23 +354,73 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
         </div>
       )}
       {guess && !asking && !running && (
-        <p className={`small prediction-result ${guess.choice === guess.prediction.answer ? 'right' : 'wrong'}`}>
-          You predicted “{guess.prediction.choices.find((c) => c.id === guess.choice)?.label}”:{' '}
-          {guess.choice === guess.prediction.answer ? 'right.' : `it was “${guess.prediction.choices.find((c) => c.id === guess.prediction.answer)?.label}”.`}
+        <div className={`tutor-result ${right ? 'right' : 'wrong'}`}>
+          <b>{right ? 'Right.' : 'Not quite.'}</b> You said “{guess.prediction.choices.find((c) => c.id === guess.choice)?.label}”
+          {!right && <>; the answer is “{guess.prediction.choices.find((c) => c.id === guess.prediction.answer)?.label}”</>}.
           {guess.prediction.explanation && <> {guess.prediction.explanation}</>}
+        </div>
+      )}
+
+      {currentStep && (
+        <div className="tutor-step">
+          <span className="eyebrow">Now explaining</span>
+          <h4>{currentStep.title}</h4>
+          {currentStep.equation_tex ? <Tex tex={currentStep.equation_tex} block className="tutor-eq" /> : currentStep.equation && <code>{currentStep.equation}</code>}
+          {currentStep.substituted_tex ? (
+            <Tex tex={currentStep.substituted_tex} block className="tutor-eq sub" />
+          ) : (
+            currentStep.substituted && <code className="sub">{currentStep.substituted}</code>
+          )}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="tutor-history" aria-label="Conversation">
+          {history.map((h, i) => (
+            <div key={i}>
+              <p className="q">{h.question}</p>
+              <p className="a">{h.answer}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {source && (
+        <p className="tiny muted">
+          {source.ai ? 'Written by AI, checked by RealSim.' : 'The AI was unavailable, so this is RealSim’s own explanation.'}
+          {source.guards.length > 0 && ` RealSim's checks: ${source.guards.join(' ')}`}
         </p>
       )}
+      {error && <p className="error tiny">{error}</p>}
+
+      {!running && !thinking && follow.length > 0 && (
+        <div className="tutor-follow" aria-label="Suggested questions">
+          {follow.map((f) => (
+            <button key={f} type="button" disabled={!!llmStatus} onClick={() => void ask(f)}>
+              {f}
+            </button>
+          ))}
+        </div>
+      )}
+
       <form
-        className="lesson-ask"
+        className="tutor-input"
         onSubmit={(e) => {
           e.preventDefault()
           void ask(question)
         }}
       >
+        <input
+          aria-label="Ask Buddy about this problem"
+          placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local AI can take ~20 s)' : 'Ask about this experiment…'}
+          value={question}
+          maxLength={500}
+          disabled={thinking}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
         {Speech && (
           <button
             type="button"
-            className={`mic ${listening ? 'on' : ''}`}
+            className={`icon-btn mic ${listening ? 'on' : ''}`}
             aria-label="Hold to ask out loud"
             title="Hold to ask out loud"
             disabled={!!llmStatus || thinking}
@@ -362,31 +428,13 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
             onPointerUp={micUp}
             onPointerLeave={micUp}
           >
-            🎤
+            <Mic />
           </button>
         )}
-        <input
-          aria-label="Ask Buddy about this problem"
-          placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local AI can take ~20 s)' : 'Ask Buddy: why does it slide?'}
-          value={question}
-          maxLength={500}
-          disabled={thinking}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <button type="submit" disabled={!question.trim() || thinking || !!llmStatus}>
-          Ask
+        <button type="submit" className="icon-btn send" aria-label="Ask" disabled={!question.trim() || thinking || !!llmStatus}>
+          <Send />
         </button>
       </form>
-      <p className="lesson-caption" aria-live="polite">
-        {caption}
-      </p>
-      {source && (
-        <p className="small muted lesson-source">
-          {source.ai ? 'Written by AI, checked by RealSim.' : 'The AI was unavailable, so this is RealSim’s own explanation.'}
-          {source.guards.length > 0 && ` RealSim's checks: ${source.guards.join(' ')}`}
-        </p>
-      )}
-      {error && <p className="error small">{error}</p>}
     </div>
   )
 }

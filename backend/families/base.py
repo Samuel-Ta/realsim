@@ -59,6 +59,7 @@ class Field:
     max: float
     step: float
     choices: tuple[tuple[str, str], ...] = ()  # for a choice field: (value, label)
+    group: str = ""  # the panel section it belongs in, e.g. "Friction"
 
 
 @dataclass(frozen=True)

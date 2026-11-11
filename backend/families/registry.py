@@ -23,7 +23,7 @@ def describe() -> list[dict]:
             "examples": list(f.examples),
             "defaults": f.params().model_dump(),
             "fields": [
-                {"id": x.id, "label": x.label, "unit": x.unit, "min": x.min, "max": x.max, "step": x.step, "choices": [list(c) for c in x.choices]}
+                {"id": x.id, "label": x.label, "unit": x.unit, "min": x.min, "max": x.max, "step": x.step, "choices": [list(c) for c in x.choices], "group": x.group}
                 for x in f.fields
             ],
         }

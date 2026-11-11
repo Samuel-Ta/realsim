@@ -353,8 +353,10 @@ def solve(p: FallingParams) -> SceneGraph:
             inputs=inputs, results=results, steps=steps,
             regime=RegimeModel(
                 name="heavy lands first in air" if answer == "heavy" else ("together" if answer == "together" else "light lands first"),
-                reason=f"in air the light ball lands {fmt(land['light_air'][0] - land['heavy_air'][0])} s later; in the vacuum tube both land together after {fmt(land['heavy_vacuum'][0])} s",
-                threshold="mass changes nothing in a vacuum; in air, what matters is drag compared with weight",
+                reason=(
+                    f"in air the light ball lands {fmt(land['light_air'][0] - land['heavy_air'][0])} s later; in the vacuum tube both land together "
+                    f"after {fmt(land['heavy_vacuum'][0])} s. Mass changes nothing in a vacuum; in air, what matters is drag compared with weight"
+                ),
             ),
             lesson=lesson, predictions=predictions, annotations=annotations, graphs=graphs, assumptions=ASSUMPTIONS,
         ),
@@ -519,12 +521,12 @@ FAMILY = Family(
     from_spec=from_spec,
     solve=solve,
     fields=(
-        InputField("mass_heavy_kg", "Heavy ball's mass m₁", "kg", 0.1, 20, 0.1),
-        InputField("mass_light_kg", "Light ball's mass m₂", "kg", 0.01, 20, 0.01),
-        InputField("radius_m", "Radius of each ball r", "m", 0.02, 0.5, 0.01),
-        InputField("height_m", "Drop height h", "m", 1, 100, 0.5),
-        InputField("drag_coefficient", "Drag coefficient C_d", "", 0.1, 1.5, 0.01),
-        InputField("air_density", "Air density ρ", "kg/m³", 0, 2, 0.005),
+        InputField("mass_heavy_kg", "Heavy ball's mass m₁", "kg", 0.1, 20, 0.1, group="The balls"),
+        InputField("mass_light_kg", "Light ball's mass m₂", "kg", 0.01, 20, 0.01, group="The balls"),
+        InputField("radius_m", "Radius of each ball r", "m", 0.02, 0.5, 0.01, group="The balls"),
+        InputField("height_m", "Drop height h", "m", 1, 100, 0.5, group="The drop"),
+        InputField("drag_coefficient", "Drag coefficient C_d", "", 0.1, 1.5, 0.01, group="The air"),
+        InputField("air_density", "Air density ρ", "kg/m³", 0, 2, 0.005, group="The air"),
     ),
     compare=make_compare(["t_heavy_air", "t_light_air", "gap", "vt_light", "t_vacuum"]),
     reader_check=check_text,

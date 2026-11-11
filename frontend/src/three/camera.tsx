@@ -30,9 +30,10 @@ export function sceneSize(scene: SceneGraph) {
   return { centre: lo.clone().add(hi).multiplyScalar(0.5), size, detail: scene.visual.detail_scale ?? size }
 }
 
-export function viewFor(cmd: CameraCommand, scene: SceneGraph, poses: Poses, fov: number): { pos: THREE.Vector3; target: THREE.Vector3 } {
+/** `scale` pulls every view back so the scene fits the part of the screen the panels leave free. */
+export function viewFor(cmd: CameraCommand, scene: SceneGraph, poses: Poses, fov: number, scale = 1): { pos: THREE.Vector3; target: THREE.Vector3 } {
   const { centre, size } = sceneSize(scene)
-  const fit = size / (2 * Math.tan((fov * Math.PI) / 360))
+  const fit = (size / (2 * Math.tan((fov * Math.PI) / 360))) * scale
   const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize()
   const bodyPos = (id: string | null) => {
     if (!id) return null
@@ -99,7 +100,10 @@ export function CameraDirector({
   decomposeStart = null,
   cue = null,
   focus,
-}: Props & { cinematic?: boolean; clock?: Clock; decomposeStart?: number | null; cue?: EventCue | null; focus?: THREE.Vector3 }) {
+  frameScale = 1,
+}: Props & { cinematic?: boolean; clock?: Clock; decomposeStart?: number | null; cue?: EventCue | null; focus?: THREE.Vector3; frameScale?: number }) {
+  const scaleRef = useRef(frameScale)
+  scaleRef.current = frameScale
   const ref = useRef<CameraControls>(null)
   const drivingRef = useRef(driving)
   drivingRef.current = driving
@@ -119,7 +123,7 @@ export function CameraDirector({
     const c = ref.current
     if (!c || !command || !drivingRef.current) return
     const cam = c.camera as THREE.PerspectiveCamera
-    const { pos, target } = viewFor(command, scene, poses, cam.fov ?? CAMERA.fov)
+    const { pos, target } = viewFor(command, scene, poses, cam.fov ?? CAMERA.fov, scaleRef.current)
     lastView.current = { view: command.view, target: command.target }
     if (cinematic && command.view === 'overview' && command.nonce > 0) {
       // establishing shot: start wide and high, then settle into the overview
@@ -140,7 +144,7 @@ export function CameraDirector({
     if (!plan) return
     const view: CameraCommand['view'] = plan.framing === 'wide' ? 'overview' : plan.framing === 'macro' ? 'contact_focus' : 'object_focus'
     const contact = scene.physical.constraints.find((x) => x.type === 'contact')?.id ?? null
-    const { pos, target } = viewFor({ view, target: plan.framing === 'macro' ? contact : 'body', duration: plan.seconds, nonce: cue.nonce }, scene, poses, CAMERA.fov)
+    const { pos, target } = viewFor({ view, target: plan.framing === 'macro' ? contact : 'body', duration: plan.seconds, nonce: cue.nonce }, scene, poses, CAMERA.fov, scaleRef.current)
     c.smoothTime = plan.seconds * 0.4
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, true)
   }, [cue, cinematic, scene, poses])
@@ -152,7 +156,7 @@ export function CameraDirector({
     if (!c || framed.current === scene.family) return
     framed.current = scene.family
     const cam = c.camera as THREE.PerspectiveCamera
-    const { pos, target } = viewFor({ view: 'overview', target: null, duration: 0, nonce: 0 }, scene, poses, cam.fov ?? CAMERA.fov)
+    const { pos, target } = viewFor({ view: 'overview', target: null, duration: 0, nonce: 0 }, scene, poses, cam.fov ?? CAMERA.fov, scaleRef.current)
     void c.setLookAt(pos.x, pos.y, pos.z, target.x, target.y, target.z, false)
   }, [scene, poses])
 
@@ -194,7 +198,7 @@ export function CameraDirector({
         }
         const cam = c.camera as THREE.PerspectiveCamera
         const { detail } = sceneSize(scene)
-        const want = Math.max(spread * 2.6, detail * 2.2) / (2 * Math.tan(((cam.fov ?? CAMERA.fov) * Math.PI) / 360))
+        const want = (Math.max(spread * 2.6, detail * 2.2) / (2 * Math.tan(((cam.fov ?? CAMERA.fov) * Math.PI) / 360))) * scaleRef.current
         c.getTarget(tmp.c)
         c.getPosition(tmp.off)
         tmp.off.sub(tmp.c)
