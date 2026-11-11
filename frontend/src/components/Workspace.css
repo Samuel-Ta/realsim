@@ -226,7 +226,7 @@
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 0.35s var(--ease);
 }
-.ws .seg button {
+.seg button {
   position: relative;
   z-index: 1;
   padding: 5px 10px;
@@ -235,10 +235,10 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.ws .seg button.on {
+.seg button.on {
   color: var(--text);
 }
-.ws .seg button:hover:not(:disabled) {
+.seg button:hover:not(:disabled) {
   border: 0;
   color: var(--text);
 }
@@ -246,7 +246,7 @@
   background: linear-gradient(180deg, rgba(81, 216, 255, 0.18), rgba(81, 216, 255, 0.08));
   border-color: rgba(81, 216, 255, 0.45);
 }
-.ws[data-mode] .modes button.on {
+.modes button.on {
   color: #dff7ff;
 }
 
@@ -1605,7 +1605,7 @@ kbd {
   }
 }
 @media (max-width: 480px) {
-  .ws .seg button {
+  .seg button {
     padding: 5px 6px;
     font-size: 0.74rem;
   }
@@ -1622,4 +1622,12 @@ kbd {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* segmented controls outside the lab (explorer) still need the reset the lab gives its buttons */
+.seg button {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border-radius: 9px;
 }

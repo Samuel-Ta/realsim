@@ -235,13 +235,14 @@ def drop_ungrounded_values(spec: ProblemSpec, text: str) -> ProblemSpec:
 # --- Problem reader for every family (two stages) -----------------------------
 
 READER_CLASSIFY_PROMPT = """\
-You sort physics problems for RealSim, a teaching app with a 3D physics engine. \
-Pick the one problem family that matches the physical situation described, or \
-"unsupported" if none does. Judge by the situation, not by the question asked. \
-Give a one-sentence reason. Also say whether the question is "conceptual" (asks why \
+You sort physics questions for RealSim, a teaching app with a physics engine. \
+Pick ONE: a 3D simulation if one matches the physical situation (prefer these), \
+otherwise the topic ("topic:...") whose equations the problem needs, or \
+"unsupported" if it isn't a physics question RealSim can work out. Judge by the \
+situation, not by the wording. Give a one-sentence reason. Also say whether the question is "conceptual" (asks why \
 or whether something happens, with no values to work with) or "numerical" (gives \
 values and asks for a result), and, if it tests a common belief, state that belief \
-in a few words (e.g. "heavier objects fall faster"), or "" if none. Families:
+in a few words (e.g. "heavier objects fall faster"), or "" if none.
 """
 
 READER_EXTRACT_PROMPT = """\
@@ -261,6 +262,7 @@ class ProblemRead:
     dropped: list[str] = field(default_factory=list)  # values the model gave that aren't in the text
     question_type: str = "numerical"  # "conceptual" or "numerical"
     belief: str = ""  # the common belief the question tests, in the model's words ("" if none)
+    topic: str | None = None  # a curriculum chapter id, when the formula engine solves it
 
 
 def _family_choice_model(names: list[str]) -> type[BaseModel]:
@@ -282,13 +284,29 @@ def _choice(family: str, reason: str, qtype: str = "numerical", belief: str = ""
     return {"role": "assistant", "content": json.dumps({"family": family, "reason": reason, "question_type": qtype, "belief": belief})}
 
 
+def _topics() -> dict[str, tuple[str, list]]:
+    """Curriculum chapters the formula engine can solve: id -> (description, formulas)."""
+    from curriculum.model import load
+    from formulas.library import in_section
+
+    out = {}
+    for b in load():
+        for c in b.chapters:
+            fs = in_section(c.id)
+            if fs:
+                out[c.id] = (f"{b.title} / {c.title}: " + "; ".join(s.title for s in c.sections), fs)
+    return out
+
+
 def read_problem(text: str) -> ProblemRead:
-    """Stage 1: which family. Stage 2: that family's values. Then every number is checked against the text."""
+    """Stage 1: a simulation family or a curriculum topic. Stage 2: its values. Every number is then checked against the text."""
     from families import registry  # here, to keep llm importable on its own
 
     families = registry.FAMILIES
-    listing = "\n".join(f"- {f.name}: {f.description}" for f in families.values())
-    choice_model = _family_choice_model(list(families))
+    topics = _topics()
+    listing = "Simulations:\n" + "\n".join(f"- {f.name}: {f.description}" for f in families.values())
+    listing += "\nTopics (worked out with equations):\n" + "\n".join(f"- topic:{tid}: {desc}" for tid, (desc, _) in topics.items())
+    choice_model = _family_choice_model([*families, *(f"topic:{t}" for t in topics)])
     examples = [
         message
         for f in families.values()
@@ -306,12 +324,17 @@ def read_problem(text: str) -> ProblemRead:
     ]
     examples += [
         {"role": "user", "content": "A capacitor of 10 microfarads is charged to 5 V. How much energy does it store?"},
-        _choice("unsupported", "It is about electric circuits, not mechanics."),
+        _choice("topic:electrostatics.capacitors", "It is about the energy stored in a capacitor."),
+        {"role": "user", "content": "Write me a poem about the autumn leaves."},
+        _choice("unsupported", "It isn't a physics question."),
     ]
     choice = _structured(READER_CLASSIFY_PROMPT + listing, "", [*examples, {"role": "user", "content": text}], choice_model, "problem reader")
     qtype, belief = question_type(text, choice.question_type), choice.belief.strip()[:120]
     if choice.family == "unsupported":
         return ProblemRead("unsupported", choice.reason, question_type=qtype, belief=belief)
+    if choice.family.startswith("topic:"):
+        tid = choice.family.split(":", 1)[1]
+        return ProblemRead("topic", choice.reason, None, [], qtype, belief, tid)
     fam = families[choice.family]
     worked = [
         message
@@ -324,6 +347,28 @@ def read_problem(text: str) -> ProblemRead:
         spec, cleared = fam.reader_check(spec, text)
         dropped = sorted({*dropped, *cleared})
     return ProblemRead(fam.name, choice.reason, spec, dropped, qtype, belief)
+
+
+_NUM = re.compile(r"(\d+(?:[.,]\d+)*)\s*(?:[x×*·]\s*10\s*\^?\s*\(?\s*([-−+]?\d+)\s*\)?|[eE]([-+]?\d+))?")
+
+
+def numbers_in(text: str) -> list[float]:
+    """Every number written in the text, including 3.2 × 10^-19, 6.6e-34 and 1,000 forms."""
+    out = []
+    for m in _NUM.finditer(text.replace("\u2212", "-")):
+        raw = m.group(1)
+        # a comma is a thousands separator (1,000) or a decimal comma (2,5): accept both readings
+        readings = {float(raw.replace(",", ""))}
+        if raw.count(",") == 1 and "." not in raw:
+            readings.add(float(raw.replace(",", ".")))
+        exp = m.group(2) or m.group(3)
+        for base in readings:
+            out.append(base * 10 ** int(exp.replace("\u2212", "-")) if exp else base)
+            if exp:
+                out.append(base)
+    # a minus sign written before a number ("-9.81", "−5 °C")
+    out += [-x for x in list(out)]
+    return out
 
 
 # quantity class name -> (dimension, converter to SI)

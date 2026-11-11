@@ -42,7 +42,8 @@ def F(
     note: str = "",
     cues: tuple[str, ...] | list[str] = (),
     also: tuple[str, ...] | list[str] = (),
+    anti: tuple[str, ...] | list[str] = (),
 ) -> Formula:
     mapping = dict(pair.split(":") for pair in vars.split())
     exs = tuple(e if not isinstance(e, str) else ex(e) for e in examples)
-    return Formula(id, title, equation, mapping, section, kind, tuple(assume), tuple(valid), tuple(requires), exs, note, tuple(cues), tuple(also))
+    return Formula(id, title, equation, mapping, section, kind, tuple(assume), tuple(valid), tuple(requires), exs, note, tuple(cues), tuple(anti), tuple(also))

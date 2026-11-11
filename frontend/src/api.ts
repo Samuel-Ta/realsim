@@ -19,6 +19,7 @@ import type {
   VideoInfo,
 } from './types'
 import type { FamilyInfo, ProblemResponse, SolveResponse } from './scene/SceneGraph'
+import type { CurriculumResponse, FormulaSolution, QuantityInfo, SectionDetail } from './platform/types'
 
 export class ApiError extends Error {
   status: number
@@ -132,3 +133,14 @@ export interface LessonAnswer {
 
 export const askLesson = (family: string, params: Record<string, number | string>, question: string, history: QA[]) =>
   request<LessonAnswer>('/api/lesson/ask', { method: 'POST', body: JSON.stringify({ family, params, question, history }) })
+
+// --- the physics platform: curriculum, capabilities and the formula engine
+
+export const getCurriculum = () => request<CurriculumResponse>('/api/curriculum')
+
+export const getSection = (id: string) => request<SectionDetail>(`/api/curriculum/section/${encodeURIComponent(id)}`)
+
+export const getTopicQuantities = (topic: string) => request<QuantityInfo[]>(`/api/topics/${encodeURIComponent(topic)}/quantities`)
+
+export const solveFormulas = (topic: string, givens: { quantity: string; value: number; unit: string }[], target: string, text?: string) =>
+  request<FormulaSolution>('/api/formulas/solve', { method: 'POST', body: JSON.stringify({ topic, givens, target, text }) })

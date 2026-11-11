@@ -126,3 +126,11 @@ export const Camera = (p: P) => (
     <circle cx="12" cy="13" r="3.2" />
   </Svg>
 )
+export const Grid = (p: P) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </Svg>
+)

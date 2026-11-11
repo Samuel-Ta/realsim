@@ -54,16 +54,16 @@ FORMULAS = [
     F("de_broglie_mv", "de Broglie wavelength of a particle", "lam = h/(m*v)", "lam:de_broglie_wavelength m:particle_mass v:speed", "modern.quanta.wave_particle", "model",
       assume=[NONREL], examples=["m=9.1093837e-31 kg; v=1e6 m/s -> lam=7.2739e-10 m"]),
     F("compton", "Compton shift", "dlam = h*(1 - cos(theta))/(m_e*c)", "dlam:wavelength_shift theta:angle", "modern.quanta.compton",
-      assume=["scattering off a free electron at rest"], examples=["theta=90 deg -> dlam=2.4263e-12 m"]),
+      assume=["scattering off a free electron at rest"], examples=["theta=90 deg -> dlam=2.4263e-12 m"], cues=[r"compton|scatter"]),
     F("wien", "Wien's displacement law", "lam_max*T = b_W", "lam_max:peak_wavelength T:temperature", "modern.blackbody.planck",
       assume=["black body"], examples=["T=5800 K -> lam_max=4.9962e-7 m"]),
     # --- atomic
     F("hydrogen_levels", "Energy levels of hydrogen", "E_n = -E_1H/n**2", "E_n:energy_level n:quantum_number", "atomic.atom_models.bohr", "model",
-      assume=["Bohr model of hydrogen"], examples=["n=2 -> E_n=-3.4014 eV"]),
+      assume=["Bohr model of hydrogen"], examples=["n=2 -> E_n=-3.4014 eV"], cues=[r"hydrogen|bohr"]),
     F("hydrogen_transition", "Photon from a hydrogen transition", "E = E_1H*(1/n_1**2 - 1/n_2**2)", "E:photon_energy n_1:quantum_number_1 n_2:quantum_number_2", "atomic.atom_models.bohr", "model",
-      assume=["Bohr model of hydrogen"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> E=1.8897 eV"], also=["atomic.spectra.line_spectra"]),
+      assume=["Bohr model of hydrogen"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> E=1.8897 eV"], also=["atomic.spectra.line_spectra"], cues=[r"hydrogen|bohr|transition|falls from|jumps"]),
     F("rydberg", "Rydberg formula", "1/lam = R_inf*(1/n_1**2 - 1/n_2**2)", "lam:wavelength n_1:quantum_number_1 n_2:quantum_number_2", "atomic.spectra.line_spectra", "model",
-      assume=["hydrogen, infinite nuclear mass (the reduced-mass correction is about 0.05%)"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> lam=656.11 nm"]),
+      assume=["hydrogen, infinite nuclear mass (the reduced-mass correction is about 0.05%)"], requires=["n_2 > n_1"], examples=["n_1=2; n_2=3 -> lam=656.11 nm"], cues=[r"hydrogen|rydberg|spectral line|balmer|lyman"]),
     # --- nuclear
     F("decay_law", "Radioactive decay law", "N = N_0*exp(-lam_d*t)", "N:remaining_nuclei N_0:initial_nuclei lam_d:decay_constant t:time", "nuclear.radioactivity.decay_law",
       examples=["N_0=1000; lam_d=0.1 1/s; t=10 s -> N=367.88"]),
@@ -83,9 +83,9 @@ FORMULAS = [
     F("heisenberg", "Heisenberg uncertainty (minimum)", "dx*dp = hbar/2", "dx:position_uncertainty dp:momentum_uncertainty", "quantum.foundations.uncertainty",
       note="the smallest possible product; real states have Δx·Δp ≥ ħ/2", examples=["dx=1e-10 m -> dp=5.2729e-25 kg m/s"]),
     F("particle_in_box", "Particle in a box", "E_n = n**2*h**2/(8*m*L**2)", "E_n:energy_level n:quantum_number m:particle_mass L:box_length", "quantum.systems.particle_in_box", "model",
-      assume=["infinite square well, one dimension"], examples=["n=1; m=9.1093837e-31 kg; L=1 nm -> E_n=6.0247e-20 J"]),
+      assume=["infinite square well, one dimension"], examples=["n=1; m=9.1093837e-31 kg; L=1 nm -> E_n=6.0247e-20 J"], cues=[r"box|well"]),
     F("quantum_oscillator", "Quantum harmonic oscillator levels", "E_n = (n + 1/2)*hbar*omega", "E_n:energy_level n:oscillator_level omega:angular_frequency", "quantum.systems.harmonic_oscillator_q", "model",
-      examples=["n=0; omega=1e14 rad/s -> E_n=5.2729e-21 J"]),
+      examples=["n=0; omega=1e14 rad/s -> E_n=5.2729e-21 J"], cues=[r"oscillator"]),
     # --- relativity
     F("lorentz_factor", "Lorentz factor", "gamma = 1/sqrt(1 - v**2/c**2)", "gamma:lorentz_factor v:relative_speed", "relativity.special.time_dilation",
       requires=["v < c"], examples=["v=0.8 c -> gamma=1.66667", "gamma=1.25 -> v=0.6 c"], also=["relativity.special.length_contraction"]),
@@ -97,5 +97,5 @@ FORMULAS = [
       examples=["gamma=1.25; m_0=1 kg -> E=1.1234e17 J"]),
     # --- particles
     F("pair_production", "Pair production threshold", "E = 2*m_e*c**2", "E:photon_energy", "particles.standard_model.antimatter", "model",
-      assume=["electron–positron pair", "momentum taken up by a nearby nucleus"], examples=[" -> E=1.022 MeV"]),
+      assume=["electron–positron pair", "momentum taken up by a nearby nucleus"], examples=[" -> E=1.022 MeV"], cues=[r"pair|positron|electron.positron"]),
 ]

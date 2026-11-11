@@ -2,6 +2,8 @@
 
 import math
 import os
+import re
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -55,7 +57,15 @@ from schemas import (
 from tracking import MOTION_ONLY, ball_diameters_px, choose_tracking, find_moving_ball, ball_hex, blob_area_at, color_from_sample, is_moving, static_background, track_ball, typical_size
 from units import to_si_acceleration, to_si_length, to_si_speed
 
-app = FastAPI(title="RealSim")
+@asynccontextmanager
+async def _lifespan(_app):
+    from curriculum.capabilities import warm_up
+
+    warm_up()  # verifies every formula in the background (about 15 s), for the curriculum dashboard
+    yield
+
+
+app = FastAPI(title="RealSim", lifespan=_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("REALSIM_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
@@ -604,15 +614,28 @@ def solve_family(req: SolveRequest) -> dict:
 @app.post("/api/problem")
 def read_and_solve(req: ProblemRequest) -> dict:
     """The problem reader picks a family and reads its values (checked against the text); the engine solves it."""
+    from formulas.reader import read_and_solve as read_numerical
+    from teaching.plan import learning_plan
+
     try:
         read = llm.read_problem(req.text)
-    except llm.LLMNotConfigured as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
-    except llm.LLMError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-    if read.family == "unsupported":
-        return {"supported": False, "reason": read.reason, "families": registry.describe()}
-    from teaching.plan import learning_plan
+    except (llm.LLMNotConfigured, llm.LLMError) as e:
+        # the AI reader is unavailable: numerical problems can still be read and solved deterministically
+        reading = read_numerical(req.text)
+        if reading is not None:
+            return _formula_answer(req.text, reading, "Worked out with equations (the AI reader is unavailable).", llm.question_type(req.text, "numerical"), "")
+        status = 503 if isinstance(e, llm.LLMNotConfigured) else 502
+        raise HTTPException(status_code=status, detail=str(e)) from e
+    if read.family in ("unsupported", "topic"):
+        # the equations engine reads the problem itself; the AI's topic is only a vote
+        reading = read_numerical(req.text, vote=read.topic) if re.search(r"\d", req.text) else None
+        if reading is not None:
+            return _formula_answer(req.text, reading, read.reason, read.question_type, read.belief)
+        reason = read.reason if read.family == "unsupported" else (
+            "RealSim recognised the topic but couldn't find a value it needs or what the question asks for. "
+            "Try stating every value with its unit and asking for one quantity."
+        )
+        return {"supported": False, "reason": reason, "families": registry.describe()}
     fam = registry.get(read.family)
     try:
         params, given, assumed = fam.from_spec(read.spec)
@@ -639,6 +662,126 @@ def read_and_solve(req: ProblemRequest) -> dict:
         "scene": scene.model_dump(mode="json"),
     }
 
+
+
+def _formula_answer(text: str, reading, reason: str, question_type: str, belief: str) -> dict:
+    """A numerical problem worked out with equations: the reading, the topic, the solution and the plan."""
+    from curriculum.model import load
+    from teaching.plan import formula_plan
+
+    branches = load()
+    chapter = next(c for b in branches for c in b.chapters if c.id == reading.topic)
+    branch = next(b for b in branches if reading.topic.startswith(b.id + "."))
+    sol = reading.solution
+    return {
+        "supported": True,
+        "kind": "formula",
+        "reason": reason,
+        "topic": {"chapter": chapter.id, "chapter_title": chapter.title, "branch": branch.id, "branch_title": branch.title, "sections": [s.id for s in chapter.sections]},
+        "reading": reading.notes,
+        "dropped": [],
+        "analysis": {
+            "subject": "physics",
+            "topic": f"{branch.title} · {chapter.title}",
+            "question_type": question_type,
+            "belief": belief,
+            "reason": reason,
+            "assumptions": sol.assumptions,
+        },
+        "plan": formula_plan(sol),
+        "solution": sol.dump(),
+        "quantities": topic_quantities(chapter.id),
+    }
+
+
+def topic_quantities(topic: str) -> list[dict]:
+    """Every quantity a topic's formulas use: what the student may assign a value to, or ask for."""
+    from formulas.library import in_section
+    from quantities.vocabulary import QUANTITIES
+
+    qids = sorted({q for f in in_section(topic) for q in f.vars.values()}, key=lambda q: QUANTITIES[q].name)
+    return [{"id": q, "name": QUANTITIES[q].name, "tex": QUANTITIES[q].tex, "unit": QUANTITIES[q].unit, "dim": str(QUANTITIES[q].dim)} for q in qids]
+
+
+@app.get("/api/topics/{topic}/quantities")
+def topic_quantities_endpoint(topic: str) -> list[dict]:
+    out = topic_quantities(topic)
+    if not out:
+        raise HTTPException(status_code=404, detail=f"no equations for {topic!r} yet")
+    return out
+
+
+@app.get("/api/curriculum")
+def curriculum() -> dict:
+    """Every branch, chapter and section, with what RealSim can do for each (computed, not declared)."""
+    from curriculum.capabilities import STATUSES, CAPABILITIES, summary, tree
+
+    return {"statuses": STATUSES, "capabilities": CAPABILITIES, "summary": summary(), "branches": tree()}
+
+
+@app.get("/api/curriculum/section/{section_id}")
+def curriculum_section(section_id: str) -> dict:
+    from curriculum.capabilities import _family_sections, section_status, verification
+    from curriculum.model import load
+    from formulas.library import in_section
+    from quantities.constants import CONSTANTS
+    from quantities.vocabulary import QUANTITIES
+
+    for b in load():
+        for c in b.chapters:
+            for s in c.sections:
+                if s.id != section_id:
+                    continue
+                st = section_status(s.id, _family_sections())
+                ver = verification()
+                formulas = [
+                    {
+                        "id": f.id, "title": f.title, "tex": f.tex, "kind": f.kind, "assumptions": list(f.assumptions), "validity": list(f.validity), "note": f.note,
+                        "variables": [{"symbol": sym, "quantity": q, "name": QUANTITIES[q].name, "tex": QUANTITIES[q].tex, "unit": QUANTITIES[q].unit} for sym, q in f.vars.items()],
+                        "constants": [{"symbol": k, "name": CONSTANTS[k].name, "tex": CONSTANTS[k].tex, "value": CONSTANTS[k].value, "unit": CONSTANTS[k].unit} for k in f.constants_used],
+                        "examples": [{"given": {f.vars[k]: list(v) for k, v in e.given.items()}, "find": f.vars[e.find], "expect": list(e.expect), "source": e.source} for e in f.examples],
+                        "verified": ver[f.id]["ok"], "dimensions": ver[f.id]["dimension"],
+                    }
+                    for f in in_section(s.id)
+                ]
+                return {
+                    "id": s.id, "title": s.title, "level": s.level, "concepts": s.concepts, "sim_idea": s.sim_idea,
+                    "branch": {"id": b.id, "title": b.title}, "chapter": {"id": c.id, "title": c.title},
+                    "status": st.status, "capabilities": st.capabilities, "families": st.families, "formulas": formulas,
+                }
+    raise HTTPException(status_code=404, detail=f"no section {section_id!r}")
+
+
+class FormulaSolveRequest(BaseModel):
+    topic: str = PydField(min_length=1, max_length=200)  # a section, chapter or branch id
+    givens: list[dict] = PydField(default_factory=list)  # [{quantity, value, unit}]
+    target: str
+    text: str | None = PydField(default=None, max_length=2000)
+
+
+@app.post("/api/formulas/solve")
+def formulas_solve(req: FormulaSolveRequest) -> dict:
+    """The formula engine directly: no language model involved."""
+    from formulas.library import in_section
+    from formulas.solver import Given, solve_problem
+    from quantities.dimensions import UnitError
+    from quantities.vocabulary import QUANTITIES
+
+    fs = in_section(req.topic)
+    if not fs:
+        raise HTTPException(status_code=404, detail=f"no equations for {req.topic!r} yet")
+    if req.target not in QUANTITIES:
+        raise HTTPException(status_code=422, detail=f"unknown quantity {req.target!r}")
+    try:
+        givens = [Given(str(g["quantity"]), float(g["value"]), str(g.get("unit") or "1")) for g in req.givens]
+        for g in givens:
+            if g.quantity not in QUANTITIES:
+                raise ValueError(f"unknown quantity {g.quantity!r}")
+            g.si()
+        sol = solve_problem(fs, givens, req.target, req.text)
+    except (UnitError, ValueError, KeyError, TypeError) as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    return sol.dump()
 
 
 class LessonAskRequest(BaseModel):

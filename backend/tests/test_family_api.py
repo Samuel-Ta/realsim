@@ -85,9 +85,10 @@ def test_units_are_checked_after_conversion(monkeypatch):
 
 
 def test_unsupported_problems_say_so_and_list_what_works(monkeypatch):
-    fake_llm(monkeypatch, family="unsupported", reason="It's about electric circuits.")
-    out = client.post("/api/problem", json={"text": "What's the current through a 10 ohm resistor at 5 V?"}).json()
-    assert out["supported"] is False and "circuits" in out["reason"] and out["families"][0]["name"] == "incline"
+    # (circuit questions used to be unsupported; the formula engine now answers them, so use something it can't)
+    fake_llm(monkeypatch, family="unsupported", reason="It's about the gauge symmetry of the Standard Model.")
+    out = client.post("/api/problem", json={"text": "Explain the gauge symmetry of the Standard Model."}).json()
+    assert out["supported"] is False and "gauge" in out["reason"] and out["families"][0]["name"] == "incline"
 
 
 def test_reader_errors_become_clear_http_errors(monkeypatch):

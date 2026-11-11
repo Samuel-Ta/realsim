@@ -54,6 +54,7 @@ class Formula:
     examples: tuple[Example, ...] = ()
     note: str = ""
     cues: tuple[str, ...] = ()  # regexes; when set, the problem's text must match one (e.g. "parallel")
+    anti_cues: tuple[str, ...] = ()  # regexes that rule it out ("ignoring atmospheric pressure")
     also: tuple[str, ...] = ()  # other curriculum sections it belongs to
 
     @property
@@ -61,9 +62,11 @@ class Formula:
         return (self.section, *self.also)
 
     def cued(self, text: str | None) -> bool:
-        if not self.cues or text is None:
+        if text is None:
             return True
-        return any(re.search(c, text, re.I) for c in self.cues)
+        if any(re.search(c, text, re.I) for c in self.anti_cues):
+            return False
+        return not self.cues or any(re.search(c, text, re.I) for c in self.cues)
 
     # --- parsing ---------------------------------------------------------------------------
     @cached_property

@@ -278,6 +278,7 @@ export interface SolveResponse {
 export interface ProblemResponse {
   supported: boolean
   reason: string
+  kind?: 'formula' // worked out by the formula engine (no 3D scene)
   family?: string
   params?: Record<string, number | string>
   from_problem?: string[]

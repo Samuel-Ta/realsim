@@ -42,3 +42,16 @@ def learning_plan(question_type: str, scene: SceneGraph, has_inputs: bool = True
         if has_inputs:
             stages.append(_stage("explore", "Change the conditions", "Move the sliders and compare with the ghost of the last run."))
     return {"strategy": strategy, "stages": stages}
+
+
+def formula_plan(solution) -> dict:
+    """A worked numerical problem: understand, list what's known, choose the equations, solve, check."""
+    stages = [
+        _stage("understand", "Understand the question", f"Find the {solution.dump()['target_name']}."),
+        _stage("knowns", "List what you know", ", ".join(g["name"] for g in solution.givens) or "nothing stated"),
+    ]
+    if solution.steps:
+        stages.append(_stage("equations", "Choose the equations", " → ".join(s.title for s in solution.steps)))
+        stages.append(_stage("solve", "Rearrange and substitute", f"{len(solution.steps)} step{'s' if len(solution.steps) != 1 else ''}"))
+        stages.append(_stage("check", "Check the answer", "units, conditions, and substituting back"))
+    return {"strategy": "identify, solve, check", "stages": stages}

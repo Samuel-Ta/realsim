@@ -2,7 +2,7 @@
 // playback dock and the information sheet float over it. The solving logic is unchanged: inputs are
 // debounced, cancellable and versioned, and every scene is frozen before anything reads it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { ApiError, getFamilies, readProblem, solveFamily } from '../api'
 import type { ComparisonCard, FamilyInfo, LearningPlan, QuestionAnalysis, SceneGraph } from '../scene/SceneGraph'
 import { createClock } from '../three/clock'
@@ -12,7 +12,9 @@ import { INITIAL_VIEW, type CameraCommand, type ViewState } from '../three/view'
 import { MODES, type QualityTier, type VisualMode } from '../three/visualConfig'
 import { LessonPlayer, type LessonHandle } from './LessonPlayer'
 import { FloatPanel } from './ui/controls'
-import { Camera, Close, Focus, Settings, Sliders, Spark, Video } from './ui/icons'
+import { Camera, Close, Focus, Grid, Settings, Sliders, Spark, Video } from './ui/icons'
+import { SolutionView } from '../platform/SolutionView'
+import type { FormulaAnswer } from '../platform/types'
 import { Dock, type SheetTab } from './workspace/Dock'
 import { ExperimentPanel } from './workspace/ExperimentPanel'
 import { InfoSheet } from './workspace/InfoSheet'
@@ -24,7 +26,13 @@ type Params = Record<string, number | string>
 const FALLBACK_KEYS = ['a0', 'f_holds', 'f_rolls', 'f_slides_down', 'N', 't_bottom', 'v_bottom', 't_stop', 'd_stop', 'angle_crit']
 const wide = () => typeof window === 'undefined' || window.matchMedia('(min-width: 900px)').matches
 
-export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; onVideo: () => void }) {
+/** What the rest of the app (the curriculum explorer) can ask the lab to do. */
+export interface LabHandle {
+  ask: (text: string) => void
+  openFamily: (family: string) => void
+}
+
+export default function Lab({ ref, llmStatus, onVideo, onExplore }: { ref?: Ref<LabHandle>; llmStatus: string | null; onVideo: () => void; onExplore: (sectionId?: string) => void }) {
   const [families, setFamilies] = useState<FamilyInfo[]>([])
   const [family, setFamily] = useState('incline')
   const [params, setParams] = useState<Params | null>(null)
@@ -36,6 +44,7 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
   const [reading, setReading] = useState(false)
   const [readNote, setReadNote] = useState<string | null>(null)
   const [understood, setUnderstood] = useState<{ analysis: QuestionAnalysis; plan: LearningPlan } | null>(null)
+  const [formula, setFormula] = useState<{ answer: FormulaAnswer; question: string } | null>(null)
   const [view, setView] = useState<ViewState>(INITIAL_VIEW)
   const [camera, setCamera] = useState<CameraCommand | null>(null)
   const [driving, setDriving] = useState(true)
@@ -145,6 +154,26 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
 
   const onUserCamera = useCallback(() => setDriving(false), [])
 
+  // requests from the curriculum explorer: ask a question here, or open a simulation family
+  useImperativeHandle(ref, () => ({
+    ask: (text: string) => {
+      setProblem(text)
+      void read(text)
+    },
+    openFamily: (name: string) => {
+      const f = families.find((x) => x.name === name)
+      if (!f) return
+      lesson.current?.stop()
+      setFormula(null)
+      solvedParams.current = null
+      setGhost(null)
+      setCard(null)
+      setUnderstood(null)
+      setFamily(f.name)
+      setParams(f.defaults)
+    },
+  }))
+
   // the reader's note fades after a while (the assumptions stay in Overview and the tutor)
   useEffect(() => {
     if (!readNote) return
@@ -168,18 +197,25 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
     requestAnimationFrame(tick)
   }
 
-  const read = async () => {
-    if (!problem.trim()) return
+  const read = async (text = problem) => {
+    if (!text.trim()) return
     setReading(true)
     setReadNote(null)
     setError(null)
     setMenu(null)
     try {
-      const r = await readProblem(problem)
+      const r = await readProblem(text)
       if (!r.supported) {
         setReadNote(`RealSim can't solve that kind of problem yet: ${r.reason}`)
         return
       }
+      if (r.kind === 'formula') {
+        // worked out by the formula engine: a worked solution, not a 3D scene
+        lesson.current?.stop()
+        setFormula({ answer: r as unknown as FormulaAnswer, question: text })
+        return
+      }
+      setFormula(null)
       lesson.current?.stop()
       setUnderstood(r.analysis && r.plan ? { analysis: r.analysis, plan: r.plan } : null)
       solvedParams.current = null // a new problem: no ghost
@@ -226,7 +262,7 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
   const keyResults = scene ? keyIds.map((k) => scene.educational.results.find((q) => q.id === k)!).filter(Boolean).slice(0, 4) : []
 
   return (
-    <div ref={wsRef} className={`ws ${focus ? 'is-focus' : ''} ${tab ? 'has-sheet' : ''}`} data-mode={mode} style={{ ['--dock-h' as string]: `${dockH}px` }}>
+    <div ref={wsRef} className={`ws ${focus ? 'is-focus' : ''} ${tab ? 'has-sheet' : ''} ${formula ? 'has-solution' : ''}`} data-mode={mode} style={{ ['--dock-h' as string]: `${dockH}px` }}>
       {/* the stage: the whole workspace */}
       <div className="ws-stage">
         {scene ? (
@@ -259,7 +295,15 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
             Real<b>Sim</b>
           </span>
           <span className="crumbs">
-            Physics <i>/</i> Mechanics <i>/</i> <em>{fam?.title ?? '…'}</em>
+            {formula ? (
+              <>
+                Physics <i>/</i> {formula.answer.topic.branch_title} <i>/</i> <em>{formula.answer.topic.chapter_title}</em>
+              </>
+            ) : (
+              <>
+                Physics <i>/</i> Mechanics <i>/</i> <em>{fam?.title ?? '…'}</em>
+              </>
+            )}
           </span>
         </div>
         <form
@@ -306,6 +350,9 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
           )}
         </form>
         <div className="top-actions">
+          <button type="button" className="icon-btn" aria-label="Physics curriculum" title="Explore the physics curriculum" onClick={() => onExplore()}>
+            <Grid />
+          </button>
           <button type="button" className="icon-btn" aria-label="Display settings" aria-expanded={menu === 'display'} title="Display" onClick={() => setMenu(menu === 'display' ? null : 'display')}>
             <Settings />
           </button>
@@ -360,6 +407,16 @@ export default function Lab({ llmStatus, onVideo }: { llmStatus: string | null; 
           )}
           {error && scene && <p className="toast bad">{error}</p>}
         </div>
+      )}
+
+      {formula && (
+        <SolutionView
+          key={formula.question}
+          answer={formula.answer}
+          question={formula.question}
+          onClose={() => setFormula(null)}
+          onOpenTopic={(id) => onExplore(id)}
+        />
       )}
 
       {scene && (

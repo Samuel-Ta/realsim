@@ -7,6 +7,8 @@ IDEAL = "ideal gas"
 FORMULAS = [
     F("specific_heat", "Specific heat capacity", "Q = m*c*dT", "Q:heat m:mass c:specific_heat dT:temperature_change", "thermo.temperature_heat.specific_heat",
       assume=["no change of state", "c constant over the range"], examples=["m=2 kg; c=4200 J/(kg K); dT=10 K -> Q=84000 J", "Q=84 kJ; m=2 kg; c=4200 J/(kg K) -> dT=10 K"]),
+    F("temperature_difference", "Temperature change", "dT = T_2 - T_1", "dT:temperature_change T_1:temperature_1 T_2:temperature_2", "thermo.temperature_heat.specific_heat", "definition",
+      examples=["T_1=20 °C; T_2=80 °C -> dT=60 K"], also=["thermo.temperature_heat.thermal_expansion", "thermo.heat_transfer.conduction"]),
     F("latent_heat", "Latent heat", "Q = m*L", "Q:heat m:mass L:latent_heat", "thermo.temperature_heat.latent_heat",
       assume=["at the melting or boiling point"], examples=["m=0.5 kg; L=3.34e5 J/kg -> Q=1.67e5 J"]),
     F("linear_expansion", "Linear thermal expansion", "dL = alpha*L_0*dT", "dL:length_change alpha:expansion_coefficient L_0:original_length dT:temperature_change", "thermo.temperature_heat.thermal_expansion", "approximation",

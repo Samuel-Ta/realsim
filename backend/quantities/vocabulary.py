@@ -42,6 +42,7 @@ period | period | T | s | +
 frequency | frequency | f | Hz | +
 angular_frequency | angular frequency | \\omega | rad/s | +
 speed | speed | v | m/s | +0
+launch_speed | launch speed | u | m/s | +0
 initial_velocity | initial velocity | u | m/s | any
 final_velocity | final velocity | v | m/s | any
 velocity | velocity | v | m/s | any

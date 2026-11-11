@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getHealth } from './api'
-import Lab from './components/Lab'
+import Lab, { type LabHandle } from './components/Lab'
+import { Explorer } from './platform/Explorer'
 import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
 import './App.css'
@@ -8,6 +9,8 @@ import './App.css'
 export default function App() {
   const [llmStatus, setLlmStatus] = useState<string | null>('Checking backend…')
   const [video, setVideo] = useState(false)
+  const [explore, setExplore] = useState<{ section: string | null } | null>(null)
+  const lab = useRef<LabHandle>(null)
 
   useEffect(() => {
     getHealth()
@@ -24,7 +27,23 @@ export default function App() {
 
   return (
     <div className="app">
-      <Lab llmStatus={llmStatus} onVideo={() => setVideo(true)} />
+      <Lab ref={lab} llmStatus={llmStatus} onVideo={() => setVideo(true)} onExplore={(section) => setExplore({ section: section ?? null })} />
+
+      {explore && (
+        <Explorer
+          initialSection={explore.section}
+          onClose={() => setExplore(null)}
+          onAsk={(text) => {
+            setExplore(null)
+            lab.current?.ask(text)
+          }}
+          onOpenFamily={(family) => {
+            setExplore(null)
+            if (family === 'video') setVideo(true)
+            else lab.current?.openFamily(family)
+          }}
+        />
+      )}
 
       {video && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Check a projectile against a real video">
