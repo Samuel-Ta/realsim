@@ -20,6 +20,7 @@ import type {
 } from './types'
 import type { FamilyInfo, ProblemResponse, SolveResponse } from './scene/SceneGraph'
 import type { CurriculumResponse, FormulaSolution, QuantityInfo, SectionDetail } from './platform/types'
+import type { EngineInfo, Figure } from './platform/figure'
 
 export class ApiError extends Error {
   status: number
@@ -144,3 +145,8 @@ export const getTopicQuantities = (topic: string) => request<QuantityInfo[]>(`/a
 
 export const solveFormulas = (topic: string, givens: { quantity: string; value: number; unit: string }[], target: string, text?: string) =>
   request<FormulaSolution>('/api/formulas/solve', { method: 'POST', body: JSON.stringify({ topic, givens, target, text }) })
+
+export const getEngines = () => request<EngineInfo[]>('/api/engines')
+
+export const runEngine = (name: string, params: Record<string, number | string>, signal?: AbortSignal) =>
+  request<Figure>(`/api/engines/${encodeURIComponent(name)}/run`, { method: 'POST', body: JSON.stringify(params), signal })

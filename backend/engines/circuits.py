@@ -201,8 +201,10 @@ def solve(p: CircuitParams) -> Figure:
             horiz = abs(x.pa[1] - x.pb[1]) < 1e-9
             at = (mid[0], mid[1] - 0.35) if horiz else (mid[0] + 0.55, mid[1])
             layers.append(Text(at=at, text=f"{abs(cur):.3g} A", role="current", anchor="middle" if horiz else "start"))
-            readouts.append(Readout(id=f"I_{x.id}", label=f"current through {x.label}", value=cur, unit="A", source="result"))
-            readouts.append(Readout(id=f"V_{x.id}", label=f"voltage across {x.label}", value=drop, unit="V", source="result"))
+            a, b = (x.pa, x.pb) if cur >= 0 else (x.pb, x.pa)
+            way = ("left to right" if b[0] > a[0] else "right to left") if horiz else ("downwards" if b[1] < a[1] else "upwards")
+            readouts.append(Readout(id=f"I_{x.id}", label=f"current through {x.label}", value=abs(cur), unit="A", source="result", note=f"flows {way}" if abs(cur) > 1e-12 * imax else ""))
+            readouts.append(Readout(id=f"V_{x.id}", label=f"voltage across {x.label}", value=abs(drop), unit="V", source="result"))
     for node, pt in _node_labels(p.topology).items():
         layers.append(Circle(center=pt, r=3.5, px=True, role="wire"))
         layers.append(Text(at=(pt[0] - 0.15, pt[1] + 0.25), text=f"{v[node]:.3g} V", role="label", anchor="end"))
@@ -240,7 +242,7 @@ def _node_labels(topology: str) -> dict[str, tuple[float, float]]:
 def _charge_flow(parts, wires, i, imax, v) -> Animation:
     """Dots moving through each resistor in the direction of conventional current."""
     frames: list[dict] = []
-    n_frames, n_dots = 40, 3
+    n_frames, n_dots = 150, 3  # dense: the renderer steps these dots frame to frame (they wrap around)
     ts = [k / n_frames for k in range(n_frames)]
     flows = []
     for x in parts:

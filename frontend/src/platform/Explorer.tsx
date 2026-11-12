@@ -2,7 +2,8 @@
 // do for each. Statuses come from the backend, which computes them from the code and its tests.
 
 import { useEffect, useMemo, useState } from 'react'
-import { getCurriculum, getSection, solveFormulas } from '../api'
+import { getCurriculum, getEngines, getSection, solveFormulas } from '../api'
+import type { EngineInfo } from './figure'
 import { Segmented, Tex } from '../components/ui/controls'
 import { fmtNum } from '../components/ui/format'
 import { Close, Spark } from '../components/ui/icons'
@@ -63,11 +64,15 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
   const [query, setQuery] = useState('')
   const [branchId, setBranchId] = useState<string | null>(initialSection ? initialSection.split('.')[0] : null)
   const [sectionId, setSectionId] = useState<string | null>(initialSection ?? null)
+  const [engines, setEngines] = useState<EngineInfo[]>([])
 
   useEffect(() => {
     getCurriculum()
       .then(setData)
       .catch((e: Error) => setError(e.message))
+    getEngines()
+      .then(setEngines)
+      .catch(() => setEngines([]))
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -135,6 +140,21 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
                 ))}
               </ul>
               <p className="tiny muted">“Fully integrated” needs concept explanations and practice questions too, which aren't written yet.</p>
+            </div>
+          </section>
+          <section className="ex-sims" aria-label="Interactive simulations">
+            <span className="eyebrow">Interactive simulations</span>
+            <div className="ex-sim-row">
+              {[
+                { id: 'incline', title: 'Incline lab (3D)', description: 'A block or ball on a slope: friction, sliding, rolling.' },
+                { id: 'falling', title: 'Falling objects (3D)', description: 'Vacuum against air: does heavier fall faster?' },
+                ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description })),
+              ].map((s) => (
+                <button key={s.id} type="button" className="ex-sim" onClick={() => onOpenFamily(s.id)}>
+                  <b>{s.title}</b>
+                  <span>{s.description}</span>
+                </button>
+              ))}
             </div>
           </section>
           <div className="ex-filters">
@@ -350,7 +370,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
                   <p>This section has an interactive 3D simulation.</p>
                   {sec.families.map((f) => (
                     <button key={f} type="button" className="btn-primary" onClick={() => onOpenFamily(f)}>
-                      Open the {f === 'video' ? 'video comparison' : `${f} lab`}
+                      Open the {f === 'video' ? 'video comparison' : f.startsWith('engine:') ? `${f.slice(7)} simulation` : `${f} lab (3D)`}
                     </button>
                   ))}
                 </div>

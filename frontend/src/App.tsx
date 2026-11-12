@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getHealth } from './api'
 import Lab, { type LabHandle } from './components/Lab'
+import { EngineLab } from './platform/EngineLab'
 import { Explorer } from './platform/Explorer'
 import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
@@ -11,6 +12,7 @@ export default function App() {
   const [video, setVideo] = useState(false)
   const [explore, setExplore] = useState<{ section: string | null } | null>(null)
   const lab = useRef<LabHandle>(null)
+  const [engine, setEngine] = useState<string | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -40,10 +42,13 @@ export default function App() {
           onOpenFamily={(family) => {
             setExplore(null)
             if (family === 'video') setVideo(true)
+            else if (family.startsWith('engine:')) setEngine(family.slice(7))
             else lab.current?.openFamily(family)
           }}
         />
       )}
+
+      {engine && <EngineLab key={engine} name={engine} onClose={() => setEngine(null)} onPick={setEngine} />}
 
       {video && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Check a projectile against a real video">

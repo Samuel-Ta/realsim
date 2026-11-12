@@ -142,7 +142,12 @@ def solve(p: FieldParams) -> Figure:
         for k in range(n):
             a = 2 * math.pi * (k + 0.5) / n
             pts = _line(charges, (cx + r0 * math.cos(a), cy + r0 * math.sin(a)), sign, bounds, step, r0 * 0.8)
-            layers.append(Line(points=pts[::2] + [pts[-1]], role="field", width=1.2, arrow=False))
+            pts = pts[::2] + [pts[-1]]
+            if sign < 0:
+                pts.reverse()  # traced backwards from a negative charge: the field points the other way
+            cut = max(2, int(len(pts) * 0.35))
+            layers.append(Line(points=pts[: cut + 1], role="field", width=1.2, arrow=True))
+            layers.append(Line(points=pts[cut:], role="field", width=1.2))
     # equipotentials
     xs = np.linspace(bounds[0][0], bounds[1][0], 121)
     ys = np.linspace(bounds[0][1], bounds[1][1], 91)

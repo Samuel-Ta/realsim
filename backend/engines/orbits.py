@@ -22,13 +22,13 @@ G = CONSTANTS["G"].value
 
 class OrbitParams(BaseModel):
     central_mass: float = Field(5.97e24, gt=1e10, le=1e32)
-    start_radius: float = Field(1.0e7, gt=1e3, le=1e13)
+    start_radius_km: float = Field(10_000.0, gt=1, le=1e10)  # km, for a readable control; SI inside
     speed_fraction: float = Field(1.15, gt=0.05, le=1.6)  # of the circular-orbit speed at r₀
 
 
 def solve(p: OrbitParams) -> Figure:
     mu = G * p.central_mass
-    r0 = p.start_radius
+    r0 = p.start_radius_km * 1e3
     v_circ = math.sqrt(mu / r0)
     v0 = p.speed_fraction * v_circ
     E = 0.5 * v0**2 - mu / r0
@@ -110,7 +110,7 @@ ENGINE = Engine(
     solve=solve,
     sliders=(
         Slider("speed_fraction", "start speed (× circular speed)", "", 0.3, 1.5, 0.01),
-        Slider("start_radius", "start distance r₀", "m", 6.6e6, 5e7, 1e5),
+        Slider("start_radius_km", "start distance r₀", "km", 6600, 50000, 100),
     ),
     presets=(("Circular", {"speed_fraction": 1.0}), ("Elliptical", {"speed_fraction": 1.2}), ("Escape", {"speed_fraction": 1.45})),
 )

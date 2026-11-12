@@ -81,7 +81,7 @@ def solve(p: PendulumParams) -> Figure:
         engine="pendulum",
         title="Simple pendulum",
         caption=f"At {p.amplitude_deg:g}°, the true period is {pct:.2f}% longer than the small-angle formula gives." if gam == 0 else "With damping, the swings die away.",
-        axes=Axes(x_label="x", y_label="y", bounds=((-1.15 * L, -1.2 * L), (1.15 * L, 0.15 * L)), equal=True, grid=False),
+        axes=Axes(x_label="x", y_label="y", bounds=((-1.15 * L, -1.2 * L), (1.15 * L, 0.15 * L)), equal=True, grid=False, show_axes=False),
         layers=layers,
         animation=Animation(t=tt, frames=frames, loop=True),
         readouts=[
