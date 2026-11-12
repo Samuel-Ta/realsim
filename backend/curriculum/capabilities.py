@@ -85,7 +85,10 @@ def section_status(section_id: str, families: dict[str, tuple[str, ...]]) -> Sec
 def _family_sections() -> dict[str, tuple[str, ...]]:
     from families.registry import FAMILIES
 
+    from engines.registry import ENGINES
+
     out = {name: f.sections for name, f in FAMILIES.items()}
+    out.update({f"engine:{name}": e.sections for name, e in ENGINES.items()})
     out["video"] = ("mechanics.kinematics.projectiles", "experimental.analysis.video_analysis")  # RealSim 1's video comparison
     return out
 

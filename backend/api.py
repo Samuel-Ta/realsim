@@ -752,6 +752,31 @@ def curriculum_section(section_id: str) -> dict:
     raise HTTPException(status_code=404, detail=f"no section {section_id!r}")
 
 
+@app.get("/api/engines")
+def engines_list() -> list[dict]:
+    """The specialized 2D engines (optics, circuits, fields, pendulum, waves, orbits, gas) and their inputs."""
+    from engines.registry import describe
+
+    return describe()
+
+
+@app.post("/api/engines/{name}/run")
+def engines_run(name: str, params: dict) -> dict:
+    """Run one engine: its physics, its checks and the figure to draw. No language model involved."""
+    from engines.registry import ENGINES
+
+    eng = ENGINES.get(name)
+    if eng is None:
+        raise HTTPException(status_code=404, detail=f"no engine {name!r}")
+    try:
+        fig = eng.run(params)
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first["loc"])
+        raise HTTPException(status_code=422, detail=f"{where}: {first['msg']}" if where else first["msg"]) from e
+    return fig.model_dump(mode="json")
+
+
 class FormulaSolveRequest(BaseModel):
     topic: str = PydField(min_length=1, max_length=200)  # a section, chapter or branch id
     givens: list[dict] = PydField(default_factory=list)  # [{quantity, value, unit}]
