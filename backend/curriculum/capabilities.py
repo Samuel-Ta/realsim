@@ -65,6 +65,8 @@ def section_status(section_id: str, families: dict[str, tuple[str, ...]]) -> Sec
         caps["validation"] = "validated" if all_ok and all(ver[f.id]["dimension_ok"] for f in fs) else "in development"
         caps["worked_solutions"] = "implemented"
         caps["recognition"] = "implemented"
+        # practice questions are generated from the formulas' known-answer examples and marked by the engine
+        caps["practice"] = "tested" if all_ok and all(f.examples for f in fs) else "planned"
     if fams:
         caps["visualization"] = "tested"  # each family has its own physics test suite and runtime checks
         caps["solver"] = max(caps["solver"], "tested", key=STATUSES.index)
