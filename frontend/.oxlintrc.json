@@ -7,7 +7,7 @@
   },
   "overrides": [
     {
-      "files": ["src/three/**", "src/components/Lab.tsx", "src/components/LessonPlayer.tsx"],
+      "files": ["src/three/**", "src/platform/Figure3D.tsx", "src/components/Lab.tsx", "src/components/LessonPlayer.tsx"],
       "rules": {
         "react/immutability": "off",
         "react/refs": "off",

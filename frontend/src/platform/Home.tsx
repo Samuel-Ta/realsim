@@ -12,7 +12,7 @@ export interface SimCard {
   id: string // a 3D family name, or "engine:<name>"
   title: string
   description: string
-  kind: '3D lab' | 'Simulation'
+  kind: '3D lab' | '3D simulation'
   area: string
 }
 
@@ -74,7 +74,7 @@ export function Home({
   const sims: SimCard[] = [
     { id: 'incline', title: 'Incline lab', description: 'A block or ball on a slope: friction, sliding and rolling, with a guided lesson.', kind: '3D lab', area: 'Mechanics' },
     { id: 'falling', title: 'Falling objects', description: 'A vacuum tube against air: does a heavier object fall faster?', kind: '3D lab', area: 'Mechanics' },
-    ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description, kind: 'Simulation' as const, area: ENGINE_AREA[e.name] ?? 'Mechanics' })),
+    ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description, kind: '3D simulation' as const, area: ENGINE_AREA[e.name] ?? 'Mechanics' })),
   ]
   const groups = data ? [...new Set(data.branches.map((b) => b.group))] : []
   const s = data?.summary

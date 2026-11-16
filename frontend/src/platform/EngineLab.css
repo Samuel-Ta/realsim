@@ -359,3 +359,49 @@
 .elab-values sup {
   font-size: 0.7em;
 }
+
+/* the 3D lab inside the engine page, and the 3D / diagram switch */
+.elab-figure {
+  flex: none; /* the stage keeps its height when graphs follow it */
+}
+.elab-figure .fig3d {
+  height: min(64vh, 620px);
+  border-radius: 18px;
+  box-shadow: none;
+}
+.elab-view {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.elab-view button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.elab-view button.on {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.elab-play {
+  z-index: 2;
+}
+@media (max-width: 760px) {
+  .elab-figure .fig3d {
+    height: 58vh;
+    min-height: 320px;
+  }
+}

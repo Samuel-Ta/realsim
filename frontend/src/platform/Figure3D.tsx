@@ -1,0 +1,904 @@
+// Draws an engine's Figure as a 3D lab: the same primitives, numbers and animation frames as the 2D
+// diagram, given depth, materials and light. It computes no physics. Every position comes from the
+// figure or its frames; the scene's scale, marker sizes, materials and set pieces (bench, gantry,
+// clamps, board, glass cell, stars) are presentation only, and no number is drawn that the engine
+// didn't send.
+
+import { ContactShadows, Line, OrbitControls, PerformanceMonitor, Stars } from '@react-three/drei'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import * as THREE from 'three'
+import type { Line2, LineSegments2 } from 'three-stdlib'
+import { EnergyStreams, LightingRig, Platform, ReferenceRings, SkyDome } from '../three/environment'
+import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector, useLabel } from '../three/labels'
+import { PhysicalMaterial } from '../three/materials'
+import { ENVIRONMENTS, POST, QUALITY, type EnvironmentId, type QualitySettings, type QualityTier } from '../three/visualConfig'
+import { animDuration, colourCode, frameAt, FrameStore, ROLE_COLOR } from './figureAnim'
+import type { CirclePrim, ComponentPrim, Figure, LinePrim, P2, PolygonPrim, TextPrim } from './figure'
+
+// --- layout: how each engine's figure is placed in the lab (presentation only) -------------------
+
+type Plane = 'upright' | 'floor'
+interface Layout {
+  plane: Plane // upright: the figure stands in the x–y plane; floor: it lies flat (x → x, y → −z)
+  width: number // world size the figure is fitted into
+  height: number
+  lift: number // height of the figure's bottom (upright) or of its plane (floor) above the platform
+  env: EnvironmentId
+  view: [number, number, number] // camera offset from the centre, in units of the scene size
+  depth: Record<string, number> // primitive id -> offset out of the figure plane (separates overlapping curves)
+}
+
+const BASE: Layout = { plane: 'upright', width: 4.4, height: 2.2, lift: 0.5, env: 'observatory', view: [0.32, 0.26, 1.5], depth: {} }
+const LAYOUTS: Record<string, Partial<Layout>> = {
+  optics: { width: 5, height: 1.5, lift: 0.8, env: 'observatory', view: [0.28, 0.22, 1.25] },
+  circuits: { plane: 'floor', width: 4.6, height: 2.6, lift: 0.1, env: 'studio', view: [0.04, 0.82, 0.92] },
+  fields: { width: 4, height: 3, lift: 0.35, env: 'energy', view: [0.36, 0.22, 1.45] },
+  pendulum: { width: 3.4, height: 2.4, lift: 0.25, env: 'observatory', view: [0.4, 0.14, 1.35] },
+  waves: { width: 5, height: 1.2, lift: 0.85, env: 'observatory', view: [0.34, 0.3, 1.2], depth: { right: 0.5, left: -0.5 } },
+  orbits: { plane: 'floor', width: 4.2, height: 4.2, lift: 1.1, env: 'observatory', view: [0.06, 0.5, 1.3] },
+  gas: { width: 2.6, height: 2.6, lift: 0.3, env: 'energy', view: [0.55, 0.3, 2.1] },
+}
+const layoutFor = (engine: string): Layout => ({ ...BASE, ...LAYOUTS[engine] })
+
+interface Fit {
+  sx: number
+  sy: number
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+
+function fitFor(fig: Figure, L: Layout): Fit {
+  const [[x0, y0], [x1, y1]] = fig.axes.bounds
+  const dx = x1 - x0 || 1
+  const dy = y1 - y0 || 1
+  let sx = L.width / dx
+  let sy = L.height / dy
+  if (fig.axes.equal) sx = sy = Math.min(sx, sy)
+  return { sx, sy, x0, x1, y0, y1 }
+}
+
+/** Keep the scale while the new figure still sits well in the old frame, so a longer pendulum looks longer. */
+function stillFits(f: Fit, fig: Figure): boolean {
+  const [[x0, y0], [x1, y1]] = fig.axes.bounds
+  const dx = f.x1 - f.x0
+  const dy = f.y1 - f.y0
+  const inside = x0 >= f.x0 - 0.12 * dx && x1 <= f.x1 + 0.12 * dx && y0 >= f.y0 - 0.12 * dy && y1 <= f.y1 + 0.12 * dy
+  const notTiny = x1 - x0 >= 0.45 * dx || y1 - y0 >= 0.45 * dy
+  return inside && notTiny
+}
+
+interface Mapper {
+  set: (out: THREE.Vector3, p: P2, z?: number) => THREE.Vector3
+  v: (p: P2, z?: number) => THREE.Vector3
+  s: number // world units per figure unit (the smaller of the two scales)
+  px: number // world units per pixel of the 2D diagram (for marker sizes given in pixels)
+}
+
+function makeMapper(f: Fit, L: Layout): Mapper {
+  const cx = (f.x0 + f.x1) / 2
+  const cy = (f.y0 + f.y1) / 2
+  const set = (o: THREE.Vector3, [x, y]: P2, z = 0) =>
+    L.plane === 'upright' ? o.set((x - cx) * f.sx, L.lift + (y - f.y0) * f.sy, z) : o.set((x - cx) * f.sx, L.lift + z, -(y - cy) * f.sy)
+  return { set, v: (p, z) => set(new THREE.Vector3(), p, z), s: Math.min(f.sx, f.sy), px: ((f.x1 - f.x0) * f.sx) / 848 }
+}
+
+interface Ctx {
+  engine: string
+  layout: Layout
+  m: Mapper
+  size: number
+  q: QualitySettings
+  envId: EnvironmentId
+  frame: FrameStore
+  animated: Set<string>
+  texts: Set<string> // the figure's own text labels
+}
+
+// --- small building blocks ---------------------------------------------------------------------
+
+const Y = new THREE.Vector3(0, 1, 0)
+const glow = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k)
+const towards = (dir: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(Y, dir.clone().normalize())
+
+/** A glowing (or metal) tube through points. */
+function Tube({ pts, radius, color, k = 2.4, opacity = 1, metal }: { pts: THREE.Vector3[]; radius: number; color: string; k?: number; opacity?: number; metal?: boolean }) {
+  const geo = useMemo(() => {
+    const path = new THREE.CurvePath<THREE.Vector3>()
+    for (let i = 1; i < pts.length; i++) if (pts[i].distanceToSquared(pts[i - 1]) > 1e-14) path.add(new THREE.LineCurve3(pts[i - 1], pts[i]))
+    if (!path.curves.length) return null
+    return new THREE.TubeGeometry(path, Math.min(480, Math.max(16, pts.length * 6)), radius, 8, false)
+  }, [pts, radius])
+  useEffect(() => () => geo?.dispose(), [geo])
+  if (!geo) return null
+  return (
+    <mesh geometry={geo} castShadow={metal}>
+      {metal ? <meshStandardMaterial color={color} metalness={0.85} roughness={0.32} /> : <meshBasicMaterial color={glow(color, k)} toneMapped={false} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />}
+    </mesh>
+  )
+}
+
+/** A cone whose tip is at `tip`, pointing along `dir`. */
+function Head({ tip, dir, len, color, k = 2.4, opacity = 1 }: { tip: THREE.Vector3; dir: THREE.Vector3; len: number; color: string; k?: number; opacity?: number }) {
+  const { pos, quat } = useMemo(() => {
+    const d = dir.clone().normalize()
+    return { pos: tip.clone().addScaledVector(d, -len / 2), quat: towards(d) }
+  }, [tip, dir, len])
+  return (
+    <mesh position={pos} quaternion={quat}>
+      <coneGeometry args={[len * 0.36, len, 20]} />
+      <meshBasicMaterial color={glow(color, k)} toneMapped={false} transparent={opacity < 1} opacity={opacity} />
+    </mesh>
+  )
+}
+
+/** A solid rod between two points. */
+function Rod({ a, b, r, children, cast = true }: { a: THREE.Vector3; b: THREE.Vector3; r: number; children: ReactElement; cast?: boolean }) {
+  const { pos, quat, len } = useMemo(() => {
+    const d = b.clone().sub(a)
+    return { pos: a.clone().add(b).multiplyScalar(0.5), quat: towards(d.lengthSq() > 0 ? d : Y), len: d.length() }
+  }, [a, b])
+  return (
+    <mesh position={pos} quaternion={quat} castShadow={cast} receiveShadow>
+      <cylinderGeometry args={[r, r, len, 20]} />
+      {children}
+    </mesh>
+  )
+}
+
+/** A 3D arrow (the object and image in optics, forces). */
+function Arrow({ a, b, r, color, k = 2, opacity = 1 }: { a: THREE.Vector3; b: THREE.Vector3; r: number; color: string; k?: number; opacity?: number }) {
+  const d = useMemo(() => b.clone().sub(a), [a, b])
+  const L = d.length()
+  const head = Math.min(L * 0.32, r * 7)
+  const shaftEnd = useMemo(() => b.clone().addScaledVector(d.clone().normalize(), -head * 0.9), [b, d, head])
+  if (L < 1e-9) return null
+  return (
+    <group>
+      <Rod a={a} b={shaftEnd} r={r} cast={false}>
+        <meshBasicMaterial color={glow(color, k)} toneMapped={false} transparent={opacity < 1} opacity={opacity} />
+      </Rod>
+      <Head tip={b} dir={d} len={head} color={color} k={k} opacity={opacity} />
+    </group>
+  )
+}
+
+/** An HTML label pinned to a point in the scene. */
+function Label({ id, at, text, color, html, kind = 'note' }: { id: string; at: THREE.Vector3; text: string; color: string; html?: string; kind?: 'note' | 'component' | 'physical' }) {
+  const e = useLabel(id, text, color, kind)
+  e.html = html
+  useFrame(() => {
+    e.anchor.copy(at)
+    e.visible = true
+    e.alpha = 1
+  })
+  return null
+}
+
+/** A line that follows the engine's animation frames (Line2: screen-space width, updated in place). */
+function AnimLine({ p, ctx, z, color, k, width, dashed }: { p: LinePrim; ctx: Ctx; z: number; color: string; k: number; width: number; dashed: boolean }) {
+  const ref = useRef<Line2 | LineSegments2>(null)
+  const init = useMemo(() => p.points.map((q) => ctx.m.v(q, z)), [p, ctx.m, z])
+  const tmp = useMemo(() => new THREE.Vector3(), [])
+  useFrame(() => {
+    const pts = ctx.frame.now[p.id]
+    const line = ref.current
+    if (!pts || !line || pts.length < 2) return
+    const arr = new Float32Array(pts.length * 3)
+    pts.forEach((q, i) => {
+      ctx.m.set(tmp, q, z)
+      arr[i * 3] = tmp.x
+      arr[i * 3 + 1] = tmp.y
+      arr[i * 3 + 2] = tmp.z
+    })
+    line.geometry.setPositions(arr)
+    if (dashed) line.computeLineDistances()
+  })
+  return <Line ref={ref} points={init} color={glow(color, k)} lineWidth={width} dashed={dashed} dashSize={ctx.size * 0.02} gapSize={ctx.size * 0.014} toneMapped={false} transparent opacity={dashed ? 0.8 : 1} />
+}
+
+// --- primitives ---------------------------------------------------------------------------------
+
+function LineThing({ p, ctx }: { p: LinePrim; ctx: Ctx }) {
+  const { m, size, layout } = ctx
+  const z = layout.depth[p.id] ?? 0
+  const pts = useMemo(() => p.points.map((q) => m.v(q, z)), [p, m, z])
+  const color = ROLE_COLOR[p.role]
+  const dashed = p.style !== 'solid'
+  const last = pts[pts.length - 1]
+  const end = useMemo(() => (pts.length > 1 ? pts[pts.length - 1].clone().sub(pts[pts.length - 2]) : Y), [pts])
+  const mid = useMemo(() => {
+    if (pts.length < 2) return null
+    const i = Math.max(1, Math.floor(pts.length / 2))
+    return { at: pts[i].clone().add(pts[i - 1]).multiplyScalar(0.5).addScaledVector(pts[i].clone().sub(pts[i - 1]).normalize(), size * 0.012), dir: pts[i].clone().sub(pts[i - 1]) }
+  }, [pts, size])
+  const label = p.label && pts.length ? <Label id={`line-${p.id}-${p.label}`} at={labelAnchor(pts, ctx)} text={p.label} color={color} /> : null
+
+  if (pts.length < 2) return null
+  if (p.id && ctx.animated.has(p.id)) {
+    const string = p.role === 'wire' && p.points.length > 2 // a vibrating string glows; a pendulum's cord doesn't
+    return (
+      <>
+        <AnimLine p={p} ctx={ctx} z={z} color={string ? ROLE_COLOR.wave : color} k={string ? 2.6 : p.role === 'wire' ? 1.1 : 1.8} width={string ? 5 : p.role === 'wire' ? 2.2 : 2} dashed={dashed} />
+        {label}
+      </>
+    )
+  }
+  if (p.role === 'surface') return <Surface p={p} pts={pts} ctx={ctx} />
+  switch (p.role) {
+    case 'ray':
+      return (
+        <>
+          <Tube pts={pts} radius={size * 0.0032} color={color} k={3} />
+          {p.arrow && <Head tip={last} dir={end} len={size * 0.03} color={color} k={3} />}
+        </>
+      )
+    case 'field':
+      return (
+        <>
+          <Tube pts={pts} radius={size * 0.0021} color={color} k={2.4} opacity={0.85} />
+          {p.arrow && mid && <Head tip={mid.at} dir={mid.dir} len={size * 0.022} color={color} k={2.6} />}
+        </>
+      )
+    case 'object':
+    case 'image':
+    case 'force':
+      if (pts.length === 2)
+        return (
+          <>
+            <Arrow a={pts[0]} b={pts[1]} r={size * 0.006} color={color} k={2.2} opacity={dashed ? 0.45 : 1} />
+            {label}
+          </>
+        )
+      break
+    case 'trajectory':
+      if (!dashed)
+        return <Tube pts={pts} radius={size * 0.0022} color={color} k={2.2} opacity={0.7} />
+      break
+    case 'wire':
+      if (!dashed)
+        return (
+          <>
+            <Tube pts={pts} radius={size * 0.0045} color="#c98a4b" metal />
+            {label}
+          </>
+        )
+      break
+  }
+  return (
+    <>
+      <Line
+        points={pts}
+        color={glow(color, p.role === 'equipotential' ? 1.8 : p.role === 'guide' || p.role === 'axis' ? 1 : 1.6)}
+        lineWidth={Math.max(1, p.width * 1.4)}
+        dashed={dashed}
+        dashSize={size * (p.style === 'dotted' ? 0.006 : 0.02)}
+        gapSize={size * (p.style === 'dotted' ? 0.012 : 0.014)}
+        toneMapped={false}
+        transparent
+        opacity={p.role === 'guide' || p.role === 'axis' ? 0.55 : 0.9}
+      />
+      {p.arrow && <Head tip={last} dir={end} len={size * 0.022} color={color} k={1.8} />}
+      {label}
+    </>
+  )
+}
+
+/** Where a line's label goes: its top end, a little above. */
+function labelAnchor(pts: THREE.Vector3[], ctx: Ctx) {
+  const top = pts.reduce((a, b) => (ctx.layout.plane === 'upright' ? (b.y > a.y ? b : a) : b.z < a.z ? b : a))
+  return top.clone().add(new THREE.Vector3(0, ctx.size * 0.03, 0))
+}
+
+function Surface({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ctx: Ctx }) {
+  const closed = pts.length >= 4 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6
+  if (p.id === 'element') return <OpticalElement p={p} pts={pts} ctx={ctx} />
+  if (closed) return <GlassCell pts={pts} ctx={ctx} />
+  if (ctx.engine === 'pendulum') return <Gantry pts={pts} ctx={ctx} />
+  return <Tube pts={pts} radius={ctx.size * 0.008} color="#9aa6b5" metal />
+}
+
+function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
+  const ref = useRef<THREE.Group>(null)
+  const { m, size } = ctx
+  const pos = useMemo(() => m.v(p.center, ctx.layout.plane === 'floor' ? 0.02 : 0), [p, m, ctx.layout.plane])
+  const animated = !!p.id && ctx.animated.has(p.id)
+  useFrame(() => {
+    if (!animated || !ref.current) return
+    const pts = ctx.frame.now[p.id]
+    if (pts?.[0]) m.set(ref.current.position, pts[0], ctx.layout.plane === 'floor' ? 0.02 : 0)
+  })
+  const sign = p.label === '+' || p.label === '−'
+  const r = p.px ? p.r * m.px * 1.15 : p.r * m.s
+  let body: ReactElement
+  if (sign) {
+    const c = p.label === '+' ? '#ff5a5a' : '#5a9bff'
+    const R = Math.max(r, size * 0.028)
+    body = (
+      <>
+        <mesh castShadow>
+          <sphereGeometry args={[R, 40, 24]} />
+          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={1.6} roughness={0.25} metalness={0.1} toneMapped={false} />
+        </mesh>
+        <mesh>
+          <sphereGeometry args={[R * 2.1, 32, 16]} />
+          <meshBasicMaterial color={c} transparent opacity={0.12} blending={THREE.AdditiveBlending} depthWrite={false} />
+        </mesh>
+        <Label id={`charge-${p.center.join(',')}`} at={pos.clone().add(new THREE.Vector3(0, R * 1.9, 0))} text={p.label} color={c} />
+      </>
+    )
+  } else if (p.role === 'body' && ctx.engine === 'orbits') {
+    body = <Planet radius={r} />
+  } else if (p.role === 'body') {
+    body = (
+      <mesh castShadow>
+        <sphereGeometry args={[Math.max(r, size * 0.026), 48, 32]} />
+        <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+      </mesh>
+    )
+  } else if (p.role === 'particle') {
+    const c = ctx.engine === 'orbits' ? '#7fe8ff' : ROLE_COLOR.particle
+    const R = p.px ? Math.max(r, size * 0.011) : r
+    body = (
+      <mesh>
+        <sphereGeometry args={[R, 20, 14]} />
+        <meshStandardMaterial color={c} emissive={c} emissiveIntensity={ctx.engine === 'gas' ? 0.9 : 2.2} roughness={0.35} toneMapped={ctx.engine === 'gas'} />
+      </mesh>
+    )
+  } else if (p.role === 'wire') {
+    body = (
+      <mesh castShadow>
+        <sphereGeometry args={[size * 0.009, 16, 12]} />
+        <meshStandardMaterial color="#d79b5a" metalness={0.9} roughness={0.3} />
+      </mesh>
+    )
+  } else {
+    const R = Math.max(r, size * 0.007)
+    body = (
+      <>
+        <mesh>
+          <sphereGeometry args={[R, 16, 12]} />
+          <meshBasicMaterial color={glow(ROLE_COLOR[p.role], 1.6)} toneMapped={false} />
+        </mesh>
+        {p.label && !ctx.texts.has(p.label) && <Label id={`mark-${p.label}-${p.center.join(',')}`} at={pos.clone().add(new THREE.Vector3(0, R * 2.2, 0))} text={p.label} color={ROLE_COLOR[p.role]} />}
+      </>
+    )
+  }
+  return (
+    <group ref={ref} position={pos}>
+      {body}
+    </group>
+  )
+}
+
+function TextThing({ p, ctx, i }: { p: TextPrim; ctx: Ctx; i: number }) {
+  const at = useMemo(() => ctx.m.v(p.at, ctx.layout.plane === 'floor' ? 0.06 : 0), [p, ctx.m, ctx.layout.plane])
+  return <Label id={`text-${i}-${p.text}`} at={at} text={p.text} color={p.role === 'current' ? ROLE_COLOR.current : '#c8d3e0'} kind={p.role === 'current' ? 'component' : 'note'} />
+}
+
+function PolygonThing({ p, ctx }: { p: PolygonPrim; ctx: Ctx }) {
+  const pts = useMemo(() => p.points.map((q) => ctx.m.v(q)), [p, ctx.m])
+  const geo = useMemo(() => {
+    const g = new THREE.BufferGeometry().setFromPoints(pts)
+    const idx: number[] = []
+    for (let i = 1; i < pts.length - 1; i++) idx.push(0, i, i + 1)
+    g.setIndex(idx)
+    g.computeVertexNormals()
+    return g
+  }, [pts])
+  const c = ROLE_COLOR[p.role]
+  return (
+    <>
+      {p.fill && (
+        <mesh geometry={geo}>
+          <meshBasicMaterial color={c} transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
+      <Line points={[...pts, pts[0]]} color={glow(c, 1.6)} lineWidth={1.5} toneMapped={false} />
+    </>
+  )
+}
+
+// --- set pieces ---------------------------------------------------------------------------------
+
+/** A lens (glass, ground to shape) or a curved mirror, standing on the optical axis. */
+function OpticalElement({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ctx: Ctx }) {
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  const centre = useMemo(() => a.clone().add(b).multiplyScalar(0.5), [a, b])
+  const R = a.distanceTo(b) / 2
+  const mirror = p.label.includes('mirror')
+  const concave = p.label.includes('concave')
+  const converging = !p.label.includes('diverging')
+  const geo = useMemo(() => {
+    const prof: THREE.Vector2[] = []
+    const n = 28
+    if (mirror) {
+      // a thin spherical shell; the reflecting face curves towards the object when concave
+      const Rc = R * 2.6
+      const sag = (r: number) => (concave ? 1 : -1) * (Rc - Math.sqrt(Rc * Rc - r * r))
+      const th = R * 0.07
+      for (let i = 0; i <= n; i++) prof.push(new THREE.Vector2((R * i) / n, sag((R * i) / n)))
+      for (let i = n; i >= 0; i--) prof.push(new THREE.Vector2((R * i) / n, sag((R * i) / n) - th))
+    } else {
+      const t0 = converging ? R * 0.2 : R * 0.04
+      const te = converging ? R * 0.025 : R * 0.2
+      const half = (r: number) => t0 + (te - t0) * (r / R) ** 2
+      for (let i = 0; i <= n; i++) prof.push(new THREE.Vector2((R * i) / n, half((R * i) / n)))
+      for (let i = n; i >= 0; i--) prof.push(new THREE.Vector2((R * i) / n, -half((R * i) / n)))
+    }
+    return new THREE.LatheGeometry(prof, 72)
+  }, [R, mirror, concave, converging])
+  useEffect(() => () => geo.dispose(), [geo])
+  const full = ctx.q.materials === 'full'
+  const base = useMemo(() => new THREE.Vector3(centre.x, Math.max(0.06, ctx.layout.lift - 0.32), centre.z), [centre, ctx.layout.lift])
+  const foot = useMemo(() => new THREE.Vector3(centre.x, centre.y - R * 1.02, centre.z), [centre, R])
+  return (
+    <group>
+      {/* the lathe's axis (y) is turned onto the optical axis (x); for a mirror its +y faces the object */}
+      <mesh geometry={geo} position={centre} rotation-z={mirror ? Math.PI / 2 : -Math.PI / 2} castShadow>
+        {mirror ? (
+          <meshStandardMaterial color="#e6edf5" metalness={1} roughness={0.07} side={THREE.DoubleSide} />
+        ) : (
+          <meshPhysicalMaterial color="#d6f3ff" roughness={0.03} metalness={0} transmission={full ? 1 : 0} thickness={R * 0.3} ior={1.5} clearcoat={1} transparent opacity={full ? 1 : 0.38} envMapIntensity={1.2} />
+        )}
+      </mesh>
+      <mesh position={centre} rotation-y={Math.PI / 2}>
+        <torusGeometry args={[R * 1.005, R * 0.012, 8, 96]} />
+        <meshBasicMaterial color={glow('#7fe4ff', 1.9)} toneMapped={false} />
+      </mesh>
+      <Rod a={base} b={foot} r={R * 0.035}>
+        <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+      </Rod>
+      <Label id={`element-${p.label}`} at={centre.clone().add(new THREE.Vector3(0, R * 1.18, 0))} text={p.label} color="#9fe8ff" />
+    </group>
+  )
+}
+
+/** The optical bench: a rail under the principal axis, and a post holding the object. */
+function Bench({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
+  const obj = figure.layers.find((x): x is LinePrim => x.kind === 'line' && x.id === 'object')
+  const axis = figure.layers.find((x): x is LinePrim => x.kind === 'line' && x.role === 'axis')
+  const railY = Math.max(0.06, ctx.layout.lift - 0.32)
+  const ends = useMemo(() => (axis ? [ctx.m.v(axis.points[0]), ctx.m.v(axis.points[axis.points.length - 1])] : null), [axis, ctx.m])
+  const objBase = useMemo(() => (obj ? ctx.m.v(obj.points[0]) : null), [obj, ctx.m])
+  if (!ends) return null
+  const len = ends[1].x - ends[0].x
+  const cx = (ends[0].x + ends[1].x) / 2
+  return (
+    <group>
+      <mesh position={[cx, railY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[len * 1.02, 0.07, 0.2]} />
+        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+      </mesh>
+      {[ends[0].x + len * 0.04, ends[1].x - len * 0.04].map((x) => (
+        <mesh key={x} position={[x, railY / 2, 0]} castShadow>
+          <boxGeometry args={[0.08, railY, 0.3]} />
+          <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+        </mesh>
+      ))}
+      {objBase && (
+        <Rod a={new THREE.Vector3(objBase.x, railY, 0)} b={objBase} r={0.022}>
+          <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+        </Rod>
+      )}
+    </group>
+  )
+}
+
+/** A pendulum gantry: a crossbar across the swing plane on two posts, with the pivot at the figure's support. */
+function Gantry({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
+  const pivot = useMemo(() => pts[0].clone().add(pts[pts.length - 1]).multiplyScalar(0.5), [pts])
+  const w = ctx.size * 0.22
+  const bar = pivot.y + 0.05
+  return (
+    <group>
+      <Rod a={new THREE.Vector3(pivot.x, bar, -w)} b={new THREE.Vector3(pivot.x, bar, w)} r={0.035}>
+        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+      </Rod>
+      {[-w, w].map((z) => (
+        <group key={z}>
+          <Rod a={new THREE.Vector3(pivot.x, 0, z)} b={new THREE.Vector3(pivot.x, bar + 0.04, z)} r={0.04}>
+            <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+          </Rod>
+          <mesh position={[pivot.x, 0.025, z]} castShadow receiveShadow>
+            <boxGeometry args={[0.5, 0.05, 0.22]} />
+            <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={pivot} rotation-x={Math.PI / 2} castShadow>
+        <cylinderGeometry args={[0.05, 0.05, 0.12, 24]} />
+        <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+      </mesh>
+    </group>
+  )
+}
+
+/** The string's two fixed ends: clamps on posts. */
+function Clamps({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
+  const s = figure.layers.find((x): x is LinePrim => x.kind === 'line' && x.id === 'sum')
+  const ends = useMemo(() => (s ? [ctx.m.v(s.points[0]), ctx.m.v(s.points[s.points.length - 1])] : []), [s, ctx.m])
+  return (
+    <group>
+      {ends.map((e, i) => (
+        <group key={i}>
+          <mesh position={e} castShadow>
+            <boxGeometry args={[0.12, 0.2, 0.2]} />
+            <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+          </mesh>
+          <Rod a={new THREE.Vector3(e.x, 0, e.z)} b={new THREE.Vector3(e.x, e.y - 0.1, e.z)} r={0.03}>
+            <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+          </Rod>
+          <mesh position={[e.x, 0.02, e.z]} receiveShadow castShadow>
+            <cylinderGeometry args={[0.16, 0.18, 0.04, 32]} />
+            <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/** A thin glass cell holding a two-dimensional gas: the molecules move in its mid-plane. */
+function GlassCell({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
+  const box = useMemo(() => new THREE.Box3().setFromPoints(pts), [pts])
+  const size = box.getSize(new THREE.Vector3())
+  const centre = box.getCenter(new THREE.Vector3())
+  const depth = ctx.size * 0.12
+  const geo = useMemo(() => new THREE.BoxGeometry(size.x, size.y, depth), [size.x, size.y, depth])
+  const edges = useMemo(() => new THREE.EdgesGeometry(geo), [geo])
+  const full = ctx.q.materials === 'full'
+  return (
+    <group position={centre}>
+      <mesh geometry={geo}>
+        <meshPhysicalMaterial color="#cfe8ff" roughness={0.06} transmission={full ? 0.96 : 0} thickness={0.05} ior={1.45} transparent opacity={full ? 0.55 : 0.12} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <lineSegments geometry={edges}>
+        <lineBasicMaterial color={glow('#b58aff', 2)} toneMapped={false} />
+      </lineSegments>
+      <mesh position={[0, -size.y / 2 - 0.05, 0]} castShadow receiveShadow>
+        <boxGeometry args={[size.x * 1.08, 0.1, depth * 1.6]} />
+        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+      </mesh>
+      <Rod a={new THREE.Vector3(0, -centre.y, 0)} b={new THREE.Vector3(0, -size.y / 2 - 0.1, 0)} r={0.05}>
+        <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+      </Rod>
+    </group>
+  )
+}
+
+/** The circuit board the components sit on. */
+function Board({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
+  const [[x0, y0], [x1, y1]] = figure.axes.bounds
+  const a = ctx.m.v([x0, y0])
+  const b = ctx.m.v([x1, y1])
+  return (
+    <mesh position={[(a.x + b.x) / 2, ctx.layout.lift - 0.04, (a.z + b.z) / 2]} castShadow receiveShadow>
+      <boxGeometry args={[Math.abs(b.x - a.x) * 1.04, 0.06, Math.abs(b.z - a.z) * 1.08]} />
+      <meshStandardMaterial color="#123026" roughness={0.75} metalness={0.1} />
+    </mesh>
+  )
+}
+
+/** A planet: a procedural surface with an atmosphere glow (decoration; its size is the figure's). */
+function Planet({ radius }: { radius: number }) {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 256
+    const g = c.getContext('2d')!
+    const grad = g.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#d8ecff')
+    grad.addColorStop(0.12, '#2f6db8')
+    grad.addColorStop(0.5, '#1d4f96')
+    grad.addColorStop(0.88, '#2f6db8')
+    grad.addColorStop(1, '#d8ecff')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 512, 256)
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(${60 + rnd() * 50}, ${120 + rnd() * 60}, ${70 + rnd() * 30}, 0.85)`
+      g.beginPath()
+      g.ellipse(rnd() * 512, 50 + rnd() * 156, 14 + rnd() * 46, 8 + rnd() * 26, rnd() * 3, 0, Math.PI * 2)
+      g.fill()
+    }
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = 'rgba(255,255,255,0.25)'
+      g.fillRect(rnd() * 512, rnd() * 256, 30 + rnd() * 90, 2 + rnd() * 3)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  useEffect(() => () => tex.dispose(), [tex])
+  const spin = useRef<THREE.Mesh>(null)
+  useFrame((_, dt) => {
+    if (spin.current) spin.current.rotation.y += dt * 0.08
+  })
+  const atmosphere = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.BackSide,
+        uniforms: { uColor: { value: new THREE.Color('#5fb8ff') } },
+        vertexShader: /* glsl */ `
+          varying vec3 vN; varying vec3 vView;
+          void main() {
+            vec4 w = modelMatrix * vec4(position, 1.0);
+            vN = normalize(mat3(modelMatrix) * normal);
+            vView = normalize(cameraPosition - w.xyz);
+            gl_Position = projectionMatrix * viewMatrix * w;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor; varying vec3 vN; varying vec3 vView;
+          void main() {
+            float f = pow(1.0 - abs(dot(vN, vView)), 2.0);
+            gl_FragColor = vec4(uColor * 1.6, f * 0.9);
+          }`,
+      }),
+    [],
+  )
+  return (
+    <group>
+      <mesh ref={spin} castShadow>
+        <sphereGeometry args={[radius, 64, 40]} />
+        <meshStandardMaterial map={tex} roughness={0.7} metalness={0} />
+      </mesh>
+      <mesh material={atmosphere}>
+        <sphereGeometry args={[radius * 1.12, 48, 32]} />
+      </mesh>
+    </group>
+  )
+}
+
+// --- circuit components -------------------------------------------------------------------------
+
+
+function Part({ c, ctx }: { c: ComponentPrim; ctx: Ctx }) {
+  const z = ctx.layout.plane === 'floor' ? 0.06 : 0
+  const a = useMemo(() => ctx.m.v(c.a, z), [c, ctx.m, z])
+  const b = useMemo(() => ctx.m.v(c.b, z), [c, ctx.m, z])
+  const { mid, quat, len } = useMemo(() => {
+    const d = b.clone().sub(a)
+    return { mid: a.clone().add(b).multiplyScalar(0.5), quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.clone().normalize()), len: d.length() }
+  }, [a, b])
+  const body = Math.min(len * 0.55, 0.62)
+  const r = Math.min(len * 0.1, 0.085)
+  const lead = (x: number) => mid.clone().add(new THREE.Vector3(x, 0, 0).applyQuaternion(quat))
+  const copper = <meshStandardMaterial color="#c98a4b" metalness={0.85} roughness={0.32} />
+  const bands = c.type === 'resistor' ? colourCode(c.value) : null
+  const labelAt = useMemo(() => mid.clone().add(new THREE.Vector3(0, r * 3.2, 0)), [mid, r])
+  let shape: ReactElement
+  switch (c.type) {
+    case 'cell':
+      shape = (
+        <group>
+          <mesh rotation-z={Math.PI / 2} castShadow>
+            <cylinderGeometry args={[r * 1.35, r * 1.35, body, 32]} />
+            <meshPhysicalMaterial color="#1b2430" roughness={0.35} metalness={0.4} clearcoat={0.8} />
+          </mesh>
+          <mesh position={[body * 0.36, 0, 0]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[r * 1.37, r * 1.37, body * 0.28, 32]} />
+            <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <mesh position={[body / 2 + r * 0.25, 0, 0]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[r * 0.45, r * 0.45, r * 0.5, 20]} />
+            <meshStandardMaterial color="#e8edf2" metalness={1} roughness={0.2} />
+          </mesh>
+        </group>
+      )
+      break
+    case 'lamp':
+      shape = (
+        <group>
+          <mesh>
+            <sphereGeometry args={[r * 2, 32, 20]} />
+            <meshPhysicalMaterial color="#fff6dc" roughness={0.05} transmission={ctx.q.materials === 'full' ? 0.9 : 0} transparent opacity={0.5} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[r * 0.6, 16, 12]} />
+            <meshBasicMaterial color={glow('#ffd27a', 3)} toneMapped={false} />
+          </mesh>
+        </group>
+      )
+      break
+    case 'ammeter':
+    case 'voltmeter':
+      shape = (
+        <mesh castShadow>
+          <cylinderGeometry args={[r * 2.2, r * 2.2, r * 1.2, 40]} />
+          <meshPhysicalMaterial color="#e9edf2" roughness={0.3} clearcoat={0.8} />
+        </mesh>
+      )
+      break
+    case 'capacitor':
+      shape = (
+        <group>
+          {[-1, 1].map((k) => (
+            <mesh key={k} position={[k * r * 0.5, 0, 0]} castShadow>
+              <boxGeometry args={[r * 0.25, r * 3, r * 3]} />
+              <meshStandardMaterial color="#b9c2cc" metalness={0.9} roughness={0.25} />
+            </mesh>
+          ))}
+        </group>
+      )
+      break
+    default:
+      shape = (
+        <group>
+          <mesh rotation-z={Math.PI / 2} castShadow>
+            <capsuleGeometry args={[r, body - 2 * r, 8, 24]} />
+            <meshPhysicalMaterial color="#d8c3a0" roughness={0.45} clearcoat={0.4} />
+          </mesh>
+          {bands?.map((col, i) => (
+            <mesh key={i} position={[-body * 0.3 + i * body * (i === 3 ? 0.2 : 0.14), 0, 0]} rotation-z={Math.PI / 2}>
+              <cylinderGeometry args={[r * 1.04, r * 1.04, body * 0.07, 24]} />
+              <meshStandardMaterial color={col} roughness={0.5} metalness={col === '#c9a640' ? 0.7 : 0} />
+            </mesh>
+          ))}
+        </group>
+      )
+  }
+  const half = c.type === 'cell' ? body / 2 + r * 0.5 : c.type === 'ammeter' || c.type === 'voltmeter' || c.type === 'lamp' ? r * 2 : c.type === 'capacitor' ? r * 0.6 : body / 2
+  return (
+    <group>
+      <Rod a={a} b={lead(-half)} r={ctx.size * 0.0045}>
+        {copper}
+      </Rod>
+      <Rod a={lead(half)} b={b} r={ctx.size * 0.0045}>
+        {copper}
+      </Rod>
+      <group position={mid} quaternion={quat}>
+        {shape}
+      </group>
+      <Label id={`part-${c.id}`} at={labelAt} text={`${c.label} ${c.value}`} color="#f4f7fb" kind="component" html={`<span class="lv">${esc(c.value)}</span><span class="lc">${esc(c.label)}</span>`} />
+    </group>
+  )
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)
+
+/** Frame entries that aren't primitives: charge carriers flowing through a circuit. They step, as in the 2D view. */
+function FreeDots({ ids, ctx }: { ids: string[]; ctx: Ctx }) {
+  const refs = useRef<(THREE.Mesh | null)[]>([])
+  const slots = useMemo(() => ids.flatMap((id) => (ctx.frame.now[id] ?? []).map((_, k) => ({ id, k }))), [ids, ctx.frame])
+  useFrame(() => {
+    slots.forEach((s, i) => {
+      const mesh = refs.current[i]
+      const pt = ctx.frame.now[s.id]?.[s.k]
+      if (!mesh) return
+      mesh.visible = !!pt
+      if (pt) ctx.m.set(mesh.position, pt, ctx.layout.plane === 'floor' ? 0.06 : 0)
+    })
+  })
+  return (
+    <group>
+      {slots.map((s, i) => (
+        <mesh key={`${s.id}-${s.k}`} ref={(el) => void (refs.current[i] = el)}>
+          <sphereGeometry args={[ctx.size * 0.009, 14, 10]} />
+          <meshBasicMaterial color={glow(ROLE_COLOR.current, 3)} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+// --- the scene ----------------------------------------------------------------------------------
+
+/** Plays the engine's frames (on the figure's own timing) into a shared ref, before anything reads it. */
+function AnimDriver({ anim, playing, frame }: { anim: Figure['animation']; playing: boolean; frame: FrameStore }) {
+  const u = useRef(0)
+  const dur = animDuration(anim)
+  useFrame((_, dt) => {
+    if (!anim) return
+    if (playing) u.current = anim.loop ? (u.current + Math.min(dt, 0.1) / dur) % 1 : Math.min(1, u.current + Math.min(dt, 0.1) / dur)
+    frame.show(frameAt(anim, u.current))
+  })
+  return null
+}
+
+/** Points the camera at the experiment whenever the scene is refitted (the student can then orbit freely). */
+function CameraRig({ centre, size, view, fit }: { centre: THREE.Vector3; size: number; view: [number, number, number]; fit: Fit }) {
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  useEffect(() => {
+    const k = size * Math.min(2, Math.max(1, (1.55 / aspect) ** 0.65)) // a portrait canvas sees less across, so stand further back
+    camera.position.set(centre.x + view[0] * k, centre.y + view[1] * k, centre.z + view[2] * k)
+    camera.lookAt(centre)
+    if (controls) {
+      controls.target.copy(centre)
+      controls.update()
+    }
+  }, [camera, controls, centre, size, view, fit, aspect])
+  return null
+}
+
+const TIERS: QualityTier[] = ['low', 'medium', 'high']
+
+export function Figure3D({ figure, playing = true }: { figure: Figure; playing?: boolean }) {
+  const engine = figure.engine
+  const layout = useMemo(() => layoutFor(engine), [engine])
+  // the scale is kept while the figure still fits (React's "adjust state while rendering" pattern)
+  const [held, setHeld] = useState(() => ({ figure, fit: fitFor(figure, layout) }))
+  let fit = held.fit
+  if (held.figure !== figure) {
+    fit = stillFits(held.fit, figure) ? held.fit : fitFor(figure, layout)
+    setHeld({ figure, fit })
+  }
+  const [quality, setQuality] = useState<QualityTier>('high')
+  const registry = useMemo(() => createLabelRegistry(), [])
+  const frame = useMemo(() => new FrameStore(figure.animation ? frameAt(figure.animation, 0) : {}), [figure.animation])
+  const m = useMemo(() => makeMapper(fit, layout), [fit, layout])
+  const size = Math.max((fit.x1 - fit.x0) * fit.sx, (fit.y1 - fit.y0) * fit.sy)
+  const centre = useMemo(() => m.v([(fit.x0 + fit.x1) / 2, (fit.y0 + fit.y1) / 2]), [m, fit])
+  const q = QUALITY[quality]
+  const env = ENVIRONMENTS[layout.env]
+  const animated = useMemo(() => new Set(figure.animation ? Object.keys(figure.animation.frames[0] ?? {}) : []), [figure.animation])
+  const primIds = new Set(figure.layers.map((p) => p.id).filter(Boolean))
+  const freeIds = [...animated].filter((id) => !primIds.has(id))
+  const texts = new Set(figure.layers.flatMap((p) => (p.kind === 'text' ? [p.text] : [])))
+  const ctx: Ctx = { engine, layout, m, size, q, envId: layout.env, frame, animated, texts }
+  const floor = new THREE.Vector3(centre.x, 0, centre.z)
+
+  const fx: ReactElement[] = []
+  if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom * 1.25} />)
+  fx.push(<Vignette key="vig" offset={POST.vignette.offset} darkness={POST.vignette.darkness} />)
+  fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
+
+  return (
+    <div className="stage3d fig3d" data-engine={engine}>
+      <Canvas shadows={q.softShadows ? 'variance' : true} dpr={q.dpr} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
+        <LabelContext.Provider value={registry}>
+          <PerformanceMonitor onDecline={() => setQuality((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
+          <color attach="background" args={[env.fog]} />
+          <fog attach="fog" args={[env.fog, size * 3, size * 11]} />
+          <AnimDriver anim={figure.animation} playing={playing} frame={frame} />
+          <SkyDome env={env} centre={floor} size={size} />
+          <LightingRig env={env} size={size} centre={centre} quality={q} envIntensity={1} />
+          <Platform env={env} centre={floor} size={size} gridVisibility={0.55} quality={q} />
+          {env.rings && <ReferenceRings centre={centre} size={size} color={env.grid.color} />}
+          {env.field && <EnergyStreams centre={centre} size={size} color={env.grid.color} />}
+          {engine === 'orbits' && <Stars radius={size * 14} depth={size * 6} count={2500} factor={3} fade speed={0.4} />}
+          <ContactShadows position={[centre.x, 0.003, centre.z]} scale={size * 3} blur={2.6} opacity={0.55} far={size} resolution={quality === 'high' ? 1024 : 512} frames={quality === 'low' ? 1 : Infinity} />
+
+          {engine === 'optics' && <Bench figure={figure} ctx={ctx} />}
+          {engine === 'waves' && <Clamps figure={figure} ctx={ctx} />}
+          {engine === 'circuits' && <Board figure={figure} ctx={ctx} />}
+          {figure.layers.map((p, i) => {
+            const key = `${p.kind}-${p.id || i}`
+            switch (p.kind) {
+              case 'line':
+                return <LineThing key={key} p={p} ctx={ctx} />
+              case 'circle':
+                return <CircleThing key={key} p={p} ctx={ctx} />
+              case 'polygon':
+                return <PolygonThing key={key} p={p} ctx={ctx} />
+              case 'text':
+                return <TextThing key={key} p={p} ctx={ctx} i={i} />
+              case 'component':
+                return <Part key={key} c={p} ctx={ctx} />
+            }
+          })}
+          {freeIds.length > 0 && <FreeDots ids={freeIds} ctx={ctx} />}
+
+          <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={size * 0.45} maxDistance={size * 4} maxPolarAngle={Math.PI * 0.495} target={centre} />
+          <CameraRig centre={centre} size={size} view={layout.view} fit={fit} />
+          <LabelProjector />
+          <EffectComposer key={quality} multisampling={q.multisampling}>
+            {fx}
+          </EffectComposer>
+        </LabelContext.Provider>
+      </Canvas>
+      <LabelLayer registry={registry} />
+    </div>
+  )
+}

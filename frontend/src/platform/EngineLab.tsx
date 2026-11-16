@@ -1,12 +1,13 @@
-// An interactive 2D lab for one specialized engine (optics, circuits, fields, pendulum, waves, orbits,
+// An interactive lab for one specialized engine (optics, circuits, fields, pendulum, waves, orbits,
 // gas). Every control change re-runs the engine on the backend (debounced, cancellable); the page
-// shows the engine's figure, its readouts and its own validation checks.
+// shows the engine's figure (as a 3D lab, or as the exact 2D diagram), its readouts and its own validation checks.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getEngines, runEngine } from '../api'
 import { ParamSlider } from '../components/ui/controls'
 import { fmtNum } from '../components/ui/format'
 import { Close, Pause, Play } from '../components/ui/icons'
+import { Figure3D } from './Figure3D'
 import { FigureView, GraphView } from './FigureView'
 import type { EngineInfo, Figure } from './figure'
 import './EngineLab.css'
@@ -34,6 +35,7 @@ export function EngineLab({ name, onClose, onPick }: { name: string; onClose: ()
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [view3d, setView3d] = useState(true)
   const version = useRef(0)
   const engine = engines.find((e) => e.name === name)
 
@@ -133,7 +135,15 @@ export function EngineLab({ name, onClose, onPick }: { name: string; onClose: ()
                 <p>{figure.caption}</p>
               </div>
               <div className={`elab-figure ${busy ? 'busy' : ''}`}>
-                <FigureView figure={figure} playing={playing} />
+                {view3d ? <Figure3D figure={figure} playing={playing} /> : <FigureView figure={figure} playing={playing} />}
+                <div className="elab-view" role="radiogroup" aria-label="View">
+                  <button type="button" role="radio" aria-checked={view3d} className={view3d ? 'on' : undefined} onClick={() => setView3d(true)}>
+                    3D lab
+                  </button>
+                  <button type="button" role="radio" aria-checked={!view3d} className={!view3d ? 'on' : undefined} onClick={() => setView3d(false)}>
+                    Diagram
+                  </button>
+                </div>
                 {figure.animation && (
                   <button type="button" className="icon-btn elab-play" aria-label={playing ? 'Pause the animation' : 'Play the animation'} onClick={() => setPlaying((p) => !p)}>
                     {playing ? <Pause /> : <Play />}
