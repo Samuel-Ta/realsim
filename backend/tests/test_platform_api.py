@@ -14,9 +14,13 @@ def test_curriculum_tree_with_computed_statuses():
     s = body["summary"]
     assert s["branches"] >= 30 and s["sections"] >= 200
     assert s["formulas_verified"] == s["formulas"]
-    assert s["counts"]["fully integrated"] == 0  # no section has practice questions and concept explanations yet
+    # fully integrated = every capability present; a section without a simulation can't be
+    full = [x for b in body["branches"] for c in b["chapters"] for x in c["sections"] if x["status"] == "fully integrated"]
+    assert full and all(all(v != "planned" for v in x["capabilities"].values()) for x in full)
+    assert all(x["families"] for x in full)
     sections = {x["id"]: x for b in body["branches"] for c in b["chapters"] for x in c["sections"]}
-    assert sections["circuits.resistance.ohms_law"]["status"] in ("tested", "validated")
+    assert sections["circuits.resistance.ohms_law"]["status"] == "fully integrated"  # it has the circuits simulation too
+    assert sections["thermo.temperature_heat.specific_heat"]["status"] in ("tested", "validated")  # no simulation yet
     assert sections["quantum.advanced_quantum.entanglement"]["status"] == "planned"
     assert sections["mechanics.forces.inclines"]["capabilities"]["visualization"] == "tested"
     assert "incline" in sections["mechanics.forces.inclines"]["families"]
@@ -28,6 +32,7 @@ def test_section_detail_lists_formulas_with_variables_and_examples():
     assert {"photoelectric", "threshold_frequency", "stopping_potential"} <= ids
     pe = next(f for f in body["formulas"] if f["id"] == "photoelectric")
     assert pe["verified"] and pe["tex"] and pe["examples"]
+    assert set(body["explanation"]) == {"idea", "watch", "example"} and "threshold" in body["explanation"]["watch"]
     assert {v["quantity"] for v in pe["variables"]} == {"max_kinetic_energy", "frequency", "work_function"}
     assert client.get("/api/curriculum/section/nope.nope.nope").status_code == 404
 

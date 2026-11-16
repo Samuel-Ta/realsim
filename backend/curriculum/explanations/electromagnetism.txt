@@ -1,0 +1,136 @@
+# Concept explanations: electrostatics, circuits, magnetism, induction, alternating current.
+
+@ electrostatics.charge.coulomb
+idea: Charges exert forces on each other: like charges repel, unlike charges attract. The force is proportional to both charges and falls with the square of the distance between them.
+watch: The two charges feel equal and opposite forces even when one charge is much bigger than the other.
+example: Halving the distance between two charged balloons makes the force between them four times as large.
+
+@ electrostatics.fields.electric_field
+idea: An electric field is the force per unit positive charge at a point. Field lines show its direction (away from positive, towards negative), and where they are closer together the field is stronger.
+watch: The field at a point exists whether or not a charge is there to feel it, and a negative charge is pushed against the field direction.
+example: Between two parallel charged plates the field is uniform: the same strength and direction everywhere, E = V/d.
+
+@ electrostatics.potential.potential
+idea: Electric potential is the potential energy per unit positive charge at a point. Charges gain or lose energy as they move through a potential difference; lines of equal potential cross field lines at right angles.
+watch: Potential is a scalar: potentials from several charges simply add, with their signs, and no directions are involved.
+example: A 1.5 V cell gives each coulomb of charge 1.5 J of energy.
+
+@ electrostatics.potential.charged_particles
+idea: A charge accelerated through a potential difference gains kinetic energy qV. In a uniform field it feels a constant force, so it follows a parabola, just like a projectile under gravity.
+watch: The energy gained depends only on the potential difference crossed, not on the path or the distance.
+example: An electron accelerated through 1 V gains one electron-volt of energy: 1.6 × 10⁻¹⁹ J.
+
+@ electrostatics.capacitors.capacitance
+idea: A capacitor stores separated charge. Its capacitance is the charge stored per volt across it. For parallel plates it grows with plate area and shrinks as the gap widens.
+watch: A capacitor stores equal and opposite charges on its plates, so its net charge is zero. "Charge stored" means the size of the charge on one plate.
+example: A 100 µF capacitor at 12 V holds 1.2 mC on each plate.
+
+@ electrostatics.capacitors.capacitor_energy
+idea: Charging a capacitor takes work, stored as energy in the electric field between the plates: ½CV².
+watch: The energy is ½QV, not QV: the first charge moved meets no opposing voltage, the last meets the full voltage, and the average is half.
+example: A camera flash charges a capacitor slowly from a small battery, then dumps the energy in a millisecond.
+
+@ electrostatics.capacitors.capacitor_networks
+idea: Capacitors in parallel add (more plate area); in series their reciprocals add, giving a total smaller than the smallest one.
+watch: This is the opposite way round from resistors, where series adds and parallel uses reciprocals.
+example: Two 10 µF capacitors make 20 µF in parallel and 5 µF in series.
+
+@ electrostatics.capacitors.rc_circuits
+idea: A capacitor charges or discharges through a resistor exponentially. The time constant RC is the time for the charge to fall to about 37% of its starting value.
+watch: The discharge never quite reaches zero, and it is not linear: it loses the same fraction, not the same amount, in each equal time.
+example: After five time constants a discharging capacitor has under 1% of its charge left.
+
+@ circuits.current.current_def
+idea: Electric current is the rate of flow of charge: one ampere is one coulomb per second. In metals the charge carriers are electrons, which drift in the opposite direction to the conventional current.
+watch: Current is not used up as it goes round a circuit. The same current enters and leaves every component in a series loop; what is transferred is energy.
+example: A current of 2 A carries 120 C of charge past a point every minute.
+
+@ circuits.current.voltage
+idea: Potential difference is the energy transferred per coulomb between two points. A cell's emf is the energy it gives each coulomb; some of that is lost inside the cell across its internal resistance.
+watch: The voltage across a battery's terminals drops when it supplies current, because of the internal resistance. Only with no current does it equal the emf.
+example: A car battery's 12 V sags to about 10 V while the starter motor draws hundreds of amps.
+
+@ circuits.resistance.ohms_law
+idea: For many conductors at constant temperature, the current is proportional to the voltage across them: V = IR. Resistance is how many volts are needed per ampere.
+watch: Ohm's law doesn't hold for everything. A filament lamp's resistance rises as it heats, and a diode conducts in only one direction.
+example: A 12 V supply drives 3 A through a 4 Ω resistor.
+
+@ circuits.resistance.resistivity
+idea: A wire's resistance is proportional to its length and inversely proportional to its cross-sectional area. Resistivity is the property of the material itself.
+watch: Doubling a wire's diameter quarters its resistance, because the area goes up four times.
+example: Mains cables are thick copper to keep their resistance, and so their heating, low.
+
+@ circuits.resistance.resistor_networks
+idea: In series the same current passes through each resistor and resistances add. In parallel each resistor has the same voltage across it, and the total resistance is less than the smallest branch.
+watch: Adding a resistor in parallel lowers the total resistance and raises the total current, even though you've added "more resistance".
+example: Household sockets are wired in parallel so that each appliance gets the full mains voltage and switching one off doesn't affect the others.
+
+@ circuits.circuit_analysis.electrical_power
+idea: Electrical power is current times voltage. In a resistor it becomes heat at a rate I²R. Energy is power times time.
+watch: A kilowatt-hour is a unit of energy, not power: 1 kWh = 3.6 MJ.
+example: A 2 kW kettle running for three minutes uses 0.1 kWh.
+
+@ magnetism.magnetic_fields.field_of_currents
+idea: Every electric current is surrounded by a magnetic field. Around a straight wire the field lines are circles; inside a long coil (a solenoid) the field is strong and uniform.
+watch: The field around a wire gets weaker in proportion to the distance, not its square.
+example: An electromagnet is a solenoid, usually with an iron core that makes the field hundreds of times stronger.
+
+@ magnetism.magnetic_forces.force_on_wire
+idea: A current-carrying wire in a magnetic field feels a force at right angles to both the current and the field: F = BIL sin θ.
+watch: The force is greatest when the wire is perpendicular to the field and zero when it runs parallel to it.
+example: This force turns every electric motor.
+
+@ magnetism.magnetic_forces.force_on_charge
+idea: A charge moving across a magnetic field feels a force perpendicular to its velocity. The force changes the direction of motion but never the speed, so the charge moves in a circle.
+watch: A magnetic field does no work on a charge, and a charge at rest, or moving along the field, feels no magnetic force at all.
+example: In a mass spectrometer, ions of different mass curve along circles of different radius and land in different places.
+
+@ induction.faraday.flux
+idea: Magnetic flux measures how much magnetic field passes through a loop: field strength times area times the cosine of the angle between the field and the loop's normal.
+watch: The angle is measured from the normal to the loop, so the flux is greatest when the loop faces the field squarely.
+example: Tilting a coil edge-on to the field reduces the flux through it to zero.
+
+@ induction.faraday.faraday_law
+idea: A changing magnetic flux through a circuit induces an emf equal to the rate of change of flux linkage. The induced current always acts to oppose the change that causes it (Lenz's law).
+watch: A steady flux, however large, induces nothing. Only change matters.
+example: Pushing a magnet into a coil produces a pulse of current; holding it still inside produces none.
+
+@ induction.applications.generators
+idea: A coil rotating in a magnetic field has a continually changing flux, so it produces an alternating emf. The peak emf grows with the number of turns, the field, the coil's area and its speed of rotation.
+watch: The emf is greatest when the flux through the coil is zero, because that is when the flux is changing fastest.
+example: Power stations, wind turbines and bicycle dynamos all generate electricity by rotating coils or magnets.
+
+@ induction.applications.transformers
+idea: A transformer changes an alternating voltage. The voltages are in the same ratio as the numbers of turns on the two coils, and in an ideal transformer the power in equals the power out.
+watch: Stepping the voltage up steps the current down. And a transformer needs a changing current: it doesn't work on steady DC.
+example: Electricity is sent across the country at hundreds of thousands of volts so that the current, and the heating of the cables, is small.
+
+@ induction.applications.inductance
+idea: A changing current in a coil changes its own magnetic flux, which induces an emf opposing the change. An inductor therefore resists changes in current and stores energy in its magnetic field.
+watch: An inductor opposes changes in current, not current itself. With steady current an ideal inductor has no effect.
+example: Switching off a circuit containing a large coil can cause a spark, as the collapsing field drives a large emf.
+
+@ ac.ac_basics.rms
+idea: An alternating voltage keeps reversing, so its average is zero. Its rms value is the steady voltage that would deliver the same power: for a sine wave, the peak divided by √2.
+watch: Mains voltage of 230 V is the rms value. The peak is about 325 V.
+example: A 230 V rms supply heats a kettle exactly as a 230 V battery would.
+
+@ ac.ac_basics.reactance
+idea: Capacitors and inductors oppose alternating current without dissipating energy. A capacitor's reactance falls as frequency rises; an inductor's rises with frequency.
+watch: Reactance is measured in ohms but isn't resistance: no energy becomes heat, and the current and voltage are a quarter of a cycle out of step.
+example: A capacitor blocks DC but passes high-frequency signals easily, which is how crossover filters send treble to a tweeter.
+
+@ ac.ac_circuits.rlc
+idea: In a circuit with resistance, inductance and capacitance, the voltages across the three are out of step, so they add like vectors. Impedance is the overall opposition: Z = √(R² + (X_L − X_C)²).
+watch: The voltages across the components don't simply add up to the supply voltage; they can each be larger than it.
+example: With R = 30 Ω, X_L = 50 Ω and X_C = 10 Ω, the impedance is 50 Ω, not 90 Ω.
+
+@ ac.ac_circuits.ac_resonance
+idea: At one particular frequency the inductive and capacitive reactances are equal and cancel. The impedance is then just the resistance and the current is at its largest.
+watch: At resonance the voltages across L and C are equal and opposite, not zero. Each can be far larger than the supply voltage.
+example: Tuning a radio adjusts a capacitor so the circuit resonates at the frequency of the station you want.
+
+@ ac.ac_circuits.ac_power
+idea: Only resistance dissipates power in an AC circuit. The average power is V_rms × I_rms × the power factor, the cosine of the phase angle between current and voltage.
+watch: A circuit can draw a large current and still use little power if the current and voltage are badly out of step.
+example: Factories fit capacitors to bring their power factor close to 1, so less current is needed for the same power.

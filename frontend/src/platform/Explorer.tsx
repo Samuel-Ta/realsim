@@ -141,7 +141,7 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
                   </li>
                 ))}
               </ul>
-              <p className="tiny muted">“Fully integrated” needs concept explanations and practice questions too, which aren't written yet.</p>
+              <p className="tiny muted">“Fully integrated” means all of it works for that section: explanation, equations, solver, simulation, worked solutions and practice.</p>
             </div>
           </section>
           <section className="ex-sims" aria-label="Interactive simulations">
@@ -307,21 +307,36 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
           <Segmented label="Section view" className="ex-tabs" value={tab} onChange={setTab} options={tabs} />
           <div className="ex-panel-body">
             {tab === 'learn' && (
-              <div>
-                <span className="eyebrow">Concepts</span>
+              <div className="learn">
+                {sec.explanation ? (
+                  <>
+                    <div className="learn-block idea">
+                      <span className="eyebrow">The idea</span>
+                      <p>{sec.explanation.idea}</p>
+                    </div>
+                    <div className="learn-block watch">
+                      <span className="eyebrow">Watch out</span>
+                      <p>{sec.explanation.watch}</p>
+                    </div>
+                    <div className="learn-block example">
+                      <span className="eyebrow">For example</span>
+                      <p>{sec.explanation.example}</p>
+                    </div>
+                  </>
+                ) : (
+                  <p className="muted">No written explanation for this section yet. Ask Buddy on the Ask tab in the meantime.</p>
+                )}
+                <span className="eyebrow">Key ideas in this section</span>
                 <ul className="concepts">
                   {sec.concepts.map((c) => (
                     <li key={c}>{c}</li>
                   ))}
                 </ul>
-                {sec.sim_idea && (
+                {sec.sim_idea && !sec.families.length && (
                   <p className="muted small">
-                    <b>Simulation idea:</b> {sec.sim_idea}
+                    <b>Planned simulation:</b> {sec.sim_idea}
                   </p>
                 )}
-                <p className="tiny muted">
-                  Concept explanations: <b>{sec.capabilities.concepts}</b>. Ask Buddy below for an explanation in the meantime.
-                </p>
                 <table className="caps-table">
                   <tbody>
                     {(Object.keys(CAP_LABEL) as Capability[]).map((c) => (

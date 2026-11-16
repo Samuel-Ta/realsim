@@ -966,3 +966,36 @@
 .pr-card sup {
   font-size: 0.7em;
 }
+
+/* the Learn tab: written explanations */
+.learn {
+  display: grid;
+  gap: 10px;
+}
+.learn-block {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(7, 9, 13, 0.45);
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+}
+.learn-block p {
+  margin: 4px 0 0;
+  line-height: 1.55;
+  font-size: 0.94rem;
+}
+.learn-block.watch {
+  border-left-color: var(--amber);
+}
+.learn-block.watch .eyebrow {
+  color: #e0b25c;
+}
+.learn-block.example {
+  border-left-color: var(--violet);
+}
+.learn-block.example .eyebrow {
+  color: #b7a8ff;
+}
+.learn .eyebrow {
+  margin-top: 4px;
+}

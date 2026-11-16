@@ -76,6 +76,7 @@ export interface SectionDetail {
   capabilities: Record<Capability, Status>
   families: string[]
   formulas: FormulaInfo[]
+  explanation: { idea: string; watch: string; example: string } | null
 }
 
 export interface QuantityInfo {

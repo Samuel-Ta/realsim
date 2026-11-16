@@ -722,6 +722,7 @@ def curriculum() -> dict:
 @app.get("/api/curriculum/section/{section_id}")
 def curriculum_section(section_id: str) -> dict:
     from curriculum.capabilities import _family_sections, section_status, verification
+    from curriculum.concepts import explanations
     from curriculum.model import load
     from formulas.library import in_section
     from quantities.constants import CONSTANTS
@@ -748,6 +749,7 @@ def curriculum_section(section_id: str) -> dict:
                     "id": s.id, "title": s.title, "level": s.level, "concepts": s.concepts, "sim_idea": s.sim_idea,
                     "branch": {"id": b.id, "title": b.title}, "chapter": {"id": c.id, "title": c.title},
                     "status": st.status, "capabilities": st.capabilities, "families": st.families, "formulas": formulas,
+                    "explanation": explanations().get(s.id),
                 }
     raise HTTPException(status_code=404, detail=f"no section {section_id!r}")
 

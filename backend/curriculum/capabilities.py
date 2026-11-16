@@ -22,6 +22,7 @@ from functools import lru_cache
 from formulas.core import verify
 from formulas.library import ALL, in_section
 
+from .concepts import explanations
 from .model import Branch, load
 
 STATUSES = ["planned", "in development", "implemented", "tested", "validated", "fully integrated"]
@@ -59,6 +60,8 @@ def section_status(section_id: str, families: dict[str, tuple[str, ...]]) -> Sec
     all_ok = all(ver[f.id]["ok"] for f in fs)
     caps = {c: "planned" for c in CAPABILITIES}
     caps["curriculum"] = "implemented"
+    if section_id in explanations():
+        caps["concepts"] = "implemented"  # written text: the idea, the common mistake, an example
     if fs:
         caps["equations"] = "validated" if all_ok else "in development"
         caps["solver"] = ("validated" if n_examples >= 2 else "tested") if all_ok else "in development"

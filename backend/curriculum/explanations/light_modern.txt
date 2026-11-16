@@ -1,0 +1,207 @@
+# Concept explanations: EM waves, optics, wave optics, modern, atomic, nuclear, quantum, relativity,
+# particles, semiconductors, electronics, astrophysics, experimental physics.
+
+@ em_waves.spectrum.em_spectrum
+idea: Radio waves, microwaves, infrared, visible light, ultraviolet, X-rays and gamma rays are all the same kind of wave, differing only in frequency. Higher frequency means shorter wavelength and more energetic photons.
+watch: They all travel at the same speed in a vacuum. Gamma rays are not faster than radio waves.
+example: Visible light is a narrow band, from about 400 nm (violet) to 700 nm (red).
+
+@ em_waves.spectrum.em_properties
+idea: Electromagnetic waves are oscillating electric and magnetic fields at right angles to each other and to the direction of travel. They need no medium and travel at c = 3.00 × 10⁸ m/s in a vacuum.
+watch: Unlike sound, light doesn't need anything to travel through. It slows down in glass or water, and its wavelength shortens there, but its frequency stays the same.
+example: Sunlight takes about eight minutes to cross the empty space between the Sun and the Earth.
+
+@ optics.reflection.curved_mirrors
+idea: A concave mirror brings parallel rays together at its focal point and can form real images; a convex mirror spreads them out and always gives a small, upright, virtual image. Object and image distances are linked by 1/f = 1/u + 1/v.
+watch: Inside the focal point, a concave mirror gives a magnified, upright, virtual image, not a real one.
+example: A shaving mirror is concave and used close up; a car's wing mirror is convex to give a wide view.
+
+@ optics.refraction.snell
+idea: Light changes speed when it enters a different material, and unless it arrives head-on it changes direction too. Going into a denser material it bends towards the normal: n₁ sin θ₁ = n₂ sin θ₂.
+watch: Angles are measured from the normal (the line at right angles to the surface), not from the surface itself.
+example: A straw in a glass of water looks bent at the surface.
+
+@ optics.refraction.total_internal_reflection
+idea: Light trying to leave a denser material at a large enough angle cannot escape: beyond the critical angle all of it reflects back inside.
+watch: It only happens when light goes from the denser material towards the less dense one, never the other way.
+example: Optical fibres carry light for kilometres by reflecting it off the inside of the glass again and again.
+
+@ optics.lenses.thin_lenses
+idea: A converging lens brings parallel rays to a focus; a diverging lens spreads them as if from a focus behind it. The lens equation 1/f = 1/u + 1/v gives the image position, and the magnification is −v/u.
+watch: A negative image distance means a virtual image on the same side as the object. A converging lens gives one when the object is inside the focal length.
+example: A magnifying glass is a converging lens held closer to the object than its focal length.
+
+@ optics.lenses.lens_power
+idea: The power of a lens is the reciprocal of its focal length in metres, measured in dioptres. Stronger lenses have shorter focal lengths, and the powers of thin lenses in contact add.
+watch: The focal length must be in metres: a 25 cm lens has a power of 4 D, not 0.04 D.
+example: Spectacle prescriptions are written in dioptres: negative for diverging lenses that correct short sight.
+
+@ wave_optics.interference_light.young
+idea: Light from two narrow slits overlaps and interferes: bright fringes where the waves arrive in step, dark where they arrive out of step. The fringe spacing is λD/d.
+watch: Bringing the slits closer together spreads the fringes further apart, not closer.
+example: Young's experiment in 1801 was the first strong evidence that light is a wave.
+
+@ wave_optics.diffraction_light.single_slit
+idea: Light spreads out after passing through a narrow gap, giving a wide central bright band with weaker bands either side. The narrower the slit, the wider the spread.
+watch: A narrower slit gives a wider pattern, which is the opposite of what a simple shadow would suggest.
+example: Sound bends round doorways because its wavelength is similar to the door's width; light's wavelength is far too small for that.
+
+@ wave_optics.diffraction_light.grating
+idea: A grating has thousands of evenly spaced slits. Light reinforces only at sharply defined angles where d sin θ = nλ, so each wavelength goes in its own direction.
+watch: The slit spacing d is the reciprocal of the lines per metre. And there is a highest order: sin θ can't exceed 1.
+example: The colours on a CD come from its closely spaced tracks acting as a grating.
+
+@ wave_optics.diffraction_light.resolution
+idea: Diffraction blurs every image a little, so two close objects merge unless their angular separation exceeds about 1.22 λ/D for an aperture of diameter D.
+watch: A bigger aperture resolves finer detail; more magnification alone doesn't.
+example: Large telescope mirrors are built partly to collect more light and partly to see finer detail.
+
+@ wave_optics.polarization.polarizers
+idea: Light is a transverse wave, so it can be polarised: made to oscillate in one plane. A second polariser at angle θ to the first passes a fraction cos²θ of the intensity.
+watch: Only transverse waves can be polarised. Sound, being longitudinal, cannot.
+example: Polarising sunglasses cut glare because light reflected from water or roads is partly polarised horizontally.
+
+@ modern.quanta.photons
+idea: Light arrives in packets called photons, each carrying energy E = hf. Brighter light means more photons; higher frequency means more energy per photon.
+watch: Making light brighter doesn't make its photons more energetic, only more numerous.
+example: A photon of ultraviolet has enough energy to damage skin cells; any number of red photons does not.
+
+@ modern.quanta.photoelectric
+idea: Light shining on a metal can knock out electrons, but only if each photon has enough energy to free one: hf must exceed the work function. Any extra becomes the electron's kinetic energy.
+watch: Below the threshold frequency no electrons are emitted however bright the light. Intensity changes how many electrons leave, never their energy.
+example: Einstein's explanation of this in 1905 showed that light itself is quantised, and won him the Nobel Prize.
+
+@ modern.quanta.wave_particle
+idea: Particles such as electrons also behave as waves, with wavelength λ = h/p. The faster or heavier the particle, the shorter its wavelength.
+watch: Everyday objects have wavelengths far too small ever to notice, which is why a cricket ball doesn't diffract.
+example: Electron microscopes use electrons' short wavelength to see far finer detail than light can.
+
+@ modern.quanta.compton
+idea: An X-ray photon that scatters off an electron loses some energy to it, so its wavelength increases by an amount that depends only on the scattering angle.
+watch: The shift doesn't depend on the original wavelength, and it is largest when the photon bounces straight back.
+example: Compton's measurements showed that photons carry momentum as well as energy, like particles.
+
+@ modern.blackbody.planck
+idea: A hot object emits a spread of wavelengths that depends only on its temperature. The peak wavelength is inversely proportional to the absolute temperature (Wien's law), so hotter objects glow bluer.
+watch: Red-hot is cooler than white-hot, and blue stars are hotter than red ones, the reverse of the colours on a tap.
+example: The Sun's surface at about 5800 K peaks near 500 nm, in the middle of the visible spectrum.
+
+@ atomic.atom_models.bohr
+idea: Electrons in an atom can have only certain energies. In hydrogen the levels are −13.6 eV/n²; an electron moving between levels emits or absorbs a photon whose energy is exactly the difference.
+watch: The energies are negative because the electron is bound. The ground state (n = 1) is the lowest, at −13.6 eV, and zero means the electron has just escaped.
+example: The red line of hydrogen (656 nm) comes from electrons dropping from n = 3 to n = 2.
+
+@ atomic.spectra.line_spectra
+idea: Each element emits and absorbs light only at its own particular wavelengths, set by the gaps between its energy levels. The pattern of lines is a fingerprint of the element.
+watch: Emission lines are bright lines on a dark background; absorption lines are dark gaps in a continuous spectrum, at the same wavelengths.
+example: Helium was discovered from unexplained lines in the Sun's spectrum before it was found on Earth.
+
+@ nuclear.radioactivity.decay_law
+idea: Radioactive decay is random for any one nucleus, but a large sample decays predictably: the same fraction decays in each equal time. The half-life is the time for half of the nuclei to decay.
+watch: After two half-lives a quarter remains, not zero. The sample never quite runs out.
+example: Iodine-131, used in medicine, has a half-life of 8 days: after 24 days an eighth is left.
+
+@ nuclear.radioactivity.dating
+idea: Because a radioactive isotope decays at a known rate, the fraction remaining tells how long it has been decaying.
+watch: Carbon dating only works for things that were once alive, and only back to about 50 000 years; after that too little carbon-14 is left to measure.
+example: A bone with a quarter of the carbon-14 of living tissue died about two half-lives ago: 11 500 years.
+
+@ nuclear.nuclear_energy.binding
+idea: A nucleus has slightly less mass than its separate protons and neutrons. The missing mass, times c², is the binding energy that holds it together.
+watch: A larger binding energy per nucleon means a more stable nucleus, not a less stable one. Iron and nickel are the most tightly bound.
+example: The binding energy of a helium-4 nucleus is about 28 MeV, millions of times the energy of a chemical bond.
+
+@ nuclear.nuclear_energy.fission
+idea: A heavy nucleus such as uranium-235 can split into two medium-sized ones after absorbing a neutron, releasing energy and more neutrons that can split further nuclei in a chain reaction.
+watch: The energy comes from a small loss of mass, not from "burning" the fuel. No atoms are destroyed; they are rearranged into more tightly bound nuclei.
+example: Fissioning one kilogram of uranium-235 completely releases as much energy as burning about three thousand tonnes of coal.
+
+@ nuclear.nuclear_energy.fusion
+idea: Light nuclei release energy when they join into heavier ones. They must collide extremely fast to overcome their electrical repulsion, which needs temperatures of millions of kelvin.
+watch: Fusion releases energy only for nuclei lighter than iron; for heavier ones it is fission that releases energy.
+example: The Sun fuses hydrogen into helium, converting about four million tonnes of mass into energy every second.
+
+@ quantum.foundations.uncertainty
+idea: A particle cannot have a perfectly definite position and momentum at once: the product of the two uncertainties is at least ħ/2. This is a property of nature, not a limit of our instruments.
+watch: It is not caused by clumsy measurement disturbing the particle. The particle simply doesn't possess both values exactly.
+example: Confining an electron inside an atom fixes its position so well that its momentum must be very uncertain, which is why it can't sit still on the nucleus.
+
+@ quantum.systems.particle_in_box
+idea: A particle trapped between two walls can only have wavefunctions that fit: whole numbers of half-wavelengths. That makes its energy quantised, rising as n², and its lowest energy is not zero.
+watch: The particle can never be at rest. Squeezing the box smaller raises every energy level.
+example: Electrons confined in tiny crystals called quantum dots emit colours set by the dot's size: smaller dots, bluer light.
+
+@ quantum.systems.harmonic_oscillator_q
+idea: A quantum oscillator has evenly spaced energy levels, ħω apart, and a lowest energy of ½ħω that can never be removed.
+watch: The lowest level is n = 0, and its energy is not zero.
+example: The vibrations of molecules are quantised this way, which is why they absorb infrared light only at particular frequencies.
+
+@ relativity.special.time_dilation
+idea: A moving clock runs slow compared with one at rest relative to you, by the Lorentz factor γ = 1/√(1 − v²/c²). The effect is tiny at everyday speeds and huge near the speed of light.
+watch: The proper time is the one measured by the clock that is present at both events; everyone else measures a longer time. Each observer sees the other's clock as the slow one.
+example: Muons created high in the atmosphere reach the ground only because, moving at 0.99c, their lifetime is stretched about seven times.
+
+@ relativity.special.length_contraction
+idea: An object moving past you is shortened along its direction of motion by the factor γ. Its length is greatest in the frame where it is at rest (the proper length).
+watch: Only the dimension along the motion shrinks; widths and heights are unchanged.
+example: To a muon moving at 0.99c, the ten kilometres of atmosphere it must cross is only about 1.4 km thick.
+
+@ relativity.special.mass_energy
+idea: Mass is a form of energy: E = mc². Because c² is enormous, a tiny mass corresponds to a vast amount of energy.
+watch: This doesn't mean mass easily turns into energy: in ordinary chemical reactions the change in mass is far too small to measure.
+example: One gram of mass is equivalent to 9 × 10¹³ J, about the energy of a 20 kiloton explosion.
+
+@ particles.standard_model.antimatter
+idea: Every particle has an antiparticle with the same mass and opposite charge. When the two meet they annihilate into photons; a sufficiently energetic photon can do the reverse and create a pair.
+watch: Charge, energy and momentum are all conserved: a photon needs at least 1.022 MeV to make an electron–positron pair, and a nearby nucleus to take up momentum.
+example: PET scanners detect the pairs of gamma rays produced when positrons from a tracer annihilate with electrons in the body.
+
+@ particles.accelerators.accelerators
+idea: Accelerators use electric fields to speed up charged particles and magnetic fields to steer them. In a cyclotron the particles spiral outwards, crossing the same accelerating gap on every half turn.
+watch: The magnetic field only bends the path; all the energy comes from the electric field.
+example: Hospital cyclotrons make the short-lived isotopes used in PET scans.
+
+@ semiconductors.devices.diodes
+idea: A diode lets current flow easily in one direction and hardly at all in the other. Once conducting it keeps a nearly fixed voltage across itself (about 0.7 V for silicon, around 2 V for a red LED).
+watch: A diode or LED needs a series resistor to limit the current, because once it conducts its own resistance is very low.
+example: Four diodes arranged as a bridge turn alternating current into direct current in every phone charger.
+
+@ semiconductors.devices.transistors
+idea: A transistor lets a small current control a much larger one. In a bipolar transistor the collector current is the base current multiplied by the gain β.
+watch: The proportionality only holds in the active region. Driven hard, the transistor saturates and acts as a closed switch.
+example: A microprocessor contains billions of transistors used as tiny switches.
+
+@ electronics.analogue.amplifiers
+idea: An operational amplifier with negative feedback gives a gain set by two resistors, not by the amplifier itself: −R_f/R_in for the inverting circuit and 1 + R_f/R_in for the non-inverting one.
+watch: The output can't exceed the supply voltage. Ask for more and the signal is clipped.
+example: A microphone preamplifier uses feedback to give a precise, stable gain of perhaps 100.
+
+@ electronics.analogue.filters
+idea: A resistor and capacitor together pass some frequencies and weaken others. The cut-off frequency, 1/(2πRC), is where the output has fallen to about 71% of the input.
+watch: The cut-off isn't a wall: frequencies beyond it are reduced gradually.
+example: A low-pass filter removes hiss from an audio signal; a high-pass filter removes mains hum.
+
+@ astro.stars.stellar_properties
+idea: A star's luminosity depends on its surface area and very strongly on its temperature (as T⁴). Its colour shows its surface temperature: hotter stars are bluer.
+watch: A cool star can still be very luminous if it is enormous (a red giant), and a hot one can be faint if it is tiny (a white dwarf).
+example: The Sun radiates 3.8 × 10²⁶ W from a surface at about 5800 K.
+
+@ astro.stars.distances
+idea: A star's apparent brightness falls with the square of its distance. If we know how luminous an object really is (a "standard candle"), its brightness tells us how far away it is.
+watch: A star that looks bright may be nearby and feeble, not distant and powerful. Brightness alone doesn't give luminosity.
+example: Sunlight delivers about 1360 W to each square metre at the Earth's distance.
+
+@ astro.compact.black_holes
+idea: A black hole is a region where gravity is so strong that nothing, not even light, can escape from within its event horizon. The horizon's radius is proportional to the mass.
+watch: A black hole doesn't suck things in from afar: at a distance its gravity is the same as that of any object of the same mass.
+example: If the Sun were squeezed into a black hole its event horizon would be about 3 km in radius, and the Earth's orbit would not change.
+
+@ astro.cosmology.expansion
+idea: Distant galaxies are moving away from us, with a speed proportional to their distance (Hubble's law). Their light is stretched to longer wavelengths: redshift. This shows the universe is expanding.
+watch: The galaxies are not flying through space from a central point; space itself is stretching, and every galaxy sees the others receding.
+example: With H₀ ≈ 70 km/s per megaparsec, a galaxy 100 megaparsecs away recedes at about 7000 km/s.
+
+@ experimental.measurement.uncertainty
+idea: Every measurement has an uncertainty. The absolute uncertainty has the same unit as the quantity; the percentage uncertainty compares it with the size of the measurement. When quantities are multiplied or divided, their percentage uncertainties add.
+watch: A smaller absolute uncertainty isn't always better: ±1 mm is excellent on a metre and poor on a centimetre.
+example: A length of 20.0 cm measured to ±0.5 cm has a 2.5% uncertainty.

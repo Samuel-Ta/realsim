@@ -1,0 +1,232 @@
+# Concept explanations: mechanics, gravitation, energy, momentum, rotation, statics.
+# Format: "@ section id", then idea / watch (the common mistake) / example, one line each.
+
+@ tools.vectors.vector_basics
+idea: A scalar has only a size (mass, time, temperature); a vector has a size and a direction (force, velocity, displacement). Any vector can be split into two perpendicular components that together do exactly what the vector does.
+watch: Adding the sizes of two vectors only works when they point the same way. Two 3 N forces at right angles give 4.2 N, not 6 N.
+example: Walking 3 m east then 4 m north leaves you 5 m from where you started, not 7 m.
+
+@ tools.vectors.vector_algebra
+idea: Vectors add tip to tail, or component by component. The dot product measures how much one vector points along another and gives a scalar; the cross product gives a vector perpendicular to both, with a size equal to the area they span.
+watch: The dot product of perpendicular vectors is zero, and the cross product of parallel vectors is zero. Students often swap these.
+example: Work is a dot product (only the part of the force along the motion counts); torque is a cross product (only the part of the force across the lever arm counts).
+
+@ mechanics.kinematics.motion_1d
+idea: Velocity is how fast position changes, and acceleration is how fast velocity changes. On a position–time graph the gradient is the velocity; on a velocity–time graph the gradient is the acceleration and the area underneath is the displacement.
+watch: An object can be moving with zero acceleration, and can have an acceleration while momentarily at rest (a ball at the top of its flight). Acceleration is about change, not about speed.
+example: A car on cruise control at 30 m/s has a large velocity and zero acceleration.
+
+@ mechanics.kinematics.suvat
+idea: When acceleration is constant, five quantities describe the motion: displacement s, initial velocity u, final velocity v, acceleration a and time t. Each equation links four of them, so knowing any three gives the other two.
+watch: These equations only work while the acceleration stays constant, and signs matter: choose one direction as positive and stick to it for s, u, v and a.
+example: A ball thrown upwards at 20 m/s with a = −9.81 m/s² passes a height of 15 m twice: once going up and once coming down, which is why the equation for time has two answers.
+
+@ mechanics.kinematics.projectiles
+idea: A projectile's horizontal and vertical motions are independent. Horizontally nothing pushes it (ignoring air), so that velocity stays constant; vertically it accelerates downwards at g. The two share only the time.
+watch: At the top of the path the velocity is not zero: only its vertical part is. And the acceleration there is still g downwards.
+example: A ball rolled off a table and a ball dropped from the same height at the same moment land together, however fast the first one was rolling.
+
+@ mechanics.kinematics.relative_motion
+idea: Velocity is always measured relative to something. To find how one object moves as seen from another, subtract the observer's velocity.
+watch: Speeds add for objects approaching head-on and subtract for objects moving the same way; getting the sign wrong turns an overtaking problem into a collision problem.
+example: Two trains passing in opposite directions at 30 m/s each close on one another at 60 m/s, but a passenger walking down the aisle is doing about 1 m/s relative to the seats.
+
+@ mechanics.newtons_laws.second_law
+idea: The net force on an object equals its mass times its acceleration. Force causes acceleration, not velocity: with no net force an object keeps moving exactly as it was.
+watch: F is the net force, the sum of every force acting, not just the one being asked about. A book resting on a table has forces on it but no net force.
+example: The same push accelerates an empty shopping trolley far more than a full one, because the full one has more mass.
+
+@ mechanics.newtons_laws.free_body
+idea: A free-body diagram shows one object on its own with every force that acts on it, each as an arrow from the point where it acts. It is the first step of almost every mechanics problem, because Newton's second law needs the net force.
+watch: Only draw forces that act on the object, never forces the object exerts on other things, and don't add a "force of motion": moving is not a force.
+example: A block on a slope has three forces: weight straight down, the normal force out of the surface, and friction along the surface.
+
+@ mechanics.newtons_laws.connected_bodies
+idea: Objects joined by a taut string move together with the same acceleration, and a light string pulls with the same tension at both ends. Treat each object separately, write Newton's second law for each, and solve the equations together.
+watch: The tension is not equal to the hanging weight unless nothing is accelerating. If the system accelerates, the tension lies between the two weights.
+example: In an Atwood machine with 3 kg and 1 kg, the heavier side falls at half of g: the difference in weights drives the total mass.
+
+@ mechanics.forces.weight
+idea: Mass is the amount of matter and is the same everywhere; weight is the force of gravity on that mass, W = mg, and depends on where you are.
+watch: Kilograms measure mass, newtons measure weight. "Weighing 60 kg" is everyday language for a mass of 60 kg, which weighs about 590 N on Earth.
+example: An astronaut's mass is the same on the Moon, but their weight there is about a sixth of its value on Earth.
+
+@ mechanics.forces.friction
+idea: Friction acts along a surface and opposes sliding. Static friction adjusts to whatever is needed to prevent slipping, up to a maximum μs·N; once sliding starts, kinetic friction is roughly constant at μk·N.
+watch: Static friction is not always μs·N: that is only its limit. A book on a level table with nothing pushing it has no friction at all.
+example: A heavy box is hard to start moving but easier to keep moving, because kinetic friction is smaller than the maximum static friction.
+
+@ mechanics.forces.inclines
+idea: On a slope, split the weight into a part along the slope (mg sin θ), which tries to slide the object down, and a part into the slope (mg cos θ), which the normal force balances.
+watch: The normal force on a slope is mg cos θ, not mg. It gets smaller as the slope gets steeper, and so does the friction available.
+example: A block starts to slide when tan θ exceeds the coefficient of static friction, whatever its mass.
+
+@ mechanics.forces.springs
+idea: Within its elastic limit a spring pulls back with a force proportional to how far it is stretched or squashed: F = kx. A stiffer spring has a larger spring constant k.
+watch: x is the change in length from the natural length, not the spring's total length.
+example: A newton meter is a spring with a scale: the extension reads directly as force because the two are proportional.
+
+@ mechanics.forces.drag
+idea: Air resistance grows with speed. A falling object speeds up until drag equals its weight; then the net force is zero and it falls at a steady terminal velocity.
+watch: Heavier objects don't fall faster because gravity pulls them harder (in a vacuum everything falls together). They fall faster in air only because the same drag matters less compared with their weight.
+example: A skydiver reaches about 55 m/s spread out; opening the parachute hugely increases drag, and the new terminal velocity is a few metres per second.
+
+@ mechanics.circular.uniform_circular
+idea: An object moving in a circle at steady speed is still accelerating, because its direction keeps changing. The acceleration points to the centre and has size v²/r.
+watch: Constant speed does not mean zero acceleration. Velocity is a vector, and changing its direction takes a force.
+example: At the same speed, a tighter bend means a larger acceleration: halving the radius doubles it.
+
+@ mechanics.circular.centripetal_force
+idea: Centripetal force is not a new kind of force: it is the name for whatever net force points to the centre and keeps an object on its circle (tension, friction, gravity or a normal force).
+watch: There is no outward "centrifugal force" acting on the object. The feeling of being thrown outwards is your body trying to carry on in a straight line.
+example: A car rounds a bend because friction from the road pushes it towards the centre; on ice that force is missing and the car goes straight on.
+
+@ mechanics.circular.vertical_circle
+idea: In a vertical circle the speed and the forces change around the loop. At the top, weight and tension (or the track's push) both point to the centre; at the bottom the tension must both support the weight and supply the centripetal force.
+watch: The minimum speed at the top is not zero: the object needs v = √(gr) there so that gravity alone is exactly the centripetal force.
+example: Water stays in a bucket swung overhead as long as the bucket moves fast enough at the top.
+
+@ gravitation.universal.newton_gravity
+idea: Every mass attracts every other mass with a force proportional to both masses and inversely proportional to the square of the distance between their centres.
+watch: The forces on the two bodies are equal in size: the Earth pulls an apple exactly as hard as the apple pulls the Earth. The apple moves more because its mass is tiny.
+example: Doubling the distance between two planets cuts the force between them to a quarter.
+
+@ gravitation.universal.g_field
+idea: Gravitational field strength g is the force per kilogram at a point. Around a planet it is GM/r², so it falls with the square of the distance from the centre.
+watch: g is not zero in orbit: at the height of the space station it is still about 90% of its surface value. Astronauts float because they are in free fall.
+example: On the Moon g is 1.6 N/kg, so a 10 kg mass weighs 16 N there.
+
+@ gravitation.universal.g_potential
+idea: Gravitational potential is the energy per kilogram needed to bring a mass from far away to that point. It is zero at infinity and negative everywhere else, because gravity is attractive.
+watch: The formula mgh only works near the surface, where g hardly changes. Over large distances use −GMm/r.
+example: A satellite in a higher orbit has more (less negative) potential energy, even though it moves more slowly.
+
+@ gravitation.orbits.orbital_motion
+idea: A satellite in a circular orbit is always falling towards the planet but moving sideways fast enough to keep missing it. Gravity is exactly the centripetal force, which fixes the speed for each radius: v = √(GM/r).
+watch: The orbital speed doesn't depend on the satellite's mass, and higher orbits are slower, not faster.
+example: A geostationary satellite orbits at about 42 000 km from the Earth's centre, where one orbit takes exactly one day.
+
+@ gravitation.orbits.kepler
+idea: Planets move on ellipses with the Sun at one focus; a line from the Sun to a planet sweeps equal areas in equal times; and the square of the orbital period is proportional to the cube of the orbit's size.
+watch: A planet does not move at a constant speed: it is fastest when closest to the Sun.
+example: Mars is about 1.5 times as far from the Sun as the Earth, so its year is about 1.5^1.5 ≈ 1.9 Earth years.
+
+@ gravitation.orbits.escape
+idea: Escape speed is the speed needed at the surface to coast away for ever without further thrust: the kinetic energy just matches the gravitational potential energy to be climbed.
+watch: It doesn't depend on the mass of the escaping object, and it is √2 times the low-orbit speed, not the same thing.
+example: For the Earth it is 11.2 km/s. A black hole is a body so compact that its escape speed reaches the speed of light.
+
+@ energy.work.work_done
+idea: Work is done when a force moves its point of application: W = Fd cos θ. Only the part of the force along the motion counts.
+watch: Holding a heavy bag still does no work on the bag, however tiring it is, and a force at right angles to the motion does none either.
+example: Pulling a sledge with a rope at 60° to the ground does only half the work of the same pull applied horizontally.
+
+@ energy.work.work_energy
+idea: The net work done on an object equals the change in its kinetic energy. It links forces and distances directly to speeds without needing the time.
+watch: Use the net work of all forces. Friction's work is negative: it takes kinetic energy away.
+example: Braking from twice the speed takes four times the distance, because there is four times the kinetic energy to remove with the same force.
+
+@ energy.energy_forms.kinetic
+idea: Kinetic energy is the energy of motion: ½mv². It depends on the square of the speed.
+watch: Doubling the speed quadruples the kinetic energy; it does not double it.
+example: A car at 60 mph has four times the kinetic energy it has at 30 mph, which is why crashes at speed are so much worse.
+
+@ energy.energy_forms.potential
+idea: Lifting an object stores gravitational potential energy mgh, because work was done against its weight. Only changes in height matter, so the zero level can be chosen freely.
+watch: The path doesn't matter, only the vertical height gained. A ramp and a ladder to the same height store the same energy.
+example: Water held behind a dam stores energy that becomes kinetic energy as it falls through the turbines.
+
+@ energy.energy_forms.elastic
+idea: Stretching or compressing a spring stores elastic potential energy ½kx², the area under its force–extension graph.
+watch: Doubling the extension stores four times the energy, because the force grows as you stretch.
+example: A drawn bow stores elastic energy that becomes the arrow's kinetic energy.
+
+@ energy.energy_forms.conservation
+idea: Energy is never created or destroyed, only transferred between stores. If no energy leaves as heat, kinetic plus potential energy stays constant.
+watch: Energy "lost" to friction hasn't vanished: it has become thermal energy, which is usually hard to get back.
+example: A roller coaster with no friction reaches the same speed at the same height every time, whatever shape the track takes in between.
+
+@ energy.power.power_def
+idea: Power is the rate at which work is done or energy is transferred: one watt is one joule per second. For a moving object, power equals force times velocity.
+watch: Power and energy are different things. A powerful engine doesn't do more work, it does the work faster.
+example: Climbing stairs slowly or quickly takes the same energy, but running up needs more power.
+
+@ energy.power.efficiency
+idea: Efficiency is the fraction of the energy put in that comes out in the useful form. The rest is wasted, usually as heating.
+watch: Efficiency can never exceed 1 (100%): that would mean creating energy.
+example: An LED lamp turns around 40% of its electrical energy into light; an old filament bulb managed about 5%.
+
+@ momentum.momentum_basics.linear_momentum
+idea: Momentum is mass times velocity, a vector pointing the way the object moves. It measures how hard the object is to stop.
+watch: Momentum has a direction: two identical cars moving in opposite directions have a total momentum of zero.
+example: A slow lorry can have more momentum than a fast motorbike.
+
+@ momentum.momentum_basics.impulse
+idea: Impulse is force times the time it acts, and it equals the change in momentum. The same change in momentum can come from a large force briefly or a small force for longer.
+watch: Extending the time of a collision doesn't change the impulse, it reduces the force.
+example: Crumple zones, airbags and bending your knees on landing all lengthen the stopping time so the force is smaller.
+
+@ momentum.collisions.conservation_momentum
+idea: When no outside force acts on a system, its total momentum stays the same, whatever happens inside it: collisions, explosions, or objects sticking together.
+watch: Momentum is conserved in every collision; kinetic energy usually is not.
+example: A gun recoils because the bullet's forward momentum must be balanced by an equal backward momentum.
+
+@ momentum.collisions.elastic_inelastic
+idea: In an elastic collision kinetic energy is conserved as well as momentum; in an inelastic one some kinetic energy becomes heat, sound or deformation. If the objects stick together the collision is perfectly inelastic.
+watch: Inelastic doesn't mean momentum is lost. Momentum is always conserved; only kinetic energy is not.
+example: Snooker balls collide almost elastically; two lumps of clay that stick together lose the most kinetic energy possible.
+
+@ momentum.systems.variable_mass
+idea: A rocket moves by throwing mass backwards: the exhaust's backward momentum gives the rocket forward momentum. Its gain in speed depends on the exhaust speed and the ratio of its starting mass to its final mass.
+watch: A rocket doesn't push against the air or the ground. It works best in a vacuum.
+example: To reach orbit, around 90% of a rocket's launch mass has to be propellant.
+
+@ rotation.rotational_kinematics.angular_motion
+idea: Rotation is described by angle, angular velocity and angular acceleration, which play the roles of displacement, velocity and acceleration. A point at radius r moves at speed v = ωr.
+watch: Angles in these formulas are in radians, not degrees. One full turn is 2π radians.
+example: Every point on a spinning wheel has the same angular velocity, but the rim moves faster than a point near the hub.
+
+@ rotation.rotational_dynamics.torque
+idea: Torque is the turning effect of a force: the force times its perpendicular distance from the pivot.
+watch: A force aimed straight at the pivot produces no torque, however large it is.
+example: A long spanner makes a stiff nut easier to undo, because the same force acts at a larger distance.
+
+@ rotation.rotational_dynamics.moment_of_inertia
+idea: Moment of inertia measures how hard something is to spin up. It depends on the mass and, more strongly, on how far that mass lies from the axis.
+watch: Two objects with the same mass can have very different moments of inertia: a ring is harder to spin than a solid disc of the same mass and radius.
+example: A tightrope walker's long pole has a large moment of inertia, so it rotates slowly and gives time to correct balance.
+
+@ rotation.rotational_dynamics.newton_rotation
+idea: Net torque equals moment of inertia times angular acceleration: the rotational version of F = ma.
+watch: Torques and moments of inertia must be taken about the same axis.
+example: A heavy flywheel takes a long time to spin up with a small motor because its moment of inertia is large.
+
+@ rotation.rotational_dynamics.rotational_energy
+idea: A rotating object has kinetic energy ½Iω². A rolling object has both this and the usual ½mv².
+watch: When something rolls, don't forget the rotational part: some of its potential energy goes into spinning, so it moves slower than a sliding object would.
+example: A flywheel stores energy in its rotation and gives it back when the load needs it.
+
+@ rotation.rotational_dynamics.rolling
+idea: Rolling without slipping links the two motions: the speed of the centre equals ωr. Friction at the contact point makes the object rotate but does no work, because that point isn't sliding.
+watch: A ball rolling down a slope reaches the bottom slower than a block sliding without friction, by a factor that depends on its shape, not its mass or size.
+example: A solid ball beats a hollow one down the same ramp, because less of its energy goes into rotation.
+
+@ rotation.angular_momentum.conservation_L
+idea: Angular momentum is moment of inertia times angular velocity. With no outside torque it stays constant, so if the moment of inertia falls the spin rate must rise.
+watch: The spinning-up skater's kinetic energy actually increases: they do work pulling their arms in.
+example: A skater pulling in their arms spins faster; a collapsing star does the same and becomes a rapidly spinning pulsar.
+
+@ statics.equilibrium.particle_equilibrium
+idea: An object is in equilibrium when the forces on it add to zero. Resolve every force into components: the components must balance in each direction separately.
+watch: The tension in a rope holding a weight at an angle is larger than you might expect: only its vertical part supports the weight.
+example: A picture hung from two wires: the flatter the wires, the greater the tension in them.
+
+@ statics.equilibrium.moments
+idea: For a body to stay balanced, the turning effects must cancel: the total clockwise moment about any point equals the total anticlockwise moment.
+watch: Take every distance perpendicular to the force, and measure all of them from the same pivot.
+example: A child can balance an adult on a see-saw by sitting further from the pivot.
+
+@ statics.structures.beams
+idea: A loaded beam is held up by reactions at its supports, found from the two equilibrium conditions. Inside the beam the load produces a bending moment that is largest where the beam is most likely to fail.
+watch: The reactions depend on where the load is: a load nearer one support is carried mostly by that support.
+example: A plank across a stream sags most when you stand in the middle, where the bending moment is greatest.

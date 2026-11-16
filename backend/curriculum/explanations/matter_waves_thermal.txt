@@ -1,0 +1,206 @@
+# Concept explanations: matter, fluids, oscillations, waves, sound, thermodynamics, kinetic theory, statistical mechanics.
+
+@ matter.elasticity.stress_strain
+idea: Stress is force per unit cross-sectional area; strain is the fractional change in length. For small stretches they are proportional, and their ratio, the Young modulus, is a property of the material, not of the sample's size.
+watch: Strain has no unit (it is a ratio of lengths), and a thicker wire of the same material has the same Young modulus: it just needs more force for the same stretch.
+example: Steel's Young modulus is about 200 GPa: a steel wire stretches roughly a thousandth of its length under a stress that would stretch rubber many times over.
+
+@ matter.materials.density
+idea: Density is mass per unit volume. It is a property of the material: a large piece and a small piece of the same substance have the same density.
+watch: "Heavy" and "dense" are not the same. A ship is heavy, but its average density (steel plus the air inside) is less than water's.
+example: A litre of water has a mass of 1 kg; a litre of mercury, 13.6 kg.
+
+@ matter.materials.surface_tension
+idea: Molecules at a liquid's surface are pulled inwards by their neighbours, so the surface behaves like a stretched skin that tries to shrink to the smallest area.
+watch: Capillary rise is greater in narrower tubes: the height is inversely proportional to the radius.
+example: Small droplets are round, and water climbs a thin glass tube, both because of surface tension.
+
+@ fluids.fluid_statics.pressure
+idea: Pressure is force divided by the area it acts on. The same force gives a large pressure on a small area and a small pressure on a large area.
+watch: Pressure is not a force. A drawing pin and your thumb exert the same force on each other, but the pressures at the point and at the head are very different.
+example: Snowshoes spread your weight over a larger area, so the pressure on the snow is too small for you to sink.
+
+@ fluids.fluid_statics.hydrostatic
+idea: The pressure in a liquid at rest increases with depth, because each layer supports the weight of the liquid above it: the increase is ρgh. It acts equally in all directions.
+watch: The pressure depends on depth only, not on the shape of the container or the amount of liquid.
+example: The pressure 10 m under water is about twice the pressure at the surface: one atmosphere from the air and another from the water.
+
+@ fluids.fluid_statics.pascal
+idea: Pressure applied to an enclosed liquid is passed on undiminished to every part of it. A small force on a small piston therefore gives a large force on a large piston.
+watch: A hydraulic press multiplies force, not energy: the large piston moves a much shorter distance than the small one.
+example: A car's brake pedal presses a small piston; the brake fluid transmits that pressure to larger pistons at the wheels.
+
+@ fluids.fluid_statics.buoyancy
+idea: A body in a fluid is pushed upwards by a force equal to the weight of the fluid it displaces. It floats if that can match its own weight, which happens when its average density is less than the fluid's.
+watch: The upthrust depends on the volume of fluid displaced, not on the object's weight or on how deep it is.
+example: A steel ship floats because its hull encloses air, so it displaces its own weight of water while still mostly above the surface.
+
+@ fluids.fluid_dynamics.continuity
+idea: For a liquid flowing steadily through a pipe, the volume passing each point per second is the same everywhere: area times speed is constant. Where the pipe narrows, the liquid speeds up.
+watch: The liquid moves faster in the narrow part, not slower.
+example: Putting your thumb over the end of a hose makes the water come out faster and travel further.
+
+@ fluids.fluid_dynamics.bernoulli
+idea: Along a streamline in smooth, non-viscous flow, pressure plus kinetic energy per volume plus potential energy per volume stays constant. Where a fluid speeds up, its pressure falls.
+watch: Faster-moving fluid has lower pressure, not higher. And the equation ignores viscosity, so it fails for slow, sticky flows.
+example: Air moving faster over the curved top of a wing is at lower pressure than the air below, which contributes to lift.
+
+@ fluids.fluid_dynamics.viscosity
+idea: Viscosity is a fluid's internal friction: its resistance to layers sliding past each other. A small sphere moving slowly through a viscous fluid feels a drag proportional to its speed (Stokes' law).
+watch: Stokes' law only holds for slow, smooth flow around small objects. At higher speeds drag grows with the square of the speed.
+example: A ball bearing sinks through honey at a slow, steady speed, a terminal velocity set by viscosity.
+
+@ fluids.fluid_dynamics.turbulence
+idea: The Reynolds number compares a flow's inertia with its viscosity. At low values the flow is smooth (laminar); at high values it breaks up into eddies (turbulent).
+watch: It is a ratio without units, and the change is gradual: for flow in a pipe, turbulence typically sets in somewhere above about 2000.
+example: Smoke rises from a candle in a smooth column at first, then breaks into swirls as it speeds up.
+
+@ oscillations.shm.shm_basics
+idea: In simple harmonic motion the restoring force is proportional to the displacement and points back to the centre. The result is a sinusoidal oscillation whose period does not depend on its amplitude.
+watch: The speed is greatest at the centre, where the acceleration is zero; the acceleration is greatest at the ends, where the speed is zero.
+example: A mass bobbing on a spring and a pendulum swinging through a small angle both move in simple harmonic motion.
+
+@ oscillations.shm.mass_spring
+idea: A mass on a spring oscillates with period T = 2π√(m/k): a heavier mass slows it down, a stiffer spring speeds it up.
+watch: The period doesn't depend on the amplitude or on gravity: the same spring and mass oscillate at the same rate on the Moon.
+example: Car suspension is a mass–spring system; loading the car lengthens the period of its bounce.
+
+@ oscillations.shm.pendulum
+idea: For small swings a pendulum's period depends only on its length and on gravity: T = 2π√(L/g).
+watch: The period doesn't depend on the mass of the bob, and the formula is an approximation: at a 30° swing the true period is about 1.7% longer.
+example: A pendulum 1 m long takes about 2 s per swing on Earth, and about 5 s on the Moon.
+
+@ oscillations.shm.shm_energy
+idea: An oscillator's energy passes back and forth between kinetic and potential, with the total staying constant. The total is proportional to the square of the amplitude.
+watch: Doubling the amplitude quadruples the energy.
+example: At the ends of a pendulum's swing all the energy is potential; at the bottom it is all kinetic.
+
+@ oscillations.damping.damped
+idea: Friction or drag removes energy from an oscillator, so its amplitude dies away, typically exponentially. With critical damping it returns to rest in the shortest time without oscillating at all.
+watch: Light damping hardly changes the period; it shrinks the amplitude.
+example: Car shock absorbers are close to critically damped, so the car settles after a bump instead of bouncing.
+
+@ oscillations.damping.resonance
+idea: A system driven at its own natural frequency absorbs energy efficiently and its amplitude grows large. Damping limits how large and broadens the response.
+watch: Resonance needs the driving frequency to match the natural frequency: a big force at the wrong frequency does little.
+example: Pushing a swing in time with its motion builds up a large amplitude from small pushes.
+
+@ waves.wave_basics.wave_properties
+idea: A wave carries energy without carrying matter. Its speed equals its frequency times its wavelength, and the speed is set by the medium, so a higher frequency means a shorter wavelength.
+watch: The frequency is set by the source and doesn't change when a wave enters a new medium; the speed and wavelength do.
+example: Ripples spread across a pond while a floating leaf just bobs up and down.
+
+@ waves.wave_basics.wave_equation
+idea: The speed of a wave on a string depends only on the string: v = √(T/μ), faster when the tension is higher and slower when the string is heavier per metre.
+watch: Shaking the string faster doesn't make the wave travel faster; it shortens the wavelength.
+example: Tightening a guitar string raises the wave speed and so raises the pitch.
+
+@ waves.superposition.standing_waves
+idea: Two identical waves travelling in opposite directions add up to a standing wave: fixed points that never move (nodes) alternate with points of maximum motion (antinodes). Only wavelengths that fit the boundaries are possible.
+watch: A standing wave doesn't travel and carries no energy along the string. Adjacent nodes are half a wavelength apart, not a whole one.
+example: A guitar string vibrates in whole numbers of half-wavelengths, which gives its fundamental and harmonics.
+
+@ waves.superposition.beats
+idea: Two notes of slightly different frequency drift in and out of step, so the loudness rises and falls. The number of beats per second is the difference between the two frequencies.
+watch: The beat frequency is the difference, not the average.
+example: Musicians tune by listening for beats and adjusting until they disappear.
+
+@ sound.sound_waves.speed_of_sound
+idea: Sound is a longitudinal pressure wave that needs a medium. It travels at about 343 m/s in air at 20 °C, faster in liquids and faster still in solids.
+watch: Sound's speed in air depends on temperature, not on loudness or pitch.
+example: Counting the seconds between lightning and thunder and dividing by three gives the distance in kilometres.
+
+@ sound.sound_waves.intensity
+idea: Intensity is power per unit area. From a point source it falls with the square of the distance. Loudness is measured in decibels, a logarithmic scale: every 10 dB is a factor of 10 in intensity.
+watch: Twice the decibels is not twice the intensity. 60 dB is a thousand times more intense than 30 dB.
+example: Moving twice as far from a loudspeaker cuts the intensity to a quarter, a drop of about 6 dB.
+
+@ sound.sound_waves.pipes_strings
+idea: Musical instruments hold standing waves. A string or an open pipe supports every harmonic; a pipe closed at one end supports only the odd ones and sounds an octave lower than an open pipe of the same length.
+watch: A closed pipe's fundamental wavelength is four times its length, not twice.
+example: Covering the end of an open organ pipe drops its note by an octave.
+
+@ sound.doppler.doppler_sound
+idea: When a source and a listener approach each other, the waves arrive bunched up and the pitch heard is higher; when they move apart it is lower.
+watch: The source itself is not changing its note, and the effect depends on velocity towards the listener, not on distance.
+example: An ambulance siren drops in pitch at the moment it passes you.
+
+@ sound.acoustics.ultrasound
+idea: Ultrasound is sound above the range of human hearing (over 20 kHz). Pulses reflect from boundaries between materials, and the echo time gives the distance.
+watch: The pulse travels there and back, so the distance is half of speed times time.
+example: Medical scanners, bats and ships' sonar all locate things from ultrasound echoes.
+
+@ thermo.temperature_heat.specific_heat
+idea: Specific heat capacity is the energy needed to raise the temperature of 1 kg of a substance by 1 K. Substances with a high value warm up and cool down slowly.
+watch: A temperature change is the same number in kelvin and in degrees Celsius, so no conversion is needed for ΔT. Heat and temperature are different things.
+example: Water's high specific heat capacity (4200 J/(kg K)) is why the sea warms much more slowly than the land.
+
+@ thermo.temperature_heat.latent_heat
+idea: Changing state takes energy without changing temperature: the energy goes into breaking bonds between particles, not into making them move faster.
+watch: While ice melts or water boils, the temperature stays constant even though heat keeps flowing in.
+example: A steam burn is worse than a boiling-water burn at the same temperature, because condensing steam releases its latent heat.
+
+@ thermo.temperature_heat.thermal_expansion
+idea: Most materials expand when heated, by an amount proportional to their original length and to the temperature rise.
+watch: The expansion is a small fraction of the length: a metre of steel grows by about a hundredth of a millimetre per kelvin.
+example: Bridges have expansion joints, and power lines sag more on hot days.
+
+@ thermo.heat_transfer.conduction
+idea: Heat flows through a material from hot to cold at a rate proportional to its conductivity, its area and the temperature difference, and inversely proportional to its thickness.
+watch: Insulation doesn't stop heat flow; it slows it. Doubling the thickness halves the rate.
+example: A metal spoon in hot tea soon feels hot; a wooden one doesn't, because wood conducts poorly.
+
+@ thermo.heat_transfer.radiation
+idea: Every object emits electromagnetic radiation because of its temperature, with a power proportional to the fourth power of its absolute temperature. No medium is needed.
+watch: The temperature must be in kelvin, and the dependence is steep: doubling the absolute temperature multiplies the power by 16.
+example: The Sun's energy reaches the Earth across empty space as radiation.
+
+@ thermo.laws.first_law
+idea: The first law is conservation of energy for heat and work: a system's internal energy rises by the heat added to it minus the work it does on its surroundings.
+watch: Mind the sign convention. Here W is work done by the gas; some courses use work done on the gas, which flips the sign.
+example: Pumping up a bicycle tyre does work on the air, and the pump gets warm.
+
+@ thermo.laws.processes
+idea: A gas can change in different ways: at constant temperature (isothermal), constant pressure (isobaric), constant volume (isochoric) or with no heat exchange (adiabatic). The work done by the gas is the area under its curve on a pressure–volume graph.
+watch: At constant volume no work is done, however much heat flows.
+example: A gas expanding at constant pressure does work equal to the pressure times the change in volume.
+
+@ thermo.laws.second_law
+idea: Heat flows naturally from hot to cold, never the reverse on its own. Entropy, a measure of how spread out energy is, never decreases in an isolated system.
+watch: Entropy can fall in one place (a freezer) as long as it rises by more somewhere else.
+example: A hot drink cools to room temperature; it never spontaneously warms up by cooling the room.
+
+@ thermo.laws.heat_engines
+idea: A heat engine takes heat from a hot source, turns part of it into work and must reject the rest to a cold sink. The greatest possible efficiency depends only on the two temperatures: 1 − T_cold/T_hot.
+watch: Temperatures must be in kelvin, and no engine can be 100% efficient, however well it is built.
+example: A power station with steam at 800 K and cooling water at 300 K cannot exceed 62.5% efficiency.
+
+@ kinetic_theory.gas_laws.boyle_charles
+idea: For a fixed amount of gas: at constant temperature, pressure is inversely proportional to volume; at constant pressure, volume is proportional to absolute temperature; at constant volume, pressure is proportional to absolute temperature.
+watch: Temperatures must be in kelvin. Doubling a temperature from 20 °C to 40 °C does not double the pressure.
+example: Squeezing a sealed syringe to half its volume doubles the pressure of the air inside.
+
+@ kinetic_theory.gas_laws.ideal_gas
+idea: The three gas laws combine into one equation, pV = nRT, linking pressure, volume, amount of gas and absolute temperature.
+watch: Use SI units throughout: pascals, cubic metres, moles and kelvin. A litre is 0.001 m³.
+example: One mole of any ideal gas at 0 °C and atmospheric pressure occupies 22.4 litres.
+
+@ kinetic_theory.molecular.kinetic_model
+idea: A gas is a huge number of molecules in rapid random motion. Pressure comes from their collisions with the walls, and absolute temperature measures their average kinetic energy.
+watch: At the same temperature all gases have the same average molecular kinetic energy, so lighter molecules move faster.
+example: Heating a gas in a sealed container makes its molecules hit the walls harder and more often, so the pressure rises.
+
+@ kinetic_theory.molecular.molecular_speeds
+idea: Molecules in a gas have a spread of speeds, described by the Maxwell–Boltzmann distribution. The rms speed grows with the square root of the temperature and falls with the square root of the molecular mass.
+watch: Not all molecules move at the same speed, and quadrupling the absolute temperature only doubles the rms speed.
+example: Nitrogen molecules in room air move at around 500 m/s on average.
+
+@ stat_mech.ensembles.microstates
+idea: A large-scale state can be realised by many different arrangements of its particles. Entropy counts them: S = k ln Ω. Systems drift towards the states with the most arrangements simply because those are overwhelmingly more likely.
+watch: Entropy is a count of arrangements, which is why it increases: nothing forbids the reverse, it is just astronomically improbable.
+example: Air molecules could all gather in one corner of a room, but the number of spread-out arrangements is so much larger that it never happens.
+
+@ stat_mech.ensembles.boltzmann_distribution
+idea: In thermal equilibrium the chance of finding a system in a state of energy E falls off as exp(−E/kT). Higher levels are less populated, and raising the temperature fills them.
+watch: The ratio of populations depends on the energy gap compared with kT, not on the energies themselves.
+example: At room temperature almost all atoms are in their ground state, because the gap to the first excited state is far larger than kT.

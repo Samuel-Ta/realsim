@@ -147,3 +147,27 @@ def test_curriculum_ids_are_unique_and_malformed_lines_are_refused():
         parse("== a | A | g\n-- c | C\n* s | S | X | concept")  # level X doesn't exist
     with pytest.raises(CurriculumError):
         parse("== a | A | g\n-- c | C\n* s | S | S | x\n* s | S | S | y")  # duplicate id
+
+
+# --- concept explanations ------------------------------------------------------------------
+
+
+def test_every_explanation_belongs_to_a_section_and_every_section_with_equations_has_one():
+    from curriculum.concepts import explanations
+
+    sections = {s.id for b in load() for c in b.chapters for s in c.sections}
+    ex = explanations()
+    assert set(ex) <= sections
+    assert all(s in ex for s in sections if in_section(s))
+    assert all(len(v["idea"]) > 60 and v["watch"] and v["example"] for v in ex.values())
+
+
+def test_malformed_explanations_are_refused():
+    from curriculum.concepts import ExplanationError, parse
+
+    with pytest.raises(ExplanationError):
+        parse("@ a.b.c\nidea: x\nwatch: y")  # no example
+    with pytest.raises(ExplanationError):
+        parse("idea: x")  # no section
+    with pytest.raises(ExplanationError):
+        parse("@ a.b.c\nidea: x\nidea: y\nwatch: w\nexample: e")  # a field twice
