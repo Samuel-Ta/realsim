@@ -1,54 +1,54 @@
-// The front door: ask any physics question, browse the subjects, or open a simulation.
-// Every number on this page comes from the backend (the curriculum's computed statuses).
+// The front door, cinematic: a live 3D showreel of the real simulations (full screen, then framed as
+// you scroll), the question bar, a gallery of the labs, how it works, the subjects and honest numbers.
+// Every number on this page comes from the backend (computed statuses and the engines' own runs).
 
-import { useEffect, useState } from 'react'
-import { getCurriculum, getEngines } from '../api'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useEffect, useRef, useState } from 'react'
+import { getCurriculum, getEngines, runEngine } from '../api'
 import { Grid, Spark, Video } from '../components/ui/icons'
-import type { EngineInfo } from './figure'
+import { Figure3D } from './Figure3D'
+import type { EngineInfo, Figure } from './figure'
 import type { CurriculumResponse } from './types'
 import './Home.css'
+
+gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 export interface SimCard {
   id: string // a 3D family name, or "engine:<name>"
   title: string
   description: string
   kind: '3D lab' | '3D simulation'
-  area: string
 }
 
-// a picture for each area, drawn in CSS/SVG (no images to download)
-const AREA_ART: Record<string, string> = {
-  Foundations: '∑',
-  Mechanics: '⟳',
-  Matter: '◍',
-  Waves: '∿',
-  Thermal: '♨',
-  'Electricity & Magnetism': 'ϟ',
-  Light: '◐',
-  'Modern Physics': '⚛',
-  Electronics: '⏚',
-  Space: '✦',
-  Applied: '✚',
-  Methods: '⌗',
-}
-
-const ENGINE_AREA: Record<string, string> = {
-  optics: 'Light',
-  circuits: 'Electricity & Magnetism',
-  fields: 'Electricity & Magnetism',
-  pendulum: 'Waves',
-  waves: 'Waves',
-  orbits: 'Space',
-  gas: 'Thermal',
-}
+// the showreel: which engines, and one line each about what the scene shows (no numbers: those are the engine's)
+const REEL: { name: string; title: string; line: string }[] = [
+  { name: 'optics', title: 'Light bends.', line: 'Rays traced through a lens, checked against the lens equation.' },
+  { name: 'orbits', title: 'Gravity curves.', line: 'An orbit integrated step by step, checked with Kepler’s laws.' },
+  { name: 'fields', title: 'Fields flow.', line: 'The field of two charges, checked with Gauss’s law.' },
+  { name: 'waves', title: 'Strings sing.', line: 'Two travelling waves adding up to a standing wave.' },
+  { name: 'pendulum', title: 'Time swings.', line: 'The exact period at any amplitude, not just small swings.' },
+  { name: 'circuits', title: 'Current divides.', line: 'Kirchhoff’s laws, satisfied at every junction and loop.' },
+  { name: 'gas', title: 'Heat moves.', line: 'Molecules colliding; pressure measured on the walls.' },
+]
+const REEL_SECONDS = 8
 
 const EXAMPLES = [
-  'Why does a heavier object not necessarily fall faster than a lighter object?',
+  'Why doesn’t a heavier object fall faster than a lighter one?',
   'A 12 V battery is connected across a 4 Ω resistor. What current flows?',
-  'Light of frequency 1.0 × 10^15 Hz shines on a metal with a work function of 2.3 eV. What is the stopping potential?',
   'A muon lives 2.2 microseconds at rest. How long does it live when moving at 0.99c?',
-  'How much energy is needed to melt 2 kg of ice? The specific latent heat of fusion of ice is 334 kJ/kg.',
+  'How much energy is needed to melt 2 kg of ice? The latent heat of fusion of ice is 334 kJ/kg.',
+  'Light of frequency 1.0 × 10^15 Hz shines on a metal with a work function of 2.3 eV. What is the stopping potential?',
 ]
+
+const STEPS = [
+  { n: '01', title: 'Read', text: 'Type a question in your own words. RealSim finds the physics in it and every number you gave, with its unit.' },
+  { n: '02', title: 'Solve', text: 'Validated equations and simulation engines compute the answer, then check it themselves: units, conservation laws, known results.' },
+  { n: '03', title: 'See', text: 'A 3D lab shows it happening. Buddy, the tutor, explains why, using only the numbers the physics produced.' },
+]
+
+const thumb = (id: string) => `/thumbs/${id.replace('engine:', '')}.jpg`
 
 export function Home({
   llmStatus,
@@ -56,87 +56,217 @@ export function Home({
   onExplore,
   onOpenSim,
   onVideo,
+  covered = false,
 }: {
+  covered?: boolean // an overlay (a lab, the curriculum, the video check) is open on top: the showreel rests
   llmStatus: string | null
   onAsk: (text: string) => void
   onExplore: (group?: string) => void
   onOpenSim: (id: string) => void
   onVideo: () => void
 }) {
+  const root = useRef<HTMLDivElement>(null)
+  const cine = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
+  const [reel, setReel] = useState<{ name: string; figure: Figure }[]>([])
+  const [slot, setSlot] = useState(0)
+  const [heroVisible, setHeroVisible] = useState(true)
+  const [onDark, setOnDark] = useState(true)
+
   useEffect(() => {
+    const ctrl = new AbortController()
     getCurriculum().then(setData).catch(() => setData(null))
-    getEngines().then(setEngines).catch(() => setEngines([]))
+    getEngines()
+      .then((list) => {
+        if (ctrl.signal.aborted) return
+        setEngines(list)
+        // the showreel runs each engine once with its own defaults; each scene joins the reel as soon as it's ready
+        const done: Record<string, Figure> = {}
+        for (const r of REEL) {
+          const e = list.find((x) => x.name === r.name)
+          if (!e) continue
+          runEngine(e.name, e.defaults, ctrl.signal)
+            .then((figure) => {
+              done[r.name] = figure
+              setReel(REEL.filter((x) => done[x.name]).map((x) => ({ name: x.name, figure: done[x.name] })))
+            })
+            .catch(() => undefined)
+        }
+      })
+      .catch(() => setEngines([]))
+    return () => ctrl.abort()
   }, [])
 
+  // cycle the showreel while it's on screen
+  useEffect(() => {
+    if (!reel.length || !heroVisible || covered) return
+    const t = setInterval(() => setSlot((s) => (s + 1) % reel.length), REEL_SECONDS * 1000)
+    return () => clearInterval(t)
+  }, [reel.length, heroVisible, covered])
+
+  // stop rendering the showreel when it has scrolled away; the header turns light once past the film
+  useEffect(() => {
+    const el = cine.current
+    const scroller = root.current
+    if (!el || !scroller) return
+    const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting), { root: scroller, threshold: 0.02 })
+    io.observe(el)
+    const onScroll = () => setOnDark(scroller.scrollTop < el.offsetHeight - window.innerHeight * 0.55)
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      io.disconnect()
+      scroller.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  // choreography, part 1 (once): the opening titles, and the film shrinking into a frame as you scroll
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const scroller = root.current!
+        gsap
+          .timeline({ defaults: { ease: 'power3.out' } })
+          .fromTo('.letterbox', { scaleY: 1 }, { scaleY: 0, duration: 1.6, ease: 'power4.inOut', delay: 0.15 })
+          .from('.cine-title .w', { yPercent: 110, opacity: 0, duration: 1.2, stagger: 0.12 }, 0.55)
+          .from('.cine-title .fade-in', { y: 18, opacity: 0, duration: 1, stagger: 0.1 }, 1.05)
+          .from('.cine-caption, .cine-progress', { opacity: 0, duration: 1 }, 1.4)
+        gsap
+          .timeline({ scrollTrigger: { trigger: '.cine', scroller, start: 'top top', end: 'bottom bottom', scrub: 0.6 } })
+          .to('.cine-title', { yPercent: -35, opacity: 0, ease: 'none', duration: 0.45 }, 0)
+          .to('.scroll-cue', { opacity: 0, duration: 0.15 }, 0)
+          .fromTo('.cine-screen', { top: 0, left: 0, right: 0, bottom: 0, borderRadius: 0 }, { top: '11vh', left: '6vw', right: '6vw', bottom: '9vh', borderRadius: 28, ease: 'power2.inOut', duration: 1 }, 0)
+          .fromTo('.cine-paper-title', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4 }, 0.6)
+      })
+    },
+    { scope: root },
+  )
+  // part 2: sections rise into view (rebuilt, cleanly, when the curriculum and engines arrive)
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        const scroller = root.current!
+        gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
+          gsap.from(el, { y: 48, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 88%' } })
+        })
+        gsap.utils.toArray<HTMLElement>('.stagger').forEach((group) => {
+          if (!group.children.length) return
+          gsap.from(group.children, { y: 36, opacity: 0, duration: 0.9, ease: 'power3.out', stagger: 0.07, scrollTrigger: { trigger: group, scroller, start: 'top 85%' } })
+        })
+        ScrollTrigger.refresh()
+      })
+    },
+    { scope: root, dependencies: [data !== null, engines.length], revertOnUpdate: true },
+  )
+
   const sims: SimCard[] = [
-    { id: 'incline', title: 'Incline lab', description: 'A block or ball on a slope: friction, sliding and rolling, with a guided lesson.', kind: '3D lab', area: 'Mechanics' },
-    { id: 'falling', title: 'Falling objects', description: 'A vacuum tube against air: does a heavier object fall faster?', kind: '3D lab', area: 'Mechanics' },
-    ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description, kind: '3D simulation' as const, area: ENGINE_AREA[e.name] ?? 'Mechanics' })),
+    { id: 'incline', title: 'Incline lab', description: 'A block or ball on a slope: friction, sliding and rolling, with a guided lesson.', kind: '3D lab' },
+    { id: 'falling', title: 'Falling objects', description: 'A vacuum tube against air: does a heavier object fall faster?', kind: '3D lab' },
+    ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description, kind: '3D simulation' as const })),
   ]
   const groups = data ? [...new Set(data.branches.map((b) => b.group))] : []
   const s = data?.summary
+  const cur = reel.length ? reel[slot % reel.length] : null
+  const curLine = cur ? REEL.find((r) => r.name === cur.name)! : REEL[0]
 
   return (
-    <div className="home">
-      <header className="home-top">
-        <span className="brand">
+    <div className="home" ref={root}>
+      <header className={`home-top ${onDark ? 'on-dark' : ''}`}>
+        <a className="brand" href="#top" aria-label="RealSim">
           <span className="brand-mark" aria-hidden />
           <span className="brand-name">
             Real<b>Sim</b>
           </span>
-        </span>
+        </a>
         <nav>
-          <button type="button" onClick={() => onExplore()}>
-            <Grid size={16} /> Curriculum
-          </button>
+          <a href="#ask">Ask</a>
           <a href="#sims">Simulations</a>
+          <button type="button" onClick={() => onExplore()}>
+            <Grid size={15} /> <span className="wide-only">Curriculum</span>
+          </button>
           <button type="button" onClick={onVideo} aria-label="Real experiment">
-            <Video size={16} /> <span className="wide-only">Real experiment</span>
+            <Video size={15} /> <span className="wide-only">Real experiment</span>
           </button>
         </nav>
       </header>
 
-      <section className="home-hero">
-        <div className="hero-glow" aria-hidden>
-          <span className="orbit o1" />
-          <span className="orbit o2" />
-          <span className="orbit o3" />
-          <span className="planet" />
-          <span className="moon m1" />
-          <span className="moon m2" />
+      {/* the film */}
+      <section className="cine" ref={cine} id="top">
+        <div className="cine-sticky">
+          <div className="cine-paper-title" aria-hidden>
+            Real physics, <em>running live.</em>
+          </div>
+          <div className="cine-screen">
+            {cur ? <Figure3D key={cur.name} figure={cur.figure} cinematic paused={!heroVisible || covered} /> : <div className="cine-wait" />}
+            <div className="cine-flash" key={`flash-${slot}`} aria-hidden />
+            <div className="cine-shade" aria-hidden />
+            <div className="cine-caption" aria-live="polite">
+              <span className="cine-index">{String((slot % Math.max(1, reel.length)) + 1).padStart(2, '0')}</span>
+              <span>
+                <b>{curLine.title}</b> {curLine.line}
+              </span>
+            </div>
+            <div className="cine-progress" aria-hidden>
+              {(reel.length ? reel : REEL).map((r, i) => (
+                <span key={r.name} className={i === slot % Math.max(1, reel.length) ? 'on' : i < slot % Math.max(1, reel.length) ? 'done' : ''}>
+                  <i style={{ animationDuration: `${REEL_SECONDS}s` }} key={`${i}-${slot}`} />
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="cine-title">
+            <span className="eyebrow fade-in">A physics lab that runs in your browser</span>
+            <h1>
+              <span className="line">
+                <span className="w">Physics,</span>
+              </span>
+              <span className="line">
+                <em className="w">made visible.</em>
+              </span>
+            </h1>
+            <p className="fade-in">Ask any question. RealSim solves it with real equations, checks its own answer, and shows it happening in 3D.</p>
+            <div className="cine-cta fade-in">
+              <a className="btn-cine" href="#ask">
+                Ask a question
+              </a>
+              <a className="btn-cine ghost" href="#sims">
+                Explore the labs
+              </a>
+            </div>
+          </div>
+          <div className="letterbox top" aria-hidden />
+          <div className="letterbox bottom" aria-hidden />
+          <span className="scroll-cue" aria-hidden>
+            Scroll
+          </span>
         </div>
-        <span className="eyebrow">Physics you can see, solve and test</span>
-        <h1>
-          Ask any physics question.
+      </section>
+
+      {/* ask */}
+      <section className="home-ask" id="ask">
+        <h2 className="display reveal">
+          Ask it like you’d ask a teacher.
           <br />
-          <span>Watch the answer happen.</span>
-        </h1>
-        <p className="hero-sub">
-          RealSim reads your question, solves it with real physics equations, shows it as a simulation and teaches you the reasoning. The AI only reads and explains: every number is calculated and checked.
-        </p>
+          <em>Get the physics, not a guess.</em>
+        </h2>
         <form
-          className="hero-ask"
+          className="ask-bar reveal"
           onSubmit={(e) => {
             e.preventDefault()
             if (question.trim()) onAsk(question.trim())
           }}
         >
-          <Spark size={18} className="hero-ask-icon" />
-          <input
-            aria-label="Ask a physics question"
-            placeholder="e.g. Why doesn't a heavier object fall faster?"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
-          <button type="submit" className="btn-primary" disabled={!question.trim()}>
+          <Spark size={18} className="ask-icon" />
+          <input aria-label="Ask a physics question" placeholder="e.g. Why doesn’t a heavier object fall faster?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <button type="submit" className="btn-ink" disabled={!question.trim()}>
             Explore
           </button>
         </form>
-        {llmStatus && !llmStatus.startsWith('Checking') && <p className="hero-note">{llmStatus} Numerical problems still work without it.</p>}
-        <div className="hero-examples">
+        {llmStatus && !llmStatus.startsWith('Checking') && <p className="ask-note">{llmStatus} Numerical problems still work without it.</p>}
+        <div className="ask-examples stagger">
           {EXAMPLES.map((ex) => (
             <button key={ex} type="button" onClick={() => onAsk(ex)}>
               {ex}
@@ -145,49 +275,83 @@ export function Home({
         </div>
       </section>
 
+      {/* the labs */}
       <section className="home-section" id="sims">
-        <div className="section-head">
-          <h2>Simulations</h2>
-          <p>Change anything and watch what happens. Each one checks its own physics as it runs.</p>
+        <div className="section-head reveal">
+          <span className="kicker">The labs</span>
+          <h2 className="display">
+            Nine experiments. <em>Every one checks itself.</em>
+          </h2>
+          <p>Change anything and watch what happens. Each simulation tests its own physics as it runs, and shows you the result of every check.</p>
         </div>
-        <div className="sim-grid">
-          {sims.map((c) => (
-            <button key={c.id} type="button" className={`sim-card area-${slug(c.area)}`} onClick={() => onOpenSim(c.id)}>
-              <span className="sim-art" aria-hidden>
-                <SimArt id={c.id} />
+        <div className="sim-grid stagger">
+          {sims.map((c, i) => (
+            <button key={c.id} type="button" className={`sim-card ${i < 2 ? 'wide' : ''}`} onClick={() => onOpenSim(c.id)}>
+              <span className="sim-shot">
+                <img src={thumb(c.id)} alt="" decoding="async" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+                <span className="sim-kind">{c.kind}</span>
               </span>
               <span className="sim-meta">
-                <span className="sim-kind">{c.kind}</span>
                 <b>{c.title}</b>
                 <span className="sim-desc">{c.description}</span>
+                <span className="sim-open">Open the lab →</span>
               </span>
             </button>
           ))}
         </div>
       </section>
 
-      <section className="home-section">
-        <div className="section-head">
-          <h2>Subjects</h2>
-          <p>{s ? `${s.branches} branches of physics, from school to university. Pick one to learn, solve and practise.` : 'Loading the curriculum…'}</p>
+      {/* how */}
+      <section className="home-section how">
+        <div className="section-head reveal">
+          <span className="kicker">How it works</span>
+          <h2 className="display">
+            The AI reads and explains. <em>The physics is code.</em>
+          </h2>
         </div>
-        <div className="subject-grid">
-          {groups.map((g) => {
+        <ol className="steps stagger">
+          {STEPS.map((st) => (
+            <li key={st.n}>
+              <span className="step-n">{st.n}</span>
+              <b>{st.title}</b>
+              <p>{st.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* subjects */}
+      <section className="home-section">
+        <div className="section-head reveal">
+          <span className="kicker">The curriculum</span>
+          <h2 className="display">
+            {s ? (
+              <>
+                {s.branches} branches of physics, <em>school to university.</em>
+              </>
+            ) : (
+              'Loading the curriculum…'
+            )}
+          </h2>
+        </div>
+        <div className="subjects stagger">
+          {groups.map((g, i) => {
             const bs = data!.branches.filter((b) => b.group === g)
             const total = bs.reduce((k, b) => k + b.counts.total, 0)
             const ready = bs.reduce((k, b) => k + b.counts.solvable, 0)
             return (
-              <button key={g} type="button" className={`subject area-${slug(g)}`} onClick={() => onExplore(g)}>
-                <span className="subject-art" aria-hidden>
-                  {AREA_ART[g] ?? '•'}
-                </span>
-                <b>{g}</b>
+              <button key={g} type="button" className="subject" onClick={() => onExplore(g)}>
+                <span className="subject-n">{String(i + 1).padStart(2, '0')}</span>
+                <span className="subject-name">{g}</span>
                 <span className="subject-branches">{bs.map((b) => b.title).join(' · ')}</span>
-                <span className="subject-bar" aria-label={`${ready} of ${total} sections ready`}>
-                  <span style={{ width: `${total ? (100 * ready) / total : 0}%` }} />
+                <span className="subject-meter" aria-label={`${ready} of ${total} sections ready`}>
+                  <i style={{ width: `${total ? (100 * ready) / total : 0}%` }} />
                 </span>
                 <span className="subject-count">
-                  {ready} of {total} sections ready
+                  {ready}/{total}
+                </span>
+                <span className="subject-go" aria-hidden>
+                  →
                 </span>
               </button>
             )
@@ -195,136 +359,40 @@ export function Home({
         </div>
       </section>
 
+      {/* numbers */}
       {s && (
-        <section className="home-section home-honest">
-          <div>
-            <b>{s.formulas_verified}</b>
-            <span>equations, each checked for units and against worked answers</span>
-          </div>
-          <div>
-            <b>{s.counts.solvable}</b>
-            <span>of {s.sections} curriculum sections solvable today</span>
-          </div>
-          <div>
-            <b>{s.counts['fully integrated']}</b>
-            <span>sections with everything: explanation, solver, simulation, worked solutions and practice</span>
-          </div>
-          <div>
-            <b>0</b>
-            <span>numbers made up by the AI</span>
+        <section className="home-section numbers">
+          <div className="stagger">
+            <div>
+              <b>{s.formulas_verified}</b>
+              <span>equations, each checked for units and against worked answers</span>
+            </div>
+            <div>
+              <b>{s.counts.solvable}</b>
+              <span>of {s.sections} curriculum sections solvable today</span>
+            </div>
+            <div>
+              <b>{s.counts['fully integrated']}</b>
+              <span>sections with everything: explanation, solver, simulation, worked solutions and practice</span>
+            </div>
+            <div>
+              <b>0</b>
+              <span>numbers made up by the AI</span>
+            </div>
           </div>
         </section>
       )}
 
-      <footer className="home-foot">RealSim · physics is computed and checked by code; the AI only reads your question and explains.</footer>
+      <footer className="home-foot">
+        <span className="brand">
+          <span className="brand-mark" aria-hidden />
+          <span className="brand-name">
+            Real<b>Sim</b>
+          </span>
+        </span>
+        <span>Physics is computed and checked by code; the AI only reads your question and explains.</span>
+        <span className="credits">Studio lighting: Poly Haven (CC0).</span>
+      </footer>
     </div>
   )
-}
-
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, '-')
-
-/** A small animated picture for each simulation, in SVG. */
-function SimArt({ id }: { id: string }) {
-  switch (id) {
-    case 'incline':
-      return (
-        <svg viewBox="0 0 120 80">
-          <polygon points="10,70 110,70 10,20" className="a-solid" />
-          <g className="a-slide">
-            <rect x="22" y="14" width="14" height="14" rx="2" transform="rotate(26.6 29 21)" className="a-accent" />
-          </g>
-        </svg>
-      )
-    case 'falling':
-      return (
-        <svg viewBox="0 0 120 80">
-          <rect x="18" y="6" width="34" height="68" rx="6" className="a-glass" />
-          <circle cx="29" cy="20" r="5" className="a-fall a-accent" />
-          <circle cx="42" cy="20" r="5" className="a-fall a-warm" />
-          <circle cx="78" cy="20" r="5" className="a-fall a-accent" />
-          <circle cx="94" cy="20" r="5" className="a-fall-slow a-warm" />
-        </svg>
-      )
-    case 'engine:optics':
-      return (
-        <svg viewBox="0 0 120 80">
-          <line x1="4" y1="40" x2="116" y2="40" className="a-axis" />
-          <ellipse cx="60" cy="40" rx="5" ry="30" className="a-glass" />
-          <polyline points="10,22 60,22 104,58" className="a-ray" />
-          <polyline points="10,22 104,58" className="a-ray dim" />
-        </svg>
-      )
-    case 'engine:circuits':
-      return (
-        <svg viewBox="0 0 120 80">
-          <rect x="16" y="14" width="88" height="52" rx="3" className="a-wire" />
-          <rect x="48" y="9" width="24" height="10" className="a-solid" />
-          <line x1="16" y1="34" x2="16" y2="46" className="a-cell" />
-          <circle r="2.5" className="a-current">
-            <animateMotion dur="3s" repeatCount="indefinite" path="M16,66 L16,14 L104,14 L104,66 Z" />
-          </circle>
-          <circle r="2.5" className="a-current">
-            <animateMotion dur="3s" begin="-1.5s" repeatCount="indefinite" path="M16,66 L16,14 L104,14 L104,66 Z" />
-          </circle>
-        </svg>
-      )
-    case 'engine:fields':
-      return (
-        <svg viewBox="0 0 120 80">
-          {[-24, -12, 0, 12, 24].map((k) => (
-            <path key={k} d={`M38,40 C55,${40 + k * 1.8} 65,${40 + k * 1.8} 82,40`} className="a-field" />
-          ))}
-          <circle cx="38" cy="40" r="7" className="a-plus" />
-          <circle cx="82" cy="40" r="7" className="a-minus" />
-        </svg>
-      )
-    case 'engine:pendulum':
-      return (
-        <svg viewBox="0 0 120 80">
-          <line x1="40" y1="6" x2="80" y2="6" className="a-solid-line" />
-          <g className="a-swing">
-            <line x1="60" y1="6" x2="60" y2="58" className="a-wire" />
-            <circle cx="60" cy="62" r="7" className="a-accent" />
-          </g>
-        </svg>
-      )
-    case 'engine:waves':
-      return (
-        <svg viewBox="0 0 120 80">
-          <path d="M8,40 Q22,14 36,40 T64,40 T92,40 T112,40" className="a-wave" />
-          <path d="M8,40 Q22,66 36,40 T64,40 T92,40 T112,40" className="a-wave dim" />
-        </svg>
-      )
-    case 'engine:orbits':
-      return (
-        <svg viewBox="0 0 120 80">
-          <ellipse cx="60" cy="40" rx="44" ry="26" className="a-orbit" />
-          <circle cx="48" cy="40" r="9" className="a-planet" />
-          <circle r="3.5" className="a-accent">
-            <animateMotion dur="5s" repeatCount="indefinite" path="M104,40 A44,26 0 1,1 16,40 A44,26 0 1,1 104,40" />
-          </circle>
-        </svg>
-      )
-    case 'engine:gas':
-      return (
-        <svg viewBox="0 0 120 80">
-          <rect x="22" y="8" width="76" height="64" rx="4" className="a-glass" />
-          {[
-            [34, 20, '4s'],
-            [70, 30, '3.4s'],
-            [50, 56, '4.6s'],
-            [86, 58, '3.8s'],
-            [40, 44, '5s'],
-            [76, 16, '4.2s'],
-          ].map(([x, y, d], i) => (
-            <circle key={i} cx={x as number} cy={y as number} r="3.5" className="a-warm">
-              <animate attributeName="cx" values={`${x};${(x as number) > 60 ? 30 : 90};${x}`} dur={d as string} repeatCount="indefinite" />
-              <animate attributeName="cy" values={`${y};${(y as number) > 40 ? 16 : 64};${y}`} dur={`${parseFloat(d as string) * 0.7}s`} repeatCount="indefinite" />
-            </circle>
-          ))}
-        </svg>
-      )
-    default:
-      return <span>•</span>
-  }
 }

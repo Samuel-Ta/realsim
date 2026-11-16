@@ -6,7 +6,7 @@
   z-index: 45;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(120% 80% at 50% 0%, #0d1420 0%, var(--bg) 65%);
+  background: radial-gradient(120% 80% at 50% 0%, var(--bg) 0%, var(--bg) 65%);
   color: var(--text);
   animation: fade-in 0.3s var(--ease);
 }
@@ -44,7 +44,7 @@
 .elab .elab-nav button.on {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: rgba(81, 216, 255, 0.4);
+  border-color: rgba(43, 89, 255, 0.4);
 }
 .elab-main {
   flex: 1;
@@ -59,9 +59,9 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: rgba(7, 9, 13, 0.35);
+  background: rgba(12, 14, 20, 0.045);
   scrollbar-width: thin;
-  scrollbar-color: rgba(155, 185, 215, 0.2) transparent;
+  scrollbar-color: rgba(12, 14, 20, 0.15) transparent;
 }
 .elab-controls {
   border-right: 1px solid var(--border);
@@ -92,7 +92,7 @@
 }
 .elab .elab-choice button.on {
   color: var(--text);
-  border-color: rgba(81, 216, 255, 0.5);
+  border-color: rgba(43, 89, 255, 0.5);
   background: var(--accent-soft);
 }
 .elab-presets {
@@ -110,7 +110,7 @@
 }
 .elab .elab-presets button:hover {
   color: var(--text);
-  border-color: rgba(146, 119, 255, 0.5);
+  border-color: rgba(106, 76, 255, 0.5);
 }
 .elab .link {
   align-self: flex-start;
@@ -142,9 +142,9 @@
 .elab-figure {
   position: relative;
   border-radius: 18px;
-  background: radial-gradient(90% 90% at 50% 40%, #101a29 0%, #090d14 100%);
+  background: radial-gradient(90% 90% at 50% 40%, var(--surface) 0%, var(--bg-2) 100%);
   border: 1px solid var(--border);
-  box-shadow: inset 0 0 80px rgba(81, 216, 255, 0.04);
+  box-shadow: inset 0 0 80px rgba(43, 89, 255, 0.04);
   transition: opacity 0.2s;
 }
 .elab-figure.busy {
@@ -164,11 +164,11 @@
   border: 1px solid var(--border) !important;
 }
 .fig-grid line {
-  stroke: rgba(155, 185, 215, 0.07);
+  stroke: rgba(12, 14, 20, 0.053);
   stroke-width: 1;
 }
 .fig-axes line {
-  stroke: rgba(155, 185, 215, 0.25);
+  stroke: rgba(12, 14, 20, 0.188);
   stroke-width: 1;
 }
 .fig-axes text,
@@ -244,7 +244,7 @@
   font-size: 10px;
 }
 .fig-graph .g-axis {
-  stroke: rgba(155, 185, 215, 0.3);
+  stroke: rgba(12, 14, 20, 0.225);
 }
 .elab-values {
   display: grid;
@@ -254,7 +254,7 @@
 .elab-values > div {
   padding: 8px 10px;
   border-radius: 12px;
-  background: rgba(7, 9, 13, 0.45);
+  background: rgba(12, 14, 20, 0.045);
   border: 1px solid var(--border);
 }
 .elab-values dt {

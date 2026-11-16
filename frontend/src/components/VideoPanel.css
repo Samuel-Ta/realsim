@@ -93,7 +93,7 @@
   border: 2px solid var(--accent);
   border-radius: 50%;
   background-repeat: no-repeat;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 16px rgba(12, 14, 20, 0.112);
   z-index: 2;
 }
 .loupe::before,

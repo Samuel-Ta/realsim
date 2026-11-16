@@ -12,7 +12,7 @@
   background: var(--surface);
   border: 1px solid var(--accent);
   border-radius: 14px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 8px 28px rgba(12, 14, 20, 0.08);
 }
 .buddy-dock p {
   margin: 0;
@@ -114,16 +114,16 @@
 .t-ring {
   fill: none;
   stroke: #fff;
-  filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(0 0 4px rgba(12, 14, 20, 0.256));
 }
 .t-ghost {
   fill: none;
   stroke: var(--ghost);
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 0 2px rgba(12, 14, 20, 0.288));
 }
 .t-arrow line {
   stroke-linecap: round;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(0 0 2px rgba(12, 14, 20, 0.256));
 }
 .t-arrow text {
   font-weight: 700;
@@ -355,7 +355,7 @@
   opacity: 0.85;
 }
 .s-ball {
-  stroke: rgba(0, 0, 0, 0.45);
+  stroke: rgba(12, 14, 20, 0.144);
   stroke-width: 1.5;
 }
 .s-shine {

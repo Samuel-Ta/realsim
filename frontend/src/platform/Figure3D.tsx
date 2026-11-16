@@ -837,9 +837,36 @@ function CameraRig({ centre, size, view, fit }: { centre: THREE.Vector3; size: n
   return null
 }
 
+/** The showreel camera: a slow sway around the experiment and a gentle push in. Presentation only. */
+function CinemaCamera({ centre, size, view }: { centre: THREE.Vector3; size: number; view: [number, number, number] }) {
+  const camera = useThree((s) => s.camera)
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const v = useMemo(() => new THREE.Vector3(), [])
+  const canvas = useThree((s) => s.size)
+  // on wide screens the experiment sits to the right of the title (a framing shift, not a camera move)
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera
+    if (aspect > 1.25) cam.setViewOffset(canvas.width, canvas.height, -canvas.width * 0.17, 0, canvas.width, canvas.height)
+    else cam.clearViewOffset()
+    cam.updateProjectionMatrix()
+  }, [camera, aspect, canvas.width, canvas.height])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    const k = size * Math.min(2, Math.max(1, (1.55 / aspect) ** 0.65)) * (1.12 - 0.12 * Math.min(1, t / 9))
+    v.set(view[0], view[1], view[2]).applyAxisAngle(Y, Math.sin(t * 0.16) * 0.42 - 0.12)
+    camera.position.set(centre.x + v.x * k, centre.y + v.y * k, centre.z + v.z * k)
+    camera.lookAt(centre)
+  })
+  return null
+}
+
 const TIERS: QualityTier[] = ['low', 'medium', 'high']
 
-export function Figure3D({ figure, playing = true }: { figure: Figure; playing?: boolean }) {
+/**
+ * cinematic: the homepage showreel (no labels, no mouse control, a slow camera move);
+ * paused: stops rendering altogether (the showreel scrolled out of view).
+ */
+export function Figure3D({ figure, playing = true, cinematic = false, paused = false }: { figure: Figure; playing?: boolean; cinematic?: boolean; paused?: boolean }) {
   const engine = figure.engine
   const layout = useMemo(() => layoutFor(engine), [engine])
   // the scale is kept while the figure still fits (React's "adjust state while rendering" pattern)
@@ -872,7 +899,7 @@ export function Figure3D({ figure, playing = true }: { figure: Figure; playing?:
 
   return (
     <div className="stage3d fig3d" data-engine={engine}>
-      <Canvas shadows={q.softShadows ? 'variance' : true} dpr={q.dpr} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
+      <Canvas frameloop={paused ? 'never' : 'always'} shadows={q.softShadows ? 'variance' : true} dpr={q.dpr} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
         <LabelContext.Provider value={registry}>
           <PerformanceMonitor onDecline={() => setQuality((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
           <color attach="background" args={[env.fog]} />
@@ -906,15 +933,21 @@ export function Figure3D({ figure, playing = true }: { figure: Figure; playing?:
           })}
           {freeIds.length > 0 && <FreeDots ids={freeIds} ctx={ctx} />}
 
-          <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={size * 0.45} maxDistance={size * 4} maxPolarAngle={Math.PI * 0.495} target={centre} />
-          <CameraRig centre={centre} size={size} view={layout.view} fit={fit} />
+          {cinematic ? (
+            <CinemaCamera centre={centre} size={size} view={layout.view} />
+          ) : (
+            <>
+              <OrbitControls makeDefault enableDamping dampingFactor={0.08} minDistance={size * 0.45} maxDistance={size * 4} maxPolarAngle={Math.PI * 0.495} target={centre} />
+              <CameraRig centre={centre} size={size} view={layout.view} fit={fit} />
+            </>
+          )}
           <LabelProjector />
           <EffectComposer key={quality} multisampling={q.multisampling}>
             {fx}
           </EffectComposer>
         </LabelContext.Provider>
       </Canvas>
-      <LabelLayer registry={registry} />
+      {!cinematic && <LabelLayer registry={registry} />}
     </div>
   )
 }

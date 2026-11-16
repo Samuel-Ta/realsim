@@ -58,7 +58,7 @@ export default function App() {
         onExplore={(section) => setExplore({ section: section ?? null, group: null })}
       />
 
-      {view === 'home' && <Home llmStatus={llmStatus} onAsk={ask} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={open} onVideo={() => setVideo(true)} />}
+      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={ask} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={open} onVideo={() => setVideo(true)} />}
 
       {explore && <Explorer initialSection={explore.section} initialGroup={explore.group} onClose={() => setExplore(null)} onAsk={ask} onOpenFamily={open} />}
 

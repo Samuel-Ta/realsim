@@ -1,36 +1,45 @@
 :root {
-  /* RealSim palette: deep space blacks, glass panels, one cyan accent and a violet secondary */
-  --bg: #07090d;
-  --bg-2: #0c1018;
-  --surface: #111823;
-  --surface-2: #162030;
-  --glass: rgba(14, 20, 30, 0.72);
-  --glass-strong: rgba(12, 17, 26, 0.9);
-  --border: rgba(155, 185, 215, 0.12);
-  --border-strong: rgba(155, 185, 215, 0.22);
-  --text: #f4f7fb;
-  --muted: #9ba9ba;
-  --faint: #66748a;
-  --accent: #51d8ff;
-  --accent-ink: #04141c;
-  --accent-soft: rgba(81, 216, 255, 0.12);
-  --violet: #9277ff;
-  --violet-soft: rgba(146, 119, 255, 0.14);
-  --amber: #ffb547;
+  /* RealSim palette: warm paper white and ink, one electric-cobalt accent. The 3D stages stay dark,
+     framed like cinema screens. To change the accent, change --accent, --accent-2 and --accent-soft. */
+  --bg: #f6f5f1;
+  --bg-2: #efede7;
+  --surface: #ffffff;
+  --surface-2: #f2f1ec;
+  --glass: rgba(255, 255, 255, 0.8);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --border: rgba(12, 14, 20, 0.09);
+  --border-strong: rgba(12, 14, 20, 0.17);
+  --text: #0b0d12;
+  --muted: #565c68;
+  --faint: #8a909b;
+  --accent: #2b59ff;
+  --accent-2: #1d44e0;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(43, 89, 255, 0.09);
+  --violet: #6a4cff;
+  --violet-soft: rgba(106, 76, 255, 0.1);
+  --amber: #c27a00;
   --ball: #ffbe4d;
   --table: #556172;
-  --grid: #18202c;
-  --warn-bg: rgba(255, 181, 71, 0.1);
-  --warn-text: #f3d58c;
-  --error: #ff7b6b;
-  --ok-bg: rgba(97, 220, 150, 0.1);
-  --ok-text: #8ddaa8;
-  --measured: #ff8a3d;
+  --grid: #e6e4de;
+  --warn-bg: rgba(214, 140, 0, 0.1);
+  --warn-text: #8a5800;
+  --error: #d6392a;
+  --ok-bg: rgba(22, 163, 74, 0.1);
+  --ok-text: #137a3a;
+  --measured: #e8641c;
+  --ink: #0b0d12;
+  --stage: #06080d; /* the dark 3D screens */
+  --shadow-1: 0 1px 2px rgba(12, 14, 20, 0.05), 0 4px 14px rgba(12, 14, 20, 0.06);
+  --shadow-2: 0 2px 6px rgba(12, 14, 20, 0.06), 0 22px 60px rgba(12, 14, 20, 0.14);
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --radius: 16px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
-  color-scheme: dark;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  font-family: var(--font-ui);
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
