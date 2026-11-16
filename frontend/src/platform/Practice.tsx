@@ -169,11 +169,13 @@ export function Practice({ topic, quiz = false, count = 5 }: { topic: string; qu
   const [marks, setMarks] = useState<(Mark | null)[]>([])
   const [error, setError] = useState<string | null>(null)
   const [round, setRound] = useState(0)
+  const [empty, setEmpty] = useState(false)
 
   const load = useCallback(
     () =>
       generatePractice(topic, quiz ? count : 1)
         .then((r) => {
+          setEmpty(r.questions.length === 0)
           setQuestions(r.questions)
           setMarks(r.questions.map(() => null))
           setIndex(0)
@@ -187,7 +189,8 @@ export function Practice({ topic, quiz = false, count = 5 }: { topic: string; qu
     void load()
   }, [load])
 
-  if (error) return <p className="muted">{error.includes('no practice') ? 'No practice questions for this topic yet: it has no validated equations to build them from.' : error}</p>
+  if (error) return <p className="error">{error}</p>
+  if (empty) return <p className="muted">No practice questions for this topic yet: it has no validated equations to build them from.</p>
   if (!questions.length) return <p className="muted">Preparing a question…</p>
   const answered = marks.filter((m) => m !== null).length
   const score = marks.filter((m) => m?.correct).length

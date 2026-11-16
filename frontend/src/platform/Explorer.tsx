@@ -405,7 +405,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
             {tab === 'simulation' &&
               (sec.families.length ? (
                 <div>
-                  <p>This section has an interactive 3D simulation.</p>
+                  <p>This section has an interactive simulation.</p>
                   {sec.families.map((f) => (
                     <button key={f} type="button" className="btn-primary" onClick={() => onOpenFamily(f)}>
                       Open the {f === 'video' ? 'video comparison' : f.startsWith('engine:') ? `${f.slice(7)} simulation` : `${f} lab (3D)`}

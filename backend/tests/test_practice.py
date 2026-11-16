@@ -105,7 +105,7 @@ def test_practice_api():
     assert len(body["questions"]) == 3 and q["givens"] and q["prompt"]
     wrong = client.post("/api/practice/check", json={"formula": q["formula"], "target": q["target"], "givens": q["givens"], "value": 1e30, "unit": q["answer_unit"] if q["answer_unit"] != "1" else ""}).json()
     assert wrong["correct"] is False and "solution" not in wrong
-    assert client.post("/api/practice/generate", json={"topic": "nope"}).status_code == 404
+    assert client.post("/api/practice/generate", json={"topic": "quantum.advanced_quantum"}).json()["questions"] == []
     assert client.post("/api/practice/check", json={"formula": "nope", "target": "x", "givens": [], "value": 1}).status_code == 422
     # a section's practice capability follows from its formulas
     sections = {x["id"]: x for b in client.get("/api/curriculum").json()["branches"] for c in b["chapters"] for x in c["sections"]}
