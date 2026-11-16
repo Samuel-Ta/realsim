@@ -1690,3 +1690,15 @@ kbd {
 .ws-stage {
   background: var(--stage);
 }
+
+/* Luna's avatar in the tutor panel (a render of the 3D model) */
+.tutor-avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: -4px 0;
+  border-radius: 50%;
+  background: #f1efe9 url('/luna-avatar.png') center 28% / 150% no-repeat;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px var(--border), 0 3px 10px rgba(12, 14, 20, 0.12);
+}

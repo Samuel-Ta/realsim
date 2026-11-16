@@ -9,6 +9,7 @@ import { Segmented, Tex } from '../components/ui/controls'
 import { fmtNum } from '../components/ui/format'
 import { Close, Spark } from '../components/ui/icons'
 import type { BranchSummary, Capability, Counts, CurriculumResponse, FormulaSolution, SectionDetail, SectionSummary, Status } from './types'
+import { TUTOR } from '../tutor'
 import './Explorer.css'
 
 const STATUS_ORDER: Status[] = ['fully integrated', 'validated', 'tested', 'implemented', 'in development', 'planned']
@@ -336,7 +337,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
                     </div>
                   </>
                 ) : (
-                  <p className="muted">No written explanation for this section yet. Ask Buddy on the Ask tab in the meantime.</p>
+                  <p className="muted">No written explanation for this section yet. Ask {TUTOR.name} on the Ask tab in the meantime.</p>
                 )}
                 <span className="eyebrow">Key ideas in this section</span>
                 <ul className="concepts">
@@ -441,7 +442,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
                 <p className="small muted">Ask a question or paste a problem about {sec.title.toLowerCase()}. It opens in the lab.</p>
                 <textarea rows={3} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`e.g. a problem about ${sec.concepts[0] ?? sec.title}`} />
                 <button type="submit" className="btn-primary" disabled={!question.trim()}>
-                  <Spark size={14} /> Ask Buddy
+                  <Spark size={14} /> Ask {TUTOR.name}
                 </button>
               </form>
             )}

@@ -722,6 +722,61 @@
   color: var(--faint);
 }
 
+/* meet the tutor */
+.meet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+}
+.meet-art {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 32px;
+  background:
+    radial-gradient(60% 55% at 50% 45%, rgba(43, 89, 255, 0.16) 0%, transparent 70%),
+    radial-gradient(90% 90% at 50% 50%, #ffffff 0%, var(--bg-2) 100%);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.luna-portrait {
+  position: absolute;
+  inset: 0;
+}
+.meet-copy .display {
+  max-width: 14ch;
+}
+.meet-copy > p {
+  margin: 20px 0 0;
+  max-width: 52ch;
+  font-size: 1.05rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.meet-points {
+  margin: 22px 0 28px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.meet-points li {
+  position: relative;
+  padding-left: 26px;
+  line-height: 1.55;
+}
+.meet-points li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+}
+
 /* --- phones and tablets */
 @media (max-width: 1000px) {
   .sim-grid {
@@ -749,6 +804,9 @@
   }
   .cine-title {
     bottom: 120px;
+  }
+  .scroll-cue {
+    display: none;
   }
   .cine-caption {
     left: 16px;
@@ -781,6 +839,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .meet {
     grid-template-columns: minmax(0, 1fr);
   }
   .home .subject {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { TUTOR } from '../tutor'
 import { buddyAsk, buddyTour, frameUrl, prepareFrames } from '../api'
 import { withSigma } from '../format'
 import type { BuddyAnswer, BuddyStep, CompareRequest, CompareResponse, QA, SimulateResponse, Trial } from '../types'
@@ -294,7 +295,7 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
 
   return (
     <>
-      <div className="buddy-dock" role="region" aria-label="RealSim Buddy">
+      <div className="buddy-dock" role="region" aria-label={`RealSim tutor ${TUTOR.name}`}>
         <button type="button" className="primary" onClick={walk} disabled={!comparison || thinking}>
           ▶ Walk me through it
         </button>
@@ -320,8 +321,8 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
             </button>
           )}
           <input
-            aria-label="Ask Buddy a question"
-            placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local model can take a minute)' : 'Ask Buddy: why did it land there?'}
+            aria-label={`Ask ${TUTOR.name} a question`}
+            placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local model can take a minute)' : `Ask ${TUTOR.name}: why did it land there?`}
             value={question}
             maxLength={500}
             disabled={thinking}
@@ -336,9 +337,9 @@ export default function Buddy({ trials, request, comparison, sim, llmStatus }: P
       </div>
 
       {open && (
-        <div className="theatre" role="dialog" aria-label="Buddy's explanation">
+        <div className="theatre" role="dialog" aria-label={`${TUTOR.name}'s explanation`}>
           <div className="theatre-bar">
-            <strong>RealSim Buddy</strong>
+            <strong>{TUTOR.name}</strong>
             <span className="small">
               {source?.source === 'ai' ? 'Written by AI, checked by RealSim' : 'Written by RealSim, from your measurement'} · Trial {trial.n}
             </span>

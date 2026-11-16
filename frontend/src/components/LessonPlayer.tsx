@@ -4,6 +4,7 @@
 // Actions can only reveal, focus, play, freeze or narrate; numbers come from the scene graph.
 
 import { useEffect, useImperativeHandle, useRef, useState, type Dispatch, type PointerEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
+import { TUTOR } from '../tutor'
 import { askLesson } from '../api'
 import type { QA } from '../types'
 import type { Prediction, SceneGraph, Step } from '../scene/SceneGraph'
@@ -410,7 +411,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
         }}
       >
         <input
-          aria-label="Ask Buddy about this problem"
+          aria-label={`Ask ${TUTOR.name} about this problem`}
           placeholder={listening ? 'Listening…' : thinking ? 'Thinking… (the local AI can take ~20 s)' : 'Ask about this experiment…'}
           value={question}
           maxLength={500}

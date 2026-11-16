@@ -8,7 +8,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useEffect, useRef, useState } from 'react'
 import { getCurriculum, getEngines, runEngine } from '../api'
 import { Grid, Spark, Video } from '../components/ui/icons'
+import { TUTOR } from '../tutor'
 import { Figure3D } from './Figure3D'
+import { LunaPortrait } from './LunaPortrait'
 import type { EngineInfo, Figure } from './figure'
 import type { CurriculumResponse } from './types'
 import './Home.css'
@@ -45,7 +47,7 @@ const EXAMPLES = [
 const STEPS = [
   { n: '01', title: 'Read', text: 'Type a question in your own words. RealSim finds the physics in it and every number you gave, with its unit.' },
   { n: '02', title: 'Solve', text: 'Validated equations and simulation engines compute the answer, then check it themselves: units, conservation laws, known results.' },
-  { n: '03', title: 'See', text: 'A 3D lab shows it happening. Buddy, the tutor, explains why, using only the numbers the physics produced.' },
+  { n: '03', title: 'See', text: `A 3D lab shows it happening. ${TUTOR.name}, the tutor, explains why, using only the numbers the physics produced.` },
 ]
 
 const thumb = (id: string) => `/thumbs/${id.replace('engine:', '')}.jpg`
@@ -318,6 +320,28 @@ export function Home({
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* the tutor */}
+      <section className="home-section meet">
+        <div className="meet-art reveal">
+          <LunaPortrait paused={covered} />
+        </div>
+        <div className="meet-copy reveal">
+          <span className="kicker">Your tutor</span>
+          <h2 className="display">
+            Meet {TUTOR.name}. <em>She explains, the physics decides.</em>
+          </h2>
+          <p>{TUTOR.intro}</p>
+          <ul className="meet-points">
+            <li>Walks you through each lab step by step, and points at the force or the moment she’s talking about.</li>
+            <li>Answers your questions out loud, in plain words, using only the numbers the engine computed.</li>
+            <li>Asks you to predict first, then shows you what really happens.</li>
+          </ul>
+          <button type="button" className="btn-ink" onClick={() => onOpenSim('incline')}>
+            Take a lesson with {TUTOR.name}
+          </button>
+        </div>
       </section>
 
       {/* subjects */}

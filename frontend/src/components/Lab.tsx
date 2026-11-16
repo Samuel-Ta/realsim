@@ -18,6 +18,7 @@ import type { FormulaAnswer } from '../platform/types'
 import { Dock, type SheetTab } from './workspace/Dock'
 import { ExperimentPanel } from './workspace/ExperimentPanel'
 import { InfoSheet } from './workspace/InfoSheet'
+import { TUTOR } from '../tutor'
 import './Lab.css'
 import './Workspace.css'
 
@@ -445,8 +446,8 @@ export default function Lab({
 
           <FloatPanel
             side="left"
-            title="Buddy"
-            icon={<span className="buddy-dot" aria-hidden />}
+            title={TUTOR.name}
+            icon={<span className="tutor-avatar" aria-hidden />}
             open={tutorOpen}
             onToggle={() => openTutor(!tutorOpen)}
             className="tutor-panel"
@@ -497,7 +498,7 @@ export default function Lab({
 
           {!driving && (
             <button type="button" className="give-camera" onClick={() => setDriving(true)}>
-              <Camera size={16} /> Let Buddy move the camera
+              <Camera size={16} /> Let {TUTOR.name} move the camera
             </button>
           )}
 
@@ -518,7 +519,7 @@ export default function Lab({
 
           <div className="mobile-toggles">
             <button type="button" className={tutorOpen ? 'on' : undefined} aria-pressed={tutorOpen} onClick={() => openTutor(!tutorOpen)}>
-              Buddy
+              {TUTOR.name}
             </button>
             <button type="button" className={expShown ? 'on' : undefined} aria-pressed={expShown} onClick={() => openExp(!expShown)}>
               Experiment
