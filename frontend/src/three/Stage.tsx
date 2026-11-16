@@ -21,6 +21,7 @@ import { ForceRibbon } from './forces'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector } from './labels'
 import { AccelerationWake, ContactActivity, DissipationParticles, EventGhosts, VelocityTrail } from './motion'
 import { Body, Tube, Wedge } from './objects'
+import { antialias, occlusion } from './postfx'
 import { createPoses, type CameraCommand, type Poses, type ViewState } from './view'
 import { CAMERA, CAMERA_CUES, ENVIRONMENTS, MODES, MOTION, POST, QUALITY, type QualityTier, type VisualMode } from './visualConfig'
 
@@ -180,12 +181,13 @@ function Effects({ quality, size, dof, focus, chroma }: { quality: QualityTier; 
     const k = u >= 0 && u <= 1 ? Math.sin(Math.PI * u) : 0
     offset.set(POST.chromatic.offset * k, POST.chromatic.offset * k * 0.6)
   })
-  const fx: ReactElement[] = []
+  const fx: ReactElement[] = [...occlusion(q, size)]
   if (dof && q.depthOfField) fx.push(<DepthOfField key="dof" target={focus} worldFocusRange={size * 0.9} bokehScale={POST.dof.bokehScale} />)
   if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom} />)
   if (q.chromaticAberration) fx.push(<ChromaticAberration key="ca" offset={offset} blendFunction={BlendFunction.NORMAL} radialModulation={false} modulationOffset={0} />)
   fx.push(<Vignette key="vig" offset={POST.vignette.offset} darkness={POST.vignette.darkness} />)
   fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
+  fx.push(...antialias(q))
   // rebuilt from scratch when the setup changes: effects mustn't be reconfigured mid-flight
   return (
     <EffectComposer key={`${quality}-${dof}`} multisampling={q.multisampling}>

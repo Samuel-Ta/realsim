@@ -4,7 +4,7 @@
 // clamps, board, glass cell, stars) are presentation only, and no number is drawn that the engine
 // didn't send.
 
-import { ContactShadows, Line, OrbitControls, PerformanceMonitor, Stars } from '@react-three/drei'
+import { ContactShadows, Line, MeshTransmissionMaterial, OrbitControls, PerformanceMonitor, Stars, Trail } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
@@ -14,6 +14,7 @@ import type { Line2, LineSegments2 } from 'three-stdlib'
 import { EnergyStreams, LightingRig, Platform, ReferenceRings, SkyDome } from '../three/environment'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector, useLabel } from '../three/labels'
 import { PhysicalMaterial } from '../three/materials'
+import { antialias, occlusion } from '../three/postfx'
 import { ENVIRONMENTS, POST, QUALITY, type EnvironmentId, type QualitySettings, type QualityTier } from '../three/visualConfig'
 import { animDuration, colourCode, frameAt, FrameStore, ROLE_COLOR } from './figureAnim'
 import type { CirclePrim, ComponentPrim, Figure, LinePrim, P2, PolygonPrim, TextPrim } from './figure'
@@ -368,9 +369,17 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
       </>
     )
   }
+  const trail = animated && ((ctx.engine === 'orbits' && p.role === 'particle') || (ctx.engine === 'pendulum' && p.role === 'body')) && ctx.q.trails !== 'simplified'
+  const tc = ctx.engine === 'orbits' ? '#7fe8ff' : '#9fd6ff'
   return (
     <group ref={ref} position={pos}>
-      {body}
+      {trail ? (
+        <Trail width={size * (ctx.engine === 'orbits' ? 0.12 : 0.08)} length={ctx.engine === 'orbits' ? 10 : 5} decay={1} attenuation={(w) => w * w} color={glow(tc, 2.2)}>
+          {body}
+        </Trail>
+      ) : (
+        body
+      )}
     </group>
   )
 }
@@ -443,8 +452,10 @@ function OpticalElement({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ct
       <mesh geometry={geo} position={centre} rotation-z={mirror ? Math.PI / 2 : -Math.PI / 2} castShadow>
         {mirror ? (
           <meshStandardMaterial color="#e6edf5" metalness={1} roughness={0.07} side={THREE.DoubleSide} />
+        ) : full ? (
+          <MeshTransmissionMaterial samples={6} resolution={512} transmission={1} thickness={R * 0.35} roughness={0.02} ior={1.5} chromaticAberration={0} anisotropicBlur={0.05} distortion={0} clearcoat={1} color="#eaf8ff" envMapIntensity={1.2} />
         ) : (
-          <meshPhysicalMaterial color="#d6f3ff" roughness={0.03} metalness={0} transmission={full ? 1 : 0} thickness={R * 0.3} ior={1.5} clearcoat={1} transparent opacity={full ? 1 : 0.38} envMapIntensity={1.2} />
+          <meshPhysicalMaterial color="#d6f3ff" roughness={0.03} metalness={0} clearcoat={1} transparent opacity={0.38} envMapIntensity={1.2} />
         )}
       </mesh>
       <mesh position={centre} rotation-y={Math.PI / 2}>
@@ -556,7 +567,11 @@ function GlassCell({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
   return (
     <group position={centre}>
       <mesh geometry={geo}>
-        <meshPhysicalMaterial color="#cfe8ff" roughness={0.06} transmission={full ? 0.96 : 0} thickness={0.05} ior={1.45} transparent opacity={full ? 0.55 : 0.12} depthWrite={false} side={THREE.DoubleSide} />
+        {full ? (
+          <MeshTransmissionMaterial samples={4} resolution={512} transmission={1} thickness={0.04} roughness={0.08} ior={1.45} chromaticAberration={0} distortion={0} color="#e4f1ff" />
+        ) : (
+          <meshPhysicalMaterial color="#cfe8ff" roughness={0.06} transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
+        )}
       </mesh>
       <lineSegments geometry={edges}>
         <lineBasicMaterial color={glow('#b58aff', 2)} toneMapped={false} />
@@ -849,10 +864,11 @@ export function Figure3D({ figure, playing = true }: { figure: Figure; playing?:
   const ctx: Ctx = { engine, layout, m, size, q, envId: layout.env, frame, animated, texts }
   const floor = new THREE.Vector3(centre.x, 0, centre.z)
 
-  const fx: ReactElement[] = []
+  const fx: ReactElement[] = [...occlusion(q, size)]
   if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom * 1.25} />)
   fx.push(<Vignette key="vig" offset={POST.vignette.offset} darkness={POST.vignette.darkness} />)
   fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
+  fx.push(...antialias(q))
 
   return (
     <div className="stage3d fig3d" data-engine={engine}>

@@ -4,7 +4,7 @@
 
 import { Environment as DreiEnvironment, Lightformer } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { EnvironmentSpec } from './config/environments'
 import type { QualitySettings } from './config/rendering'
@@ -260,7 +260,20 @@ export function LightingRig({ env, size, centre, quality, envIntensity }: { env:
       <KeyLight position={[centre.x - 0.8 * s, centre.y + 1.5 * s, centre.z + 1.1 * s]} target={centre} mapSize={quality.shadowMapSize} intensity={env.keyLight} color={warm} />
       <directionalLight position={[centre.x + 1.2 * s, centre.y + 0.4 * s, centre.z + 0.8 * s]} intensity={env.fill} color={env.warm ? '#ffe9d2' : '#dfe8ff'} />
       <directionalLight position={[centre.x, centre.y + 0.6 * s, centre.z - 1.4 * s]} intensity={env.rim.intensity} color={env.rim.color} />
-      <DreiEnvironment resolution={256} frames={1} environmentIntensity={env.envIntensity * envIntensity}>
+      {/* a real studio photograph (CC0) as the reflection backdrop, with the rig's own light panels on top */}
+      <Suspense fallback={null}>
+        <StudioEnvironment env={env} warm={warm} intensity={env.envIntensity * envIntensity * (quality.hdri ? 0.42 : 1)} hdri={quality.hdri} />
+      </Suspense>
+    </>
+  )
+}
+
+export const STUDIO_HDRI = '/hdri/studio_small_09_1k.hdr'
+
+function StudioEnvironment({ env, warm, intensity, hdri }: { env: EnvironmentSpec; warm: string; intensity: number; hdri: boolean }) {
+  return (
+    <>
+      <DreiEnvironment resolution={256} frames={1} environmentIntensity={intensity} files={hdri ? STUDIO_HDRI : undefined}>
         <Lightformer form="rect" intensity={1.1} position={[0, 5, -2]} scale={[10, 2, 1]} color={warm} />
         <Lightformer form="rect" intensity={0.6} position={[-5, 2, 1]} rotation-y={Math.PI / 2} scale={[8, 1.5, 1]} />
         <Lightformer form="rect" intensity={0.4} position={[5, 1, 2]} rotation-y={-Math.PI / 2} scale={[8, 1, 1]} color={env.rim.color} />

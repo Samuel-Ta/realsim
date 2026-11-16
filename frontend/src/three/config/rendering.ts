@@ -17,20 +17,26 @@ export interface QualitySettings {
   trails: 'full' | 'reduced' | 'simplified'
   contact: 'full' | 'simplified' | 'static'
   multisampling: number
+  ao: 'full' | 'half' | 'off' // ambient occlusion (N8AO): contact darkening where parts meet
+  smaa: boolean // post-process anti-aliasing when hardware multisampling is off
+  hdri: boolean // image-based lighting from a real studio photograph (Poly Haven, CC0)
 }
 
 export const QUALITY: Record<QualityTier, QualitySettings> = {
   high: {
     dpr: [1, 2], shadowMapSize: 2048, softShadows: true, bloom: 0.62, segments: 48, materials: 'full', reflections: true,
-    depthOfField: true, chromaticAberration: true, particles: 'full', trails: 'full', contact: 'full', multisampling: 4,
+    depthOfField: true, chromaticAberration: true, particles: 'full', trails: 'full', contact: 'full', multisampling: 0, // hardware MSAA doesn't combine with ambient occlusion: SMAA instead
+    ao: 'full', smaa: true, hdri: true,
   },
   medium: {
     dpr: [1, 1.5], shadowMapSize: 1024, softShadows: false, bloom: 0.55, segments: 32, materials: 'standard', reflections: true,
     depthOfField: false, chromaticAberration: false, particles: 'reduced', trails: 'reduced', contact: 'simplified', multisampling: 0,
+    ao: 'half', smaa: true, hdri: true,
   },
   low: {
     dpr: [1, 1], shadowMapSize: 512, softShadows: false, bloom: 0, segments: 20, materials: 'simplified', reflections: false,
     depthOfField: false, chromaticAberration: false, particles: 'minimal', trails: 'simplified', contact: 'static', multisampling: 0,
+    ao: 'off', smaa: true, hdri: false,
   },
 }
 
