@@ -19,7 +19,7 @@ import type {
   VideoInfo,
 } from './types'
 import type { FamilyInfo, ProblemResponse, SolveResponse } from './scene/SceneGraph'
-import type { CurriculumResponse, FormulaSolution, QuantityInfo, SectionDetail } from './platform/types'
+import type { CurriculumResponse, FormulaSolution, PracticeQuestion, PracticeResult, QuantityInfo, SectionDetail } from './platform/types'
 import type { EngineInfo, Figure } from './platform/figure'
 
 export class ApiError extends Error {
@@ -150,3 +150,9 @@ export const getEngines = () => request<EngineInfo[]>('/api/engines')
 
 export const runEngine = (name: string, params: Record<string, number | string>, signal?: AbortSignal) =>
   request<Figure>(`/api/engines/${encodeURIComponent(name)}/run`, { method: 'POST', body: JSON.stringify(params), signal })
+
+export const generatePractice = (topic: string, count: number, seed?: number) =>
+  request<{ topic: string; questions: PracticeQuestion[] }>('/api/practice/generate', { method: 'POST', body: JSON.stringify({ topic, count, seed }) })
+
+export const checkPractice = (answer: { formula: string; target: string; givens: { symbol: string; value: number; unit: string }[]; value: number; unit: string; reveal: boolean; answer_unit: string }) =>
+  request<PracticeResult>('/api/practice/check', { method: 'POST', body: JSON.stringify(answer) })

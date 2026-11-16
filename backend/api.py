@@ -776,6 +776,7 @@ class PracticeAnswer(BaseModel):
     value: float
     unit: str = PydField(default="", max_length=40)
     reveal: bool = False  # include the worked solution even if the answer is wrong
+    answer_unit: str = PydField(default="", max_length=40)  # the unit the question asked for, to show the answer in
 
 
 @app.post("/api/practice/check")
@@ -785,7 +786,7 @@ def practice_check(req: PracticeAnswer) -> dict:
     from practice.generator import mark
 
     try:
-        return mark(req.formula, req.target, req.givens, req.value, req.unit, req.reveal)
+        return mark(req.formula, req.target, req.givens, req.value, req.unit, req.reveal, req.answer_unit)
     except (FormulaError, KeyError, ValueError, TypeError) as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
 

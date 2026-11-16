@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getCurriculum, getEngines, getSection, solveFormulas } from '../api'
 import type { EngineInfo } from './figure'
+import { Practice } from './Practice'
 import { Segmented, Tex } from '../components/ui/controls'
 import { fmtNum } from '../components/ui/format'
 import { Close, Spark } from '../components/ui/icons'
@@ -65,6 +66,7 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
   const [branchId, setBranchId] = useState<string | null>(initialSection ? initialSection.split('.')[0] : null)
   const [sectionId, setSectionId] = useState<string | null>(initialSection ?? null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
+  const [quiz, setQuiz] = useState<{ id: string; title: string } | null>(null)
 
   useEffect(() => {
     getCurriculum()
@@ -91,7 +93,7 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
   const branch = data?.branches.find((b) => b.id === branchId) ?? null
 
   return (
-    <div className={`explorer ${sectionId ? 'has-panel' : ''}`} role="dialog" aria-label="Physics curriculum">
+    <div className={`explorer ${sectionId || quiz ? 'has-panel' : ''}`} role="dialog" aria-label="Physics curriculum">
       <header className="ex-top">
         <button type="button" className="ex-home" onClick={() => (setBranchId(null), setSectionId(null))}>
           <span className="brand-mark" aria-hidden />
@@ -198,6 +200,11 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
               <section key={c.id} className="ex-chapter">
                 <h2>
                   {c.title} <span className="muted small">{c.counts.solvable}/{c.counts.total} solvable</span>
+                  {c.sections.some((x) => x.capabilities.practice !== 'planned') && (
+                    <button type="button" className="quiz-btn" onClick={() => (setSectionId(null), setQuiz({ id: c.id, title: c.title }))}>
+                      Chapter quiz
+                    </button>
+                  )}
                 </h2>
                 <ul className="ex-sections">
                   {secs.map((s) => (
@@ -218,6 +225,22 @@ export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onC
       )}
 
       {sectionId && <SectionPanel id={sectionId} onClose={() => setSectionId(null)} onAsk={onAsk} onOpenFamily={onOpenFamily} />}
+      {quiz && !sectionId && (
+        <aside className="ex-panel" aria-label="Chapter quiz">
+          <header>
+            <div>
+              <span className="eyebrow">Chapter quiz · 5 questions · one attempt each</span>
+              <h2>{quiz.title}</h2>
+            </div>
+            <button type="button" className="icon-btn" aria-label="Close the quiz" onClick={() => setQuiz(null)}>
+              <Close />
+            </button>
+          </header>
+          <div className="ex-panel-body">
+            <Practice key={quiz.id} topic={quiz.id} quiz count={5} />
+          </div>
+        </aside>
+      )}
     </div>
   )
 }
@@ -395,12 +418,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
                 </button>
               </form>
             )}
-            {tab === 'practice' && (
-              <div>
-                <Badge status={sec.capabilities.practice} />
-                <p className="muted small">Practice questions with feedback aren't written yet for any section. Until they are, the Solve tab and the known-answer tests above are the way to practise.</p>
-              </div>
-            )}
+            {tab === 'practice' && <Practice key={sec.id} topic={sec.id} />}
           </div>
         </>
       )}

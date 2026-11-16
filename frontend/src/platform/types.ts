@@ -129,3 +129,27 @@ export interface FormulaAnswer {
   solution: FormulaSolution
   quantities: QuantityInfo[]
 }
+
+export interface PracticeQuestion {
+  formula: string
+  section: string
+  title: string
+  target: string
+  target_name: string
+  target_tex: string
+  answer_unit: string
+  givens: { symbol: string; quantity: string; name: string; tex: string; value: number; unit: string }[]
+  prompt: string
+  notes: string[]
+  constants: { symbol: string; tex: string; name: string; value: number; unit: string }[]
+  hint_tex: string
+}
+
+export interface PracticeResult {
+  correct: boolean
+  verdict: string
+  message: string
+  hint: string
+  solution?: FormulaSolution
+  answer?: { value: number; unit: string } // in the unit the question asked for
+}

@@ -85,6 +85,10 @@ def test_either_root_is_accepted_and_the_solution_comes_on_request():
     assert mark("suvat_s", "t", givens, 0.9907, "s")["correct"] and mark("suvat_s", "t", givens, 3.0868, "s")["correct"]
     shown = mark("suvat_s", "t", givens, 99, "s", reveal=True)
     assert not shown["correct"] and shown["solution"]["steps"] and shown["solution"]["value"] == pytest.approx(0.9907, rel=1e-3)
+    # the answer comes back in the unit the question asked for
+    work = [{"symbol": "F", "value": 40, "unit": "N"}, {"symbol": "d", "value": 6, "unit": "m"}, {"symbol": "W", "value": 120, "unit": "J"}]
+    angle = mark("work", "theta", work, 60, "deg", answer_unit="deg")
+    assert angle["correct"] and angle["answer"]["unit"] == "deg" and angle["answer"]["value"] == pytest.approx(60)
 
 
 def test_a_chapter_quiz_spreads_over_its_formulas_and_is_repeatable():

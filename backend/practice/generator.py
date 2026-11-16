@@ -80,6 +80,7 @@ class Question:
     prompt: str
     notes: list[str] = field(default_factory=list)
     constants: list[dict] = field(default_factory=list)
+    hint_tex: str = ""  # the formula, shown only when the student asks for a hint
 
     def dump(self) -> dict:
         return asdict(self)
@@ -165,6 +166,7 @@ def make_question(f: Formula, rng: random.Random, vary: bool = True) -> Question
             formula=f.id, section=f.section, title=f.title, target=target, target_name=qt.name, target_tex=qt.tex,
             answer_unit=units[target], givens=givens, prompt=prompt, notes=notes,
             constants=[{"symbol": c, "tex": CONSTANTS[c].tex, "name": CONSTANTS[c].name, "value": CONSTANTS[c].value, "unit": CONSTANTS[c].unit} for c in f.constants_used],
+            hint_tex=f.tex,
         )
     return None
 
@@ -199,7 +201,7 @@ def _answers(f: Formula, target: str, givens: dict[str, tuple[float, str]]) -> l
     return [r.value for r in f.solve(target, given_si(f, givens, target))]
 
 
-def mark(formula: str, target: str, givens: list[dict], value: float, unit: str, reveal: bool = False) -> dict:
+def mark(formula: str, target: str, givens: list[dict], value: float, unit: str, reveal: bool = False, answer_unit: str = "") -> dict:
     """Mark an answer: correct or not, a diagnosis if not, and (on request) the worked solution."""
     f = BY_ID.get(formula)
     if f is None or target not in f.vars:
@@ -218,6 +220,14 @@ def mark(formula: str, target: str, givens: list[dict], value: float, unit: str,
         if reveal or out["correct"]:
             sol = solve_problem([f], [Given(f.vars[s], v, u) for s, (v, u) in shown.items()], f.vars[target])
             out["solution"] = sol.dump()
+            # the answer in the unit the question asked for (the solution itself is in SI)
+            shown_unit = q.unit
+            try:
+                if answer_unit and parse_unit(answer_unit).dim.same(q.dim):
+                    shown_unit = answer_unit
+            except UnitError:
+                pass
+            out["answer"] = {"value": from_si(best, shown_unit, absolute=q.absolute), "unit": shown_unit}
         return out
 
     unit = (unit or "").strip()
