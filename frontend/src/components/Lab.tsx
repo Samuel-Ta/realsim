@@ -32,7 +32,21 @@ export interface LabHandle {
   openFamily: (family: string) => void
 }
 
-export default function Lab({ ref, llmStatus, onVideo, onExplore }: { ref?: Ref<LabHandle>; llmStatus: string | null; onVideo: () => void; onExplore: (sectionId?: string) => void }) {
+export default function Lab({
+  ref,
+  llmStatus,
+  onVideo,
+  onExplore,
+  onHome,
+  active = true,
+}: {
+  ref?: Ref<LabHandle>
+  llmStatus: string | null
+  onVideo: () => void
+  onExplore: (sectionId?: string) => void
+  onHome?: () => void
+  active?: boolean // false while the homepage covers the lab: the 3D stage isn't rendered at all
+}) {
   const [families, setFamilies] = useState<FamilyInfo[]>([])
   const [family, setFamily] = useState('incline')
   const [params, setParams] = useState<Params | null>(null)
@@ -265,7 +279,7 @@ export default function Lab({ ref, llmStatus, onVideo, onExplore }: { ref?: Ref<
     <div ref={wsRef} className={`ws ${focus ? 'is-focus' : ''} ${tab ? 'has-sheet' : ''} ${formula ? 'has-solution' : ''}`} data-mode={mode} style={{ ['--dock-h' as string]: `${dockH}px` }}>
       {/* the stage: the whole workspace */}
       <div className="ws-stage">
-        {scene ? (
+        {!active ? null : scene ? (
           <Stage
             scene={scene}
             ghost={ghost}
@@ -290,10 +304,12 @@ export default function Lab({ ref, llmStatus, onVideo, onExplore }: { ref?: Ref<
       {/* top bar: identity, where you are, the question */}
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden />
-          <span className="brand-name">
-            Real<b>Sim</b>
-          </span>
+          <button type="button" className="brand-home" aria-label="RealSim home" title="Home" onClick={onHome}>
+            <span className="brand-mark" aria-hidden />
+            <span className="brand-name">
+              Real<b>Sim</b>
+            </span>
+          </button>
           <span className="crumbs">
             {formula ? (
               <>

@@ -3,14 +3,18 @@ import { getHealth } from './api'
 import Lab, { type LabHandle } from './components/Lab'
 import { EngineLab } from './platform/EngineLab'
 import { Explorer } from './platform/Explorer'
+import { Home } from './platform/Home'
 import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
 import './App.css'
 
+// The app opens on the homepage. The 3D lab stays mounted underneath (so a question asked on the
+// homepage goes straight into it), but its stage only renders once the student goes there.
 export default function App() {
   const [llmStatus, setLlmStatus] = useState<string | null>('Checking backend…')
+  const [view, setView] = useState<'home' | 'lab'>('home')
   const [video, setVideo] = useState(false)
-  const [explore, setExplore] = useState<{ section: string | null } | null>(null)
+  const [explore, setExplore] = useState<{ section: string | null; group: string | null } | null>(null)
   const lab = useRef<LabHandle>(null)
   const [engine, setEngine] = useState<string | null>(null)
 
@@ -27,26 +31,36 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [video])
 
+  const ask = (text: string) => {
+    setExplore(null)
+    setView('lab')
+    lab.current?.ask(text)
+  }
+  // a simulation: 'video', 'engine:<name>', or a 3D family in the lab
+  const open = (id: string) => {
+    setExplore(null)
+    if (id === 'video') setVideo(true)
+    else if (id.startsWith('engine:')) setEngine(id.slice(7))
+    else {
+      setView('lab')
+      lab.current?.openFamily(id)
+    }
+  }
+
   return (
     <div className="app">
-      <Lab ref={lab} llmStatus={llmStatus} onVideo={() => setVideo(true)} onExplore={(section) => setExplore({ section: section ?? null })} />
+      <Lab
+        ref={lab}
+        active={view === 'lab'}
+        llmStatus={llmStatus}
+        onHome={() => setView('home')}
+        onVideo={() => setVideo(true)}
+        onExplore={(section) => setExplore({ section: section ?? null, group: null })}
+      />
 
-      {explore && (
-        <Explorer
-          initialSection={explore.section}
-          onClose={() => setExplore(null)}
-          onAsk={(text) => {
-            setExplore(null)
-            lab.current?.ask(text)
-          }}
-          onOpenFamily={(family) => {
-            setExplore(null)
-            if (family === 'video') setVideo(true)
-            else if (family.startsWith('engine:')) setEngine(family.slice(7))
-            else lab.current?.openFamily(family)
-          }}
-        />
-      )}
+      {view === 'home' && <Home llmStatus={llmStatus} onAsk={ask} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={open} onVideo={() => setVideo(true)} />}
+
+      {explore && <Explorer initialSection={explore.section} initialGroup={explore.group} onClose={() => setExplore(null)} onAsk={ask} onOpenFamily={open} />}
 
       {engine && <EngineLab key={engine} name={engine} onClose={() => setEngine(null)} onPick={setEngine} />}
 

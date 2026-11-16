@@ -57,10 +57,22 @@ function CapDots({ caps }: { caps: Record<Capability, Status> }) {
   )
 }
 
-export function Explorer({ onClose, onAsk, onOpenFamily, initialSection }: { onClose: () => void; onAsk: (text: string) => void; onOpenFamily: (family: string) => void; initialSection?: string | null }) {
+export function Explorer({
+  onClose,
+  onAsk,
+  onOpenFamily,
+  initialSection,
+  initialGroup,
+}: {
+  onClose: () => void
+  onAsk: (text: string) => void
+  onOpenFamily: (family: string) => void
+  initialSection?: string | null
+  initialGroup?: string | null
+}) {
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [group, setGroup] = useState('all')
+  const [group, setGroup] = useState(initialGroup ?? 'all')
   const [level, setLevel] = useState<LevelFilter>('all')
   const [query, setQuery] = useState('')
   const [branchId, setBranchId] = useState<string | null>(initialSection ? initialSection.split('.')[0] : null)
