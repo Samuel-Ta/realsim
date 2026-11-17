@@ -5,17 +5,20 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { SplitText } from 'gsap/SplitText'
 import { useEffect, useRef, useState } from 'react'
 import { getCurriculum, getEngines, runEngine } from '../api'
 import { Grid, Spark, Video } from '../components/ui/icons'
 import { TUTOR } from '../tutor'
+import { Cursor } from './craft'
+import { useMagnetic, useSmoothScroll } from './craftHooks'
 import { LabUniverse, type Station } from './LabUniverse'
 import { LunaPortrait } from './LunaPortrait'
 import type { EngineInfo, Figure } from './figure'
 import type { CurriculumResponse } from './types'
 import './Home.css'
 
-gsap.registerPlugin(useGSAP, ScrollTrigger)
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText)
 
 export interface SimCard {
   id: string // a 3D family name, or "engine:<name>"
@@ -63,10 +66,12 @@ export function Home({
   llmStatus: string | null
   onAsk: (text: string) => void
   onExplore: (group?: string) => void
-  onOpenSim: (id: string) => void
+  onOpenSim: (id: string, label?: string) => void
   onVideo: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
+  useSmoothScroll(root)
+  useMagnetic(root)
   const cine = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
@@ -176,6 +181,10 @@ export function Home({
       const mm = gsap.matchMedia()
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         const scroller = root.current!
+        gsap.utils.toArray<HTMLElement>('.split').forEach((el) => {
+          const split = SplitText.create(el, { type: 'words', mask: 'words' })
+          gsap.from(split.words, { yPercent: 115, duration: 1.1, ease: 'power4.out', stagger: 0.045, scrollTrigger: { trigger: el, scroller, start: 'top 86%' } })
+        })
         gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
           gsap.from(el, { y: 48, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 88%' } })
         })
@@ -233,7 +242,7 @@ export function Home({
               <span className="cine-index">{String(station + 1).padStart(2, '0')} / {String(REEL.length).padStart(2, '0')}</span>
               <b>{curLine.title}</b>
               <span>{curLine.line}</span>
-              <button type="button" className="cine-open" onClick={() => onOpenSim(`engine:${curLine.name}`)}>
+              <button type="button" className="cine-open magnetic" onClick={() => onOpenSim(`engine:${curLine.name}`, engines.find((e) => e.name === curLine.name)?.title)}>
                 Open this lab →
               </button>
             </div>
@@ -256,10 +265,10 @@ export function Home({
             </h1>
             <p className="fade-in">Ask any question. RealSim solves it with real equations, checks its own answer, and shows it happening in 3D.</p>
             <div className="cine-cta fade-in">
-              <a className="btn-cine" href="#ask">
+              <a className="btn-cine magnetic" href="#ask">
                 Ask a question
               </a>
-              <a className="btn-cine ghost" href="#sims">
+              <a className="btn-cine ghost magnetic" href="#sims">
                 Explore the labs
               </a>
             </div>
@@ -274,7 +283,7 @@ export function Home({
 
       {/* ask */}
       <section className="home-ask" id="ask">
-        <h2 className="display reveal">
+        <h2 className="display split">
           Ask it like you’d ask a teacher.
           <br />
           <em>Get the physics, not a guess.</em>
@@ -288,7 +297,7 @@ export function Home({
         >
           <Spark size={18} className="ask-icon" />
           <input aria-label="Ask a physics question" placeholder="e.g. Why doesn’t a heavier object fall faster?" value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <button type="submit" className="btn-ink" disabled={!question.trim()}>
+          <button type="submit" className="btn-ink magnetic" disabled={!question.trim()}>
             Explore
           </button>
         </form>
@@ -306,14 +315,14 @@ export function Home({
       <section className="home-section" id="sims">
         <div className="section-head reveal">
           <span className="kicker">The labs</span>
-          <h2 className="display">
+          <h2 className="display split">
             Nine experiments. <em>Every one checks itself.</em>
           </h2>
           <p>Change anything and watch what happens. Each simulation tests its own physics as it runs, and shows you the result of every check.</p>
         </div>
         <div className="sim-grid stagger">
           {sims.map((c, i) => (
-            <button key={c.id} type="button" className={`sim-card ${i < 2 ? 'wide' : ''}`} onClick={() => onOpenSim(c.id)}>
+            <button key={c.id} type="button" className={`sim-card ${i < 2 ? 'wide' : ''}`} onClick={() => onOpenSim(c.id, c.title)}>
               <span className="sim-shot">
                 <img src={thumb(c.id)} alt="" decoding="async" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
                 <span className="sim-kind">{c.kind}</span>
@@ -332,7 +341,7 @@ export function Home({
       <section className="home-section how">
         <div className="section-head reveal">
           <span className="kicker">How it works</span>
-          <h2 className="display">
+          <h2 className="display split">
             The AI reads and explains. <em>The physics is code.</em>
           </h2>
         </div>
@@ -354,7 +363,7 @@ export function Home({
         </div>
         <div className="meet-copy reveal">
           <span className="kicker">Your tutor</span>
-          <h2 className="display">
+          <h2 className="display split">
             Meet {TUTOR.name}. <em>She explains, the physics decides.</em>
           </h2>
           <p>{TUTOR.intro}</p>
@@ -363,7 +372,7 @@ export function Home({
             <li>Answers your questions out loud, in plain words, using only the numbers the engine computed.</li>
             <li>Asks you to predict first, then shows you what really happens.</li>
           </ul>
-          <button type="button" className="btn-ink" onClick={() => onOpenSim('incline')}>
+          <button type="button" className="btn-ink magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
             Take a lesson with {TUTOR.name}
           </button>
         </div>
@@ -373,7 +382,7 @@ export function Home({
       <section className="home-section">
         <div className="section-head reveal">
           <span className="kicker">The curriculum</span>
-          <h2 className="display">
+          <h2 className="display split">
             {s ? (
               <>
                 {s.branches} branches of physics, <em>school to university.</em>
@@ -432,6 +441,7 @@ export function Home({
         </section>
       )}
 
+      <Cursor scope={root} />
       <footer className="home-foot">
         <span className="brand">
           <span className="brand-mark" aria-hidden />

@@ -3,6 +3,7 @@ import { getHealth } from './api'
 import Lab, { type LabHandle } from './components/Lab'
 import { EngineLab } from './platform/EngineLab'
 import { Explorer } from './platform/Explorer'
+import { Curtain, Grain, type CurtainHandle } from './platform/craft'
 import { Home } from './platform/Home'
 import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
@@ -16,6 +17,9 @@ export default function App() {
   const [video, setVideo] = useState(false)
   const [explore, setExplore] = useState<{ section: string | null; group: string | null } | null>(null)
   const lab = useRef<LabHandle>(null)
+  const curtain = useRef<CurtainHandle>(null)
+  // from the homepage, labs open behind a curtain transition
+  const go = (label: string, then: () => void) => (curtain.current ? curtain.current.play(label, then) : then())
   const [engine, setEngine] = useState<string | null>(null)
 
   useEffect(() => {
@@ -58,11 +62,14 @@ export default function App() {
         onExplore={(section) => setExplore({ section: section ?? null, group: null })}
       />
 
-      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={ask} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={open} onVideo={() => setVideo(true)} />}
+      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))} onVideo={() => setVideo(true)} />}
 
       {explore && <Explorer initialSection={explore.section} initialGroup={explore.group} onClose={() => setExplore(null)} onAsk={ask} onOpenFamily={open} />}
 
       {engine && <EngineLab key={engine} name={engine} onClose={() => setEngine(null)} onPick={setEngine} />}
+
+      <Curtain ref={curtain} />
+      <Grain />
 
       {video && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Check a projectile against a real video">
