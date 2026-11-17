@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getCurriculum, getEngines, runEngine } from '../api'
 import { Grid, Spark, Video } from '../components/ui/icons'
 import { TUTOR } from '../tutor'
-import { Figure3D } from './Figure3D'
+import { LabUniverse, type Station } from './LabUniverse'
 import { LunaPortrait } from './LunaPortrait'
 import type { EngineInfo, Figure } from './figure'
 import type { CurriculumResponse } from './types'
@@ -34,7 +34,6 @@ const REEL: { name: string; title: string; line: string }[] = [
   { name: 'circuits', title: 'Current divides.', line: 'Kirchhoff’s laws, satisfied at every junction and loop.' },
   { name: 'gas', title: 'Heat moves.', line: 'Molecules colliding; pressure measured on the walls.' },
 ]
-const REEL_SECONDS = 8
 
 const EXAMPLES = [
   'Why doesn’t a heavier object fall faster than a lighter one?',
@@ -72,8 +71,14 @@ export function Home({
   const [question, setQuestion] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
-  const [reel, setReel] = useState<{ name: string; figure: Figure }[]>([])
-  const [slot, setSlot] = useState(0)
+  const [figures, setFigures] = useState<Record<string, Figure>>({})
+  const [station, setStation] = useState(0)
+  const [speaking, setSpeaking] = useState(false)
+  const [touring, setTouring] = useState(false)
+  const progress = useRef(0)
+  const lastStation = useRef(0)
+  const talkTimer = useRef(0)
+  const bar = useRef<HTMLDivElement>(null)
   const [heroVisible, setHeroVisible] = useState(true)
   const [onDark, setOnDark] = useState(true)
 
@@ -92,7 +97,7 @@ export function Home({
           runEngine(e.name, e.defaults, ctrl.signal)
             .then((figure) => {
               done[r.name] = figure
-              setReel(REEL.filter((x) => done[x.name]).map((x) => ({ name: x.name, figure: done[x.name] })))
+              setFigures({ ...done })
             })
             .catch(() => undefined)
         }
@@ -100,13 +105,6 @@ export function Home({
       .catch(() => setEngines([]))
     return () => ctrl.abort()
   }, [])
-
-  // cycle the showreel while it's on screen
-  useEffect(() => {
-    if (!reel.length || !heroVisible || covered) return
-    const t = setInterval(() => setSlot((s) => (s + 1) % reel.length), REEL_SECONDS * 1000)
-    return () => clearInterval(t)
-  }, [reel.length, heroVisible, covered])
 
   // stop rendering the showreel when it has scrolled away; the header turns light once past the film
   useEffect(() => {
@@ -137,10 +135,37 @@ export function Home({
           .from('.cine-caption, .cine-progress', { opacity: 0, duration: 1 }, 1.4)
         gsap
           .timeline({ scrollTrigger: { trigger: '.cine', scroller, start: 'top top', end: 'bottom bottom', scrub: 0.6 } })
-          .to('.cine-title', { yPercent: -35, opacity: 0, ease: 'none', duration: 0.45 }, 0)
-          .to('.scroll-cue', { opacity: 0, duration: 0.15 }, 0)
-          .fromTo('.cine-screen', { top: 0, left: 0, right: 0, bottom: 0, borderRadius: 0 }, { top: '11vh', left: '6vw', right: '6vw', bottom: '9vh', borderRadius: 28, ease: 'power2.inOut', duration: 1 }, 0)
-          .fromTo('.cine-paper-title', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4 }, 0.6)
+          .to('.cine-title', { yPercent: -35, opacity: 0, ease: 'none', duration: 0.06 }, 0)
+          .to('.scroll-cue', { opacity: 0, duration: 0.03 }, 0)
+          .fromTo('.cine-screen', { top: 0, left: 0, right: 0, bottom: 0, borderRadius: 0 }, { top: '11vh', left: '6vw', right: '6vw', bottom: '9vh', borderRadius: 28, ease: 'power2.inOut', duration: 0.1 }, 0.9)
+          .fromTo('.cine-paper-title', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.05 }, 0.95)
+      })
+      // the journey: scroll position -> station, lingering at each one (works with reduced motion too)
+      ScrollTrigger.create({
+        trigger: '.cine',
+        scroller: root.current!,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          const n = REEL.length - 1
+          const on = self.progress > 0.05 && self.progress < 0.9
+          setTouring((t) => (t === on ? t : on))
+          const j = Math.min(Math.max((self.progress - 0.06) / 0.82, 0), 1) * n
+          const i = Math.floor(j)
+          const d = j - i
+          const g = d < 0.28 ? 0 : d > 0.72 ? 1 : (d - 0.28) / 0.44
+          progress.current = Math.min(n, i + g)
+          const near = Math.round(progress.current)
+          if (near !== lastStation.current) {
+            // a new station: Luna talks for a moment
+            lastStation.current = near
+            setStation(near)
+            setSpeaking(true)
+            clearTimeout(talkTimer.current)
+            talkTimer.current = window.setTimeout(() => setSpeaking(false), 1800)
+          }
+          bar.current?.style.setProperty('--p', String(j / n))
+        },
       })
     },
     { scope: root },
@@ -171,8 +196,8 @@ export function Home({
   ]
   const groups = data ? [...new Set(data.branches.map((b) => b.group))] : []
   const s = data?.summary
-  const cur = reel.length ? reel[slot % reel.length] : null
-  const curLine = cur ? REEL.find((r) => r.name === cur.name)! : REEL[0]
+  const stations: Station[] = REEL.map((r) => ({ name: r.name, figure: figures[r.name] ?? null }))
+  const curLine = REEL[Math.min(station, REEL.length - 1)]
 
   return (
     <div className="home" ref={root}>
@@ -196,27 +221,27 @@ export function Home({
       </header>
 
       {/* the film */}
-      <section className="cine" ref={cine} id="top">
+      <section className={`cine ${touring ? 'touring' : ''}`} ref={cine} id="top" style={{ height: `${(REEL.length + 2) * 100}vh` }}>
         <div className="cine-sticky">
           <div className="cine-paper-title" aria-hidden>
             Real physics, <em>running live.</em>
           </div>
           <div className="cine-screen">
-            {cur ? <Figure3D key={cur.name} figure={cur.figure} cinematic paused={!heroVisible || covered} /> : <div className="cine-wait" />}
-            <div className="cine-flash" key={`flash-${slot}`} aria-hidden />
+            <LabUniverse stations={stations} progress={progress} paused={!heroVisible || covered} speaking={speaking} />
             <div className="cine-shade" aria-hidden />
-            <div className="cine-caption" aria-live="polite">
-              <span className="cine-index">{String((slot % Math.max(1, reel.length)) + 1).padStart(2, '0')}</span>
-              <span>
-                <b>{curLine.title}</b> {curLine.line}
-              </span>
+            <div className="cine-caption" aria-live="polite" key={curLine.name}>
+              <span className="cine-index">{String(station + 1).padStart(2, '0')} / {String(REEL.length).padStart(2, '0')}</span>
+              <b>{curLine.title}</b>
+              <span>{curLine.line}</span>
+              <button type="button" className="cine-open" onClick={() => onOpenSim(`engine:${curLine.name}`)}>
+                Open this lab →
+              </button>
             </div>
-            <div className="cine-progress" aria-hidden>
-              {(reel.length ? reel : REEL).map((r, i) => (
-                <span key={r.name} className={i === slot % Math.max(1, reel.length) ? 'on' : i < slot % Math.max(1, reel.length) ? 'done' : ''}>
-                  <i style={{ animationDuration: `${REEL_SECONDS}s` }} key={`${i}-${slot}`} />
-                </span>
+            <div className="cine-progress" ref={bar} aria-hidden>
+              {REEL.map((r, i) => (
+                <span key={r.name} className={i === station ? 'on' : ''} />
               ))}
+              <i />
             </div>
           </div>
           <div className="cine-title">

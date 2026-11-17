@@ -45,7 +45,7 @@ const LAYOUTS: Record<string, Partial<Layout>> = {
 }
 const layoutFor = (engine: string): Layout => ({ ...BASE, ...LAYOUTS[engine] })
 
-interface Fit {
+export interface Fit {
   sx: number
   sy: number
   x0: number
@@ -893,6 +893,55 @@ function CinemaCamera({ centre, size, view }: { centre: THREE.Vector3; size: num
 
 const TIERS: QualityTier[] = ['low', 'medium', 'high']
 
+/** Where a figure sits in its own lab: its fitted scale, centre, size and preferred view. */
+export function figureFrame(figure: Figure, fit?: Fit) {
+  const layout = layoutFor(figure.engine)
+  const f = fit ?? fitFor(figure, layout)
+  const m = makeMapper(f, layout)
+  const size = Math.max((f.x1 - f.x0) * f.sx, (f.y1 - f.y0) * f.sy)
+  const centre = m.v([(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2])
+  return { layout, fit: f, m, size, centre }
+}
+
+/**
+ * Everything a figure draws (set pieces, primitives, moving parts), without the canvas, lights or camera:
+ * the lab page and the homepage universe both use it.
+ */
+export function FigureContent({ figure, fit, playing = true, quality }: { figure: Figure; fit?: Fit; playing?: boolean; quality: QualitySettings }) {
+  const { layout, m, size } = useMemo(() => figureFrame(figure, fit), [figure, fit])
+  const frame = useMemo(() => new FrameStore(figure.animation ? frameAt(figure.animation, 0) : {}), [figure.animation])
+  const animated = useMemo(() => new Set(figure.animation ? Object.keys(figure.animation.frames[0] ?? {}) : []), [figure.animation])
+  const primIds = new Set(figure.layers.map((p) => p.id).filter(Boolean))
+  const freeIds = [...animated].filter((id) => !primIds.has(id))
+  const texts = new Set(figure.layers.flatMap((p) => (p.kind === 'text' ? [p.text] : [])))
+  const engine = figure.engine
+  const ctx: Ctx = { engine, layout, m, size, q: quality, envId: layout.env, frame, animated, texts }
+  return (
+    <>
+      <AnimDriver anim={figure.animation} playing={playing} frame={frame} />
+      {engine === 'optics' && <Bench figure={figure} ctx={ctx} />}
+      {engine === 'waves' && <Clamps figure={figure} ctx={ctx} />}
+      {engine === 'circuits' && <Board figure={figure} ctx={ctx} />}
+      {figure.layers.map((p, i) => {
+        const key = `${p.kind}-${p.id || i}`
+        switch (p.kind) {
+          case 'line':
+            return <LineThing key={key} p={p} ctx={ctx} />
+          case 'circle':
+            return <CircleThing key={key} p={p} ctx={ctx} />
+          case 'polygon':
+            return <PolygonThing key={key} p={p} ctx={ctx} />
+          case 'text':
+            return <TextThing key={key} p={p} ctx={ctx} i={i} />
+          case 'component':
+            return <Part key={key} c={p} ctx={ctx} />
+        }
+      })}
+      {freeIds.length > 0 && <FreeDots ids={freeIds} ctx={ctx} />}
+    </>
+  )
+}
+
 /**
  * cinematic: the homepage showreel (no labels, no mouse control, a slow camera move);
  * paused: stops rendering altogether (the showreel scrolled out of view).
@@ -909,17 +958,9 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
   }
   const [quality, setQuality] = useState<QualityTier>('high')
   const registry = useMemo(() => createLabelRegistry(), [])
-  const frame = useMemo(() => new FrameStore(figure.animation ? frameAt(figure.animation, 0) : {}), [figure.animation])
-  const m = useMemo(() => makeMapper(fit, layout), [fit, layout])
-  const size = Math.max((fit.x1 - fit.x0) * fit.sx, (fit.y1 - fit.y0) * fit.sy)
-  const centre = useMemo(() => m.v([(fit.x0 + fit.x1) / 2, (fit.y0 + fit.y1) / 2]), [m, fit])
+  const { size, centre } = useMemo(() => figureFrame(figure, fit), [figure, fit])
   const q = QUALITY[quality]
   const env = ENVIRONMENTS[layout.env]
-  const animated = useMemo(() => new Set(figure.animation ? Object.keys(figure.animation.frames[0] ?? {}) : []), [figure.animation])
-  const primIds = new Set(figure.layers.map((p) => p.id).filter(Boolean))
-  const freeIds = [...animated].filter((id) => !primIds.has(id))
-  const texts = new Set(figure.layers.flatMap((p) => (p.kind === 'text' ? [p.text] : [])))
-  const ctx: Ctx = { engine, layout, m, size, q, envId: layout.env, frame, animated, texts }
   const floor = new THREE.Vector3(centre.x, 0, centre.z)
 
   const fx: ReactElement[] = [...occlusion(q, size)]
@@ -935,7 +976,6 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
           <PerformanceMonitor onDecline={() => setQuality((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
           <color attach="background" args={[env.fog]} />
           <fog attach="fog" args={[env.fog, size * 3, size * 11]} />
-          <AnimDriver anim={figure.animation} playing={playing} frame={frame} />
           <SkyDome env={env} centre={floor} size={size} />
           <LightingRig env={env} size={size} centre={centre} quality={q} envIntensity={1} />
           <Platform env={env} centre={floor} size={size} gridVisibility={0.55} quality={q} />
@@ -944,25 +984,7 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
           {engine === 'orbits' && <Stars radius={size * 14} depth={size * 6} count={2500} factor={3} fade speed={0.4} />}
           <ContactShadows position={[centre.x, 0.003, centre.z]} scale={size * 3} blur={2.6} opacity={0.55} far={size} resolution={quality === 'high' ? 1024 : 512} frames={quality === 'low' ? 1 : Infinity} />
 
-          {engine === 'optics' && <Bench figure={figure} ctx={ctx} />}
-          {engine === 'waves' && <Clamps figure={figure} ctx={ctx} />}
-          {engine === 'circuits' && <Board figure={figure} ctx={ctx} />}
-          {figure.layers.map((p, i) => {
-            const key = `${p.kind}-${p.id || i}`
-            switch (p.kind) {
-              case 'line':
-                return <LineThing key={key} p={p} ctx={ctx} />
-              case 'circle':
-                return <CircleThing key={key} p={p} ctx={ctx} />
-              case 'polygon':
-                return <PolygonThing key={key} p={p} ctx={ctx} />
-              case 'text':
-                return <TextThing key={key} p={p} ctx={ctx} i={i} />
-              case 'component':
-                return <Part key={key} c={p} ctx={ctx} />
-            }
-          })}
-          {freeIds.length > 0 && <FreeDots ids={freeIds} ctx={ctx} />}
+          <FigureContent figure={figure} fit={fit} playing={playing} quality={q} />
 
           {cinematic ? (
             <CinemaCamera centre={centre} size={size} view={layout.view} />
