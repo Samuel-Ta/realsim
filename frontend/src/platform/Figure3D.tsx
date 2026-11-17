@@ -14,6 +14,7 @@ import type { Line2, LineSegments2 } from 'three-stdlib'
 import { EnergyStreams, LightingRig, Platform, ReferenceRings, SkyDome } from '../three/environment'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector, useLabel } from '../three/labels'
 import { PhysicalMaterial } from '../three/materials'
+import { Model, preloadModels } from '../three/models'
 import { antialias, occlusion } from '../three/postfx'
 import { ENVIRONMENTS, POST, QUALITY, type EnvironmentId, type QualitySettings, type QualityTier } from '../three/visualConfig'
 import { animDuration, colourCode, frameAt, FrameStore, ROLE_COLOR } from './figureAnim'
@@ -341,8 +342,21 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
         <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
       </mesh>
     )
+  } else if (p.role === 'particle' && ctx.engine === 'orbits') {
+    const R = Math.max(r, size * 0.011)
+    const dot = (
+      <mesh>
+        <sphereGeometry args={[R, 20, 14]} />
+        <meshStandardMaterial color="#7fe8ff" emissive="#7fe8ff" emissiveIntensity={2.2} toneMapped={false} />
+      </mesh>
+    )
+    body = (
+      <Spin speed={0.5}>
+        <Model name="satellite" scale={size * 0.022} fallback={dot} />
+      </Spin>
+    )
   } else if (p.role === 'particle') {
-    const c = ctx.engine === 'orbits' ? '#7fe8ff' : ROLE_COLOR.particle
+    const c = ROLE_COLOR.particle
     const R = p.px ? Math.max(r, size * 0.011) : r
     body = (
       <mesh>
@@ -459,10 +473,11 @@ function OpticalElement({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ct
         )}
       </mesh>
       <mesh position={centre} rotation-y={Math.PI / 2}>
-        <torusGeometry args={[R * 1.005, R * 0.012, 8, 96]} />
-        <meshBasicMaterial color={glow('#7fe4ff', 1.9)} toneMapped={false} />
+        <torusGeometry args={[R * 1.005, R * 0.008, 8, 96]} />
+        <meshBasicMaterial color={glow('#7fe4ff', 1.6)} toneMapped={false} />
       </mesh>
-      <Rod a={base} b={foot} r={R * 0.035}>
+      <Model name="lens_mount" position={centre} scale={R} />
+      <Rod a={base} b={foot.clone().add(new THREE.Vector3(0, -R * 0.1, 0))} r={R * 0.035}>
         <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
       </Rod>
       <Label id={`element-${p.label}`} at={centre.clone().add(new THREE.Vector3(0, R * 1.18, 0))} text={p.label} color="#9fe8ff" />
@@ -477,15 +492,26 @@ function Bench({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
   const railY = Math.max(0.06, ctx.layout.lift - 0.32)
   const ends = useMemo(() => (axis ? [ctx.m.v(axis.points[0]), ctx.m.v(axis.points[axis.points.length - 1])] : null), [axis, ctx.m])
   const objBase = useMemo(() => (obj ? ctx.m.v(obj.points[0]) : null), [obj, ctx.m])
+  const element = figure.layers.find((x): x is LinePrim => x.kind === 'line' && x.id === 'element')
+  const lensX = element ? ctx.m.v(element.points[0]).x : null
   if (!ends) return null
   const len = ends[1].x - ends[0].x
   const cx = (ends[0].x + ends[1].x) / 2
+  const k = 2.8 // the rail's profile size in world units per metre of the model (a display size)
+  const plainRail = (
+    <mesh position={[0, -0.0225, 0]}>
+      <boxGeometry args={[1, 0.045, 0.07]} />
+      <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+    </mesh>
+  )
   return (
     <group>
-      <mesh position={[cx, railY, 0]} castShadow receiveShadow>
-        <boxGeometry args={[len * 1.02, 0.07, 0.2]} />
-        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
-      </mesh>
+      <Model name="bench_rail" position={[cx, railY + 0.045 * k, 0]} scale={[len * 1.02, k, k]} fallback={plainRail} />
+      {[lensX, objBase?.x]
+        .filter((x): x is number => x != null)
+        .map((x) => (
+          <Model key={x} name="bench_carriage" position={[x, railY + 0.045 * k, 0]} scale={k} />
+        ))}
       {[ends[0].x + len * 0.04, ends[1].x - len * 0.04].map((x) => (
         <mesh key={x} position={[x, railY / 2, 0]} castShadow>
           <boxGeometry args={[0.08, railY, 0.3]} />
@@ -493,7 +519,7 @@ function Bench({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
         </mesh>
       ))}
       {objBase && (
-        <Rod a={new THREE.Vector3(objBase.x, railY, 0)} b={objBase} r={0.022}>
+        <Rod a={new THREE.Vector3(objBase.x, railY + 0.09 * k, 0)} b={objBase} r={0.022}>
           <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
         </Rod>
       )}
@@ -501,31 +527,26 @@ function Bench({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
   )
 }
 
-/** A pendulum gantry: a crossbar across the swing plane on two posts, with the pivot at the figure's support. */
+/**
+ * A retort stand behind the swing plane: cast-iron base, steel rod and a boss clamp whose arm ends in a
+ * bearing at the figure's pivot. Sizes are display sizes; the pivot comes from the figure.
+ */
 function Gantry({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
   const pivot = useMemo(() => pts[0].clone().add(pts[pts.length - 1]).multiplyScalar(0.5), [pts])
-  const w = ctx.size * 0.22
-  const bar = pivot.y + 0.05
+  const k = ctx.size * 0.45
+  const arm = 0.22 * k
+  const rodAt = useMemo(() => new THREE.Vector3(pivot.x, 0, pivot.z - arm), [pivot, arm])
+  const top = pivot.y - 0.012 * k
+  const plain = (
+    <Rod a={new THREE.Vector3(0, 0, 0)} b={new THREE.Vector3(0, 1, 0)} r={0.0065}>
+      <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+    </Rod>
+  )
   return (
     <group>
-      <Rod a={new THREE.Vector3(pivot.x, bar, -w)} b={new THREE.Vector3(pivot.x, bar, w)} r={0.035}>
-        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
-      </Rod>
-      {[-w, w].map((z) => (
-        <group key={z}>
-          <Rod a={new THREE.Vector3(pivot.x, 0, z)} b={new THREE.Vector3(pivot.x, bar + 0.04, z)} r={0.04}>
-            <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
-          </Rod>
-          <mesh position={[pivot.x, 0.025, z]} castShadow receiveShadow>
-            <boxGeometry args={[0.5, 0.05, 0.22]} />
-            <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={pivot} rotation-x={Math.PI / 2} castShadow>
-        <cylinderGeometry args={[0.05, 0.05, 0.12, 24]} />
-        <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
-      </mesh>
+      <Model name="stand_base" position={rodAt} rotation-y={Math.PI / 2} scale={k} />
+      <Model name="stand_rod" position={rodAt} scale={[k, top + 0.06 * k, k]} fallback={plain} />
+      <Model name="boss_clamp" position={[pivot.x, top, rodAt.z]} rotation-y={-Math.PI / 2} scale={k} />
     </group>
   )
 }
@@ -538,14 +559,22 @@ function Clamps({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
     <group>
       {ends.map((e, i) => (
         <group key={i}>
-          <mesh position={e} castShadow>
-            <boxGeometry args={[0.12, 0.2, 0.2]} />
-            <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
-          </mesh>
-          <Rod a={new THREE.Vector3(e.x, 0, e.z)} b={new THREE.Vector3(e.x, e.y - 0.1, e.z)} r={0.03}>
+          <Model
+            name="string_clamp"
+            position={e}
+            rotation-y={i ? Math.PI : 0}
+            scale={3}
+            fallback={
+              <mesh castShadow>
+                <boxGeometry args={[0.04, 0.07, 0.07]} />
+                <PhysicalMaterial name="steel" envId={ctx.envId} quality={ctx.q} />
+              </mesh>
+            }
+          />
+          <Rod a={new THREE.Vector3(e.x + (i ? 0.075 : -0.075), 0, e.z)} b={new THREE.Vector3(e.x + (i ? 0.075 : -0.075), e.y - 0.1, e.z)} r={0.03}>
             <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
           </Rod>
-          <mesh position={[e.x, 0.02, e.z]} receiveShadow castShadow>
+          <mesh position={[e.x + (i ? 0.075 : -0.075), 0.02, e.z]} receiveShadow castShadow>
             <cylinderGeometry args={[0.16, 0.18, 0.04, 32]} />
             <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
           </mesh>
@@ -691,25 +720,16 @@ function Part({ c, ctx }: { c: ComponentPrim; ctx: Ctx }) {
   const copper = <meshStandardMaterial color="#c98a4b" metalness={0.85} roughness={0.32} />
   const bands = c.type === 'resistor' ? colourCode(c.value) : null
   const labelAt = useMemo(() => mid.clone().add(new THREE.Vector3(0, r * 3.2, 0)), [mid, r])
+  const cellFallback = (
+    <mesh rotation-z={Math.PI / 2}>
+      <cylinderGeometry args={[r * 1.35, r * 1.35, body, 32]} />
+      <meshPhysicalMaterial color="#1b2430" roughness={0.35} metalness={0.4} clearcoat={0.8} />
+    </mesh>
+  )
   let shape: ReactElement
   switch (c.type) {
     case 'cell':
-      shape = (
-        <group>
-          <mesh rotation-z={Math.PI / 2} castShadow>
-            <cylinderGeometry args={[r * 1.35, r * 1.35, body, 32]} />
-            <meshPhysicalMaterial color="#1b2430" roughness={0.35} metalness={0.4} clearcoat={0.8} />
-          </mesh>
-          <mesh position={[body * 0.36, 0, 0]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[r * 1.37, r * 1.37, body * 0.28, 32]} />
-            <meshStandardMaterial color="#d9a441" metalness={0.8} roughness={0.3} />
-          </mesh>
-          <mesh position={[body / 2 + r * 0.25, 0, 0]} rotation-z={Math.PI / 2}>
-            <cylinderGeometry args={[r * 0.45, r * 0.45, r * 0.5, 20]} />
-            <meshStandardMaterial color="#e8edf2" metalness={1} roughness={0.2} />
-          </mesh>
-        </group>
-      )
+      shape = <Model name="battery" scale={[body * 1.05, body * 1.45, body * 1.45]} fallback={cellFallback} />
       break
     case 'lamp':
       shape = (
@@ -805,6 +825,17 @@ function FreeDots({ ids, ctx }: { ids: string[]; ctx: Ctx }) {
     </group>
   )
 }
+
+/** A slow, constant turn (decoration). */
+function Spin({ speed, children }: { speed: number; children: ReactElement }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame((_, dt) => {
+    if (g.current) g.current.rotation.y += dt * speed
+  })
+  return <group ref={g}>{children}</group>
+}
+
+preloadModels(['bench_rail', 'bench_carriage', 'lens_mount', 'stand_base', 'stand_rod', 'boss_clamp', 'string_clamp', 'satellite', 'battery'])
 
 // --- the scene ----------------------------------------------------------------------------------
 

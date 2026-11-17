@@ -26,3 +26,6 @@ Thumbs.db
 
 # Uploaded videos
 backend/uploads/
+
+# raw Blender exports (optimised copies live in frontend/public/models)
+assets/build/
