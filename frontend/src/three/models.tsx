@@ -7,7 +7,7 @@ import type { ThreeElements } from '@react-three/fiber'
 import { Component, Suspense, useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 
-export type ModelName = 'bench_rail' | 'bench_carriage' | 'lens_mount' | 'stand_base' | 'stand_rod' | 'boss_clamp' | 'string_clamp' | 'satellite' | 'battery'
+export type ModelName = 'bench_rail' | 'bench_carriage' | 'lens_mount' | 'stand_base' | 'stand_rod' | 'boss_clamp' | 'string_clamp' | 'satellite' | 'battery' | 'pulley' | 'mass_hanger' | 'launcher' | 'launch_pad'
 
 const url = (n: ModelName) => `/models/${n}.glb`
 

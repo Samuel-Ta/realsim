@@ -42,6 +42,9 @@ const LAYOUTS: Record<string, Partial<Layout>> = {
   waves: { width: 5, height: 1.2, lift: 0.85, env: 'observatory', view: [0.34, 0.3, 1.2], depth: { right: 0.5, left: -0.5 } },
   orbits: { plane: 'floor', width: 4.2, height: 4.2, lift: 1.1, env: 'observatory', view: [0.06, 0.5, 1.3] },
   gas: { width: 2.6, height: 2.6, lift: 0.3, env: 'energy', view: [0.55, 0.3, 2.1] },
+  projectile: { width: 5.4, height: 2.2, lift: 0.0, env: 'observatory', view: [0.12, 0.3, 1.2] },
+  atwood: { width: 2.4, height: 3.2, lift: 0.1, env: 'observatory', view: [0.32, 0.1, 1.45] },
+  ballistic: { width: 3.2, height: 2.2, lift: 0.55, env: 'observatory', view: [0.3, 0.12, 1.35] },
 }
 const layoutFor = (engine: string): Layout => ({ ...BASE, ...LAYOUTS[engine] })
 
@@ -102,6 +105,13 @@ interface Ctx {
 }
 
 // --- small building blocks ---------------------------------------------------------------------
+
+/** The projectile figure colours each launch, as the textbook does. */
+const LAUNCH = ['#ff8a3d', '#2ec4b6', '#a06bff']
+const launchColour = (id: string) => {
+  const m = id.match(/(\d+)$/)
+  return m ? LAUNCH[Number(m[1]) % LAUNCH.length] : null
+}
 
 const Y = new THREE.Vector3(0, 1, 0)
 const glow = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k)
@@ -203,6 +213,49 @@ function AnimLine({ p, ctx, z, color, k, width, dashed }: { p: LinePrim; ctx: Ct
   return <Line ref={ref} points={init} color={glow(color, k)} lineWidth={width} dashed={dashed} dashSize={ctx.size * 0.02} gapSize={ctx.size * 0.014} toneMapped={false} transparent opacity={dashed ? 0.8 : 1} />
 }
 
+/** The head of an animated arrow: follows the last segment of the line's current frame. */
+function AnimHead({ id, ctx, z, color, len }: { id: string; ctx: Ctx; z: number; color: string; len: number }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const a = useMemo(() => new THREE.Vector3(), [])
+  const b = useMemo(() => new THREE.Vector3(), [])
+  useFrame(() => {
+    const pts = ctx.frame.now[id]
+    const m = ref.current
+    if (!m || !pts || pts.length < 2) return
+    ctx.m.set(a, pts[pts.length - 2], z)
+    ctx.m.set(b, pts[pts.length - 1], z)
+    const d = b.clone().sub(a)
+    m.visible = d.lengthSq() > 1e-10
+    if (!m.visible) return
+    d.normalize()
+    m.quaternion.setFromUnitVectors(Y, d)
+    m.position.copy(b).addScaledVector(d, -len / 2)
+  })
+  return (
+    <mesh ref={ref}>
+      <coneGeometry args={[len * 0.38, len, 18]} />
+      <meshBasicMaterial color={glow(color, 2.4)} toneMapped={false} />
+    </mesh>
+  )
+}
+
+/** A marker flag where a projectile lands (display). */
+function Flag({ at, color, size }: { at: THREE.Vector3; color: string; size: number }) {
+  const h = size * 0.07
+  return (
+    <group position={at}>
+      <mesh position={[0, h / 2, 0]}>
+        <cylinderGeometry args={[size * 0.0018, size * 0.0018, h, 8]} />
+        <meshStandardMaterial color="#d4d9df" metalness={0.9} roughness={0.3} />
+      </mesh>
+      <mesh position={[size * 0.014, h * 0.82, 0]}>
+        <planeGeometry args={[size * 0.028, size * 0.018]} />
+        <meshBasicMaterial color={glow(color, 1.6)} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
 // --- primitives ---------------------------------------------------------------------------------
 
 function LineThing({ p, ctx }: { p: LinePrim; ctx: Ctx }) {
@@ -225,12 +278,22 @@ function LineThing({ p, ctx }: { p: LinePrim; ctx: Ctx }) {
     const string = p.role === 'wire' && p.points.length > 2 // a vibrating string glows; a pendulum's cord doesn't
     return (
       <>
-        <AnimLine p={p} ctx={ctx} z={z} color={string ? ROLE_COLOR.wave : color} k={string ? 2.6 : p.role === 'wire' ? 1.1 : 1.8} width={string ? 5 : p.role === 'wire' ? 2.2 : 2} dashed={dashed} />
+        <AnimLine p={p} ctx={ctx} z={z} color={string ? ROLE_COLOR.wave : color} k={string ? 2.6 : p.role === 'wire' ? 1.1 : p.role === 'force' ? 2.4 : 1.8} width={string ? 5 : p.role === 'wire' ? 2.2 : p.role === 'force' ? 4 : 2} dashed={dashed} />
+        {p.arrow && <AnimHead id={p.id} ctx={ctx} z={z} color={color} len={size * 0.035} />}
         {label}
       </>
     )
   }
   if (p.role === 'surface') return <Surface p={p} pts={pts} ctx={ctx} />
+  const lc = ctx.engine === 'projectile' ? launchColour(p.id) : null
+  if (lc && p.id.startsWith('traj'))
+    return (
+      <>
+        <Tube pts={pts} radius={size * 0.0035} color={lc} k={2.6} opacity={0.9} />
+        <Flag at={pts[pts.length - 1]} color={lc} size={size} />
+      </>
+    )
+  if (lc && p.id.startsWith('v0_')) return <Arrow a={pts[0]} b={pts[1]} r={size * 0.006} color={lc} k={2.4} />
   switch (p.role) {
     case 'ray':
       return (
@@ -301,6 +364,8 @@ function Surface({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ctx: Ctx 
   if (p.id === 'element') return <OpticalElement p={p} pts={pts} ctx={ctx} />
   if (closed) return <GlassCell pts={pts} ctx={ctx} />
   if (ctx.engine === 'pendulum') return <Gantry pts={pts} ctx={ctx} />
+  if (ctx.engine === 'projectile') return <Field pts={pts} ctx={ctx} />
+  if (ctx.engine === 'atwood' || ctx.engine === 'ballistic') return <Ceiling pts={pts} ctx={ctx} />
   return <Tube pts={pts} radius={ctx.size * 0.008} color="#9aa6b5" metal />
 }
 
@@ -335,6 +400,39 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
     )
   } else if (p.role === 'body' && ctx.engine === 'orbits') {
     body = <Planet radius={r} />
+  } else if (ctx.engine === 'atwood' && p.id === 'pulley') {
+    body = <Model name="pulley" scale={r} rotation-y={0} />
+  } else if (ctx.engine === 'atwood' && p.id.startsWith('mass')) {
+    // the hanger's hook (0.23 model units above the stack) meets the rope's end, 0.16 m above the centre
+    body = <Model name="mass_hanger" scale={(0.16 / 0.23) * m.s} />
+  } else if (ctx.engine === 'ballistic' && p.id === 'block') {
+    body = (
+      <mesh castShadow>
+        <boxGeometry args={[0.3 * m.s, 0.2 * m.s, 0.18 * m.s]} />
+        <meshPhysicalMaterial color="#b07a45" roughness={0.72} clearcoat={0.15} />
+      </mesh>
+    )
+  } else if (ctx.engine === 'ballistic' && p.id === 'bullet') {
+    body = (
+      <group rotation-z={-Math.PI / 2}>
+        <mesh>
+          <cylinderGeometry args={[0.012 * m.s, 0.012 * m.s, 0.03 * m.s, 16]} />
+          <meshStandardMaterial color="#c9a24a" metalness={1} roughness={0.25} />
+        </mesh>
+        <mesh position={[0, 0.022 * m.s, 0]}>
+          <coneGeometry args={[0.012 * m.s, 0.016 * m.s, 16]} />
+          <meshStandardMaterial color="#c9a24a" metalness={1} roughness={0.25} />
+        </mesh>
+      </group>
+    )
+  } else if (p.role === 'particle' && ctx.engine === 'projectile') {
+    const c = launchColour(p.id) ?? ROLE_COLOR.particle
+    body = (
+      <mesh castShadow>
+        <sphereGeometry args={[size * 0.012, 24, 16]} />
+        <meshStandardMaterial color={c} emissive={c} emissiveIntensity={2.2} toneMapped={false} />
+      </mesh>
+    )
   } else if (p.role === 'body') {
     body = (
       <mesh castShadow>
@@ -383,8 +481,8 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
       </>
     )
   }
-  const trail = animated && ((ctx.engine === 'orbits' && p.role === 'particle') || (ctx.engine === 'pendulum' && p.role === 'body')) && ctx.q.trails !== 'simplified'
-  const tc = ctx.engine === 'orbits' ? '#7fe8ff' : '#9fd6ff'
+  const trail = animated && ((ctx.engine === 'orbits' && p.role === 'particle') || (ctx.engine === 'pendulum' && p.role === 'body') || (ctx.engine === 'projectile' && p.role === 'particle')) && ctx.q.trails !== 'simplified'
+  const tc = ctx.engine === 'orbits' ? '#7fe8ff' : ctx.engine === 'projectile' ? (launchColour(p.id) ?? '#9fd6ff') : '#9fd6ff'
   return (
     <group ref={ref} position={pos}>
       {trail ? (
@@ -549,6 +647,55 @@ function Gantry({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
       <Model name="boss_clamp" position={[pivot.x, top, rodAt.z]} rotation-y={-Math.PI / 2} scale={k} />
     </group>
   )
+}
+
+/** The projectile's level ground: a long field strip whose top is the figure's ground line, and the launch pad. */
+function Field({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  const depth = ctx.size * 0.16
+  const h = Math.max(0.02, a.y)
+  return (
+    <group>
+      <mesh position={[(a.x + b.x) / 2, a.y - h / 2, 0]} receiveShadow castShadow>
+        <boxGeometry args={[b.x - a.x, h, depth]} />
+        <meshStandardMaterial color="#1c3a2c" roughness={0.9} metalness={0.05} />
+      </mesh>
+      <mesh position={[(a.x + b.x) / 2, a.y + 0.002, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[b.x - a.x, depth * 0.06]} />
+        <meshBasicMaterial color={glow('#7fe4ff', 0.9)} transparent opacity={0.5} toneMapped={false} />
+      </mesh>
+      <Model name="launch_pad" position={[ctx.m.v([0, 0]).x, a.y, 0]} scale={ctx.size * 0.05} />
+    </group>
+  )
+}
+
+/** A ceiling beam with a soft underside light (Atwood machine, ballistic pendulum). */
+function Ceiling({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
+  const a = pts[0]
+  const b = pts[pts.length - 1]
+  const w = b.x - a.x
+  return (
+    <group>
+      <mesh position={[(a.x + b.x) / 2, a.y + 0.04, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w * 1.1, 0.08, ctx.size * 0.12]} />
+        <PhysicalMaterial name="aluminium_brushed" envId={ctx.envId} quality={ctx.q} />
+      </mesh>
+      {[a.x - w * 0.02, b.x + w * 0.02].map((x) => (
+        <Rod key={x} a={new THREE.Vector3(x, 0, 0)} b={new THREE.Vector3(x, a.y + 0.04, 0)} r={0.03}>
+          <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
+        </Rod>
+      ))}
+    </group>
+  )
+}
+
+/** The ballistic pendulum's launcher, aimed along the projectile's path (display). */
+function BallisticLauncher({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
+  const bullet = figure.layers.find((x): x is CirclePrim => x.kind === 'circle' && x.id === 'bullet')
+  if (!bullet) return null
+  const at = ctx.m.v([bullet.center[0] - 0.33, bullet.center[1]])
+  return <Model name="launcher" position={at} scale={ctx.m.s} />
 }
 
 /** The string's two fixed ends: clamps on posts. */
@@ -835,7 +982,7 @@ function Spin({ speed, children }: { speed: number; children: ReactElement }) {
   return <group ref={g}>{children}</group>
 }
 
-preloadModels(['bench_rail', 'bench_carriage', 'lens_mount', 'stand_base', 'stand_rod', 'boss_clamp', 'string_clamp', 'satellite', 'battery'])
+preloadModels(['bench_rail', 'bench_carriage', 'lens_mount', 'stand_base', 'stand_rod', 'boss_clamp', 'string_clamp', 'satellite', 'battery', 'pulley', 'mass_hanger', 'launcher', 'launch_pad'])
 
 // --- the scene ----------------------------------------------------------------------------------
 
@@ -922,6 +1069,7 @@ export function FigureContent({ figure, fit, playing = true, quality }: { figure
       {engine === 'optics' && <Bench figure={figure} ctx={ctx} />}
       {engine === 'waves' && <Clamps figure={figure} ctx={ctx} />}
       {engine === 'circuits' && <Board figure={figure} ctx={ctx} />}
+      {engine === 'ballistic' && <BallisticLauncher figure={figure} ctx={ctx} />}
       {figure.layers.map((p, i) => {
         const key = `${p.kind}-${p.id || i}`
         switch (p.kind) {

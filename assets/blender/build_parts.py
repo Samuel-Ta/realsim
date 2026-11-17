@@ -174,7 +174,70 @@ def battery():
     export("battery")
 
 
-PARTS = [bench_rail, bench_carriage, lens_mount, stand_base, stand_rod, boss_clamp, string_clamp, satellite, battery]
+def pulley():
+    """A grooved pulley wheel (radius 1 at the groove, axis along Z) in a fork bracket hanging from a hook."""
+    reset()
+    wheel = mat("pulley_wheel", "#c9ced6", metallic=0.9, roughness=0.25)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=1.12, depth=0.34, rotation=(0, 0, 0))
+    w = bpy.context.active_object
+    w.name = "wheel"
+    groove = torus("groove_cut", 1.12, 0.12, material=None, major_seg=96, minor_seg=16)
+    lib.boolean(w, groove)
+    lib.finish(w, bevel=0.02, material=wheel)
+    cylinder("hub", 0.32, 0.42, material=dark_aluminium())
+    cylinder("axle", 0.09, 0.62, material=steel())
+    for z in (-0.25, 0.25):
+        box(f"fork{z}", (0.34, 1.6, 0.06), loc=(0, 0.55, z), bevel=0.02, material=dark_aluminium())
+    box("fork_top", (0.34, 0.12, 0.56), loc=(0, 1.38, 0), bevel=0.02, material=dark_aluminium())
+    cylinder("stem", 0.07, 0.5, loc=(0, 1.66, 0), rot=(math.pi / 2, 0, 0), material=steel())
+    torus("hook", 0.16, 0.04, loc=(0, 2.05, 0), rot=(0, 0, 0), material=steel())
+    # glTF is Y-up: model with Y as "up" here, so rotate the whole part so +Y (Blender) becomes up (+Z)
+    for o in bpy.context.scene.objects:
+        o.select_set(True)
+    bpy.ops.transform.rotate(value=math.pi / 2, orient_axis="X")
+    bpy.ops.object.transform_apply(rotation=True)
+    export("pulley")
+
+
+def mass_hanger():
+    """A hanger with a stack of brass slotted masses: hook at the top (z = 0.18), stack centred on z = 0."""
+    reset()
+    br = brass()
+    cylinder("rod", 0.012, 0.32, loc=(0, 0, 0.02), material=steel())
+    torus("hook", 0.03, 0.007, loc=(0, 0, 0.2), rot=(math.pi / 2, 0, 0), material=steel())
+    cylinder("base", 0.07, 0.014, loc=(0, 0, -0.12), bevel=0.003, material=br)
+    for i in range(5):
+        d = cylinder(f"slot{i}", 0.068, 0.034, loc=(0, 0, -0.095 + i * 0.037), bevel=0.004, material=br, verts=64)
+        cut = box("slit", (0.08, 0.016, 0.06), loc=(0.05, 0, -0.095 + i * 0.037))
+        lib.boolean(d, cut)
+    export("mass_hanger")
+
+
+def launcher():
+    """A spring projectile launcher: barrel along +X (muzzle at x = 0.3), on a clamp base; origin at the bore axis."""
+    reset()
+    body = mat("launcher_body", "#2a4fd0", metallic=0.4, roughness=0.35, clearcoat=0.6)
+    cylinder("barrel", 0.035, 0.36, loc=(0.12, 0, 0), rot=(0, math.pi / 2, 0), material=body, verts=48)
+    cylinder("muzzle", 0.042, 0.03, loc=(0.3, 0, 0), rot=(0, math.pi / 2, 0), bevel=0.004, material=steel())
+    cylinder("rear", 0.05, 0.06, loc=(-0.08, 0, 0), rot=(0, math.pi / 2, 0), bevel=0.006, material=dark_aluminium())
+    box("mount", (0.16, 0.06, 0.08), loc=(0.06, 0, -0.07), bevel=0.008, material=dark_aluminium())
+    box("base", (0.32, 0.18, 0.025), loc=(0.06, 0, -0.12), bevel=0.006, material=cast_iron())
+    knurled_knob("angle_lock", 0.02, 0.016, loc=(0.06, 0.045, -0.07), rot=(math.pi / 2, 0, 0))
+    export("launcher")
+
+
+def launch_pad():
+    """A launch pad disc with an angle scale (origin at the top centre)."""
+    reset()
+    cylinder("pad", 0.5, 0.06, loc=(0, 0, -0.03), bevel=0.01, material=dark_aluminium(), verts=64)
+    torus("rim", 0.5, 0.02, material=steel())
+    for k in range(10):
+        a = math.radians(k * 10)
+        box(f"tick{k}", (0.06, 0.012, 0.012), loc=(0.42 * math.cos(a), 0.0, 0.0 + 0.42 * math.sin(a) * 0 + 0.006), material=steel())
+    export("launch_pad")
+
+
+PARTS = [bench_rail, bench_carriage, lens_mount, stand_base, stand_rod, boss_clamp, string_clamp, satellite, battery, pulley, mass_hanger, launcher, launch_pad]
 
 if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []

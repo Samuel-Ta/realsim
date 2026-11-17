@@ -1,9 +1,9 @@
 """All 2D engines, by name."""
 
-from . import circuits, fields, gas, optics, orbits, oscillations, waves
+from . import circuits, fields, gas, optics, orbits, oscillations, textbook_mech, waves
 from .base import Engine
 
-ENGINES: dict[str, Engine] = {e.name: e for e in (optics.ENGINE, circuits.ENGINE, fields.ENGINE, oscillations.ENGINE, waves.ENGINE, orbits.ENGINE, gas.ENGINE)}
+ENGINES: dict[str, Engine] = {e.name: e for e in (optics.ENGINE, circuits.ENGINE, fields.ENGINE, oscillations.ENGINE, waves.ENGINE, orbits.ENGINE, gas.ENGINE, textbook_mech.PROJECTILE, textbook_mech.ATWOOD, textbook_mech.BALLISTIC)}
 
 
 def describe() -> list[dict]:
