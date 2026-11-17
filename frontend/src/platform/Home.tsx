@@ -7,7 +7,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { useEffect, useRef, useState } from 'react'
-import { getCurriculum, getEngines, runEngine } from '../api'
+import { getCurriculum, getEngines, getEthiopianFigures, runEngine, type TextbookFigure } from '../api'
 import { Grid, Spark, Video } from '../components/ui/icons'
 import { TUTOR } from '../tutor'
 import { Cursor } from './craft'
@@ -59,6 +59,7 @@ export function Home({
   onAsk,
   onExplore,
   onOpenSim,
+  onOpenFigure,
   onVideo,
   covered = false,
 }: {
@@ -67,6 +68,7 @@ export function Home({
   onAsk: (text: string) => void
   onExplore: (group?: string) => void
   onOpenSim: (id: string, label?: string) => void
+  onOpenFigure: (f: TextbookFigure, label: string) => void
   onVideo: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -76,6 +78,8 @@ export function Home({
   const [question, setQuestion] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
+  const [book, setBook] = useState<{ books: Record<string, string>; credit: string; figures: TextbookFigure[] } | null>(null)
+  const [grade, setGrade] = useState(11)
   const [figures, setFigures] = useState<Record<string, Figure>>({})
   const [station, setStation] = useState(0)
   const [speaking, setSpeaking] = useState(false)
@@ -90,6 +94,7 @@ export function Home({
   useEffect(() => {
     const ctrl = new AbortController()
     getCurriculum().then(setData).catch(() => setData(null))
+    getEthiopianFigures().then(setBook).catch(() => setBook(null))
     getEngines()
       .then((list) => {
         if (ctrl.signal.aborted) return
@@ -336,6 +341,61 @@ export function Home({
           ))}
         </div>
       </section>
+
+      {/* the Ethiopian textbooks, in 3D */}
+      {book && (
+        <section className="home-section textbook" id="textbook">
+          <div className="section-head reveal">
+            <span className="kicker">Ethiopian curriculum</span>
+            <h2 className="display split">
+              Your textbook’s figures, <em>alive in 3D.</em>
+            </h2>
+            <p>The figures from the Grade 11 and Grade 12 physics textbooks, rebuilt as labs you can run. The numbers come out exactly as in the book, because the physics computes them.</p>
+          </div>
+          <div className="tb-tabs" role="radiogroup" aria-label="Grade">
+            {[11, 12].map((g) => (
+              <button key={g} type="button" role="radio" aria-checked={grade === g} className={grade === g ? 'on' : undefined} onClick={() => setGrade(g)}>
+                Grade {g}
+              </button>
+            ))}
+          </div>
+          <div className="tb-grid">
+            {book.figures
+              .filter((f) => f.grade === grade)
+              .map((f) => {
+                const label = `${book.books[f.book].replace(/, Student Textbook.*\((.*)\)/, ' ($1)')} · Figure ${f.figure}`
+                return (
+                  <button key={f.id} type="button" className="tb-card" onClick={() => onOpenFigure(f, label)}>
+                    <span className="tb-shot">
+                      <img
+                        src={`/thumbs/fig-${f.id}.jpg`}
+                        alt=""
+                        decoding="async"
+                        onError={(e) => {
+                          // fall back to the lab's own thumbnail
+                          const img = e.currentTarget
+                          if (!img.dataset.fallback) {
+                            img.dataset.fallback = '1'
+                            img.src = thumb(f.lab)
+                          } else img.style.visibility = 'hidden'
+                        }}
+                      />
+                      <span className="tb-fig">Fig. {f.figure}</span>
+                    </span>
+                    <span className="tb-meta">
+                      <span className="tb-unit">
+                        Grade {f.grade}
+                        {f.book === 'g12_2011' ? ' (2011 edition)' : ''} · Unit {f.unit}
+                      </span>
+                      <b>{f.title}</b>
+                    </span>
+                  </button>
+                )
+              })}
+          </div>
+          <p className="tb-credit">{book.credit}</p>
+        </section>
+      )}
 
       {/* how */}
       <section className="home-section how">

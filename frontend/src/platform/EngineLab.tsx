@@ -28,9 +28,9 @@ function Value({ v }: { v: number | null }) {
   return <>{fmtNum(v, 4)}</>
 }
 
-export function EngineLab({ name, onClose, onPick }: { name: string; onClose: () => void; onPick: (name: string) => void }) {
+export function EngineLab({ name, onClose, onPick, initial, source }: { name: string; onClose: () => void; onPick: (name: string) => void; initial?: Params; source?: string }) {
   const [engines, setEngines] = useState<EngineInfo[]>([])
-  const [changes, setChanges] = useState<Params>({}) // the student's changes on top of the engine's defaults
+  const [changes, setChanges] = useState<Params>(initial ?? {}) // the student's changes on top of the engine's defaults
   const [figure, setFigure] = useState<Figure | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(true)
@@ -131,6 +131,7 @@ export function EngineLab({ name, onClose, onPick }: { name: string; onClose: ()
           {figure ? (
             <>
               <div className="elab-title">
+                {source && <span className="elab-source">{source}</span>}
                 <h1>{figure.title}</h1>
                 <p>{figure.caption}</p>
               </div>

@@ -791,6 +791,14 @@ def practice_check(req: PracticeAnswer) -> dict:
         raise HTTPException(status_code=422, detail=str(e)) from e
 
 
+@app.get("/api/textbook/ethiopia")
+def textbook_ethiopia():
+    """Ethiopian textbook figures recreated as RealSim labs (with permission)."""
+    from curriculum.ethiopia import catalogue
+
+    return catalogue()
+
+
 @app.get("/api/engines")
 def engines_list() -> list[dict]:
     """The specialized 2D engines (optics, circuits, fields, pendulum, waves, orbits, gas) and their inputs."""

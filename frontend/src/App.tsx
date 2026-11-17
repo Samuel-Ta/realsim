@@ -20,7 +20,7 @@ export default function App() {
   const curtain = useRef<CurtainHandle>(null)
   // from the homepage, labs open behind a curtain transition
   const go = (label: string, then: () => void) => (curtain.current ? curtain.current.play(label, then) : then())
-  const [engine, setEngine] = useState<string | null>(null)
+  const [engine, setEngine] = useState<{ name: string; params?: Record<string, number | string>; source?: string } | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -44,7 +44,7 @@ export default function App() {
   const open = (id: string) => {
     setExplore(null)
     if (id === 'video') setVideo(true)
-    else if (id.startsWith('engine:')) setEngine(id.slice(7))
+    else if (id.startsWith('engine:')) setEngine({ name: id.slice(7) })
     else {
       setView('lab')
       lab.current?.openFamily(id)
@@ -62,11 +62,17 @@ export default function App() {
         onExplore={(section) => setExplore({ section: section ?? null, group: null })}
       />
 
-      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))} onVideo={() => setVideo(true)} />}
+      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))}
+          onOpenFigure={(f, label) =>
+            go(`Figure ${f.figure}`, () => {
+              if (f.lab.startsWith('engine:')) setEngine({ name: f.lab.slice(7), params: f.params, source: label })
+              else open(f.lab)
+            })
+          } onVideo={() => setVideo(true)} />}
 
       {explore && <Explorer initialSection={explore.section} initialGroup={explore.group} onClose={() => setExplore(null)} onAsk={ask} onOpenFamily={open} />}
 
-      {engine && <EngineLab key={engine} name={engine} onClose={() => setEngine(null)} onPick={setEngine} />}
+      {engine && <EngineLab key={`${engine.name}-${engine.source ?? ''}`} name={engine.name} initial={engine.params} source={engine.source} onClose={() => setEngine(null)} onPick={(n) => setEngine({ name: n })} />}
 
       <Curtain ref={curtain} />
       <Grain />

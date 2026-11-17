@@ -148,6 +148,19 @@ export const solveFormulas = (topic: string, givens: { quantity: string; value: 
 
 export const getEngines = () => request<EngineInfo[]>('/api/engines')
 
+export interface TextbookFigure {
+  id: string
+  book: string
+  grade: number
+  unit: string
+  figure: string
+  title: string
+  lab: string // "engine:<name>" or a 3D family
+  params: Record<string, number | string>
+  section: string
+}
+export const getEthiopianFigures = () => request<{ books: Record<string, string>; credit: string; figures: TextbookFigure[] }>('/api/textbook/ethiopia')
+
 export const runEngine = (name: string, params: Record<string, number | string>, signal?: AbortSignal) =>
   request<Figure>(`/api/engines/${encodeURIComponent(name)}/run`, { method: 'POST', body: JSON.stringify(params), signal })
 

@@ -405,3 +405,16 @@
     min-height: 320px;
   }
 }
+
+/* the source figure when a lab was opened from the Ethiopian textbooks */
+.elab-source {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(43, 89, 255, 0.25);
+}
