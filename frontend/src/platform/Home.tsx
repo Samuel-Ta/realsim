@@ -1,14 +1,15 @@
-// The front door, cinematic: a live 3D showreel of the real simulations (full screen, then framed as
-// you scroll), the question bar, a gallery of the labs, how it works, the subjects and honest numbers.
+// The front door, in a Lusion-style layout: a light canvas, a live 3D showreel of the real simulations
+// set inside a rounded dark frame, oversized sans-serif headlines, and editorial sections below.
 // Every number on this page comes from the backend (computed statuses and the engines' own runs).
+// The previous design is kept in frontend/_backup_pre_lusion/.
 
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { useEffect, useRef, useState } from 'react'
-import { getCurriculum, getEngines, getEthiopianFigures, runEngine, type TextbookFigure } from '../api'
-import { Grid, Spark, Video } from '../components/ui/icons'
+import { getCurriculum, getEngines, runEngine, type TextbookFigure } from '../api'
+import { Video } from '../components/ui/icons'
 import { TUTOR } from '../tutor'
 import { Cursor } from './craft'
 import { useMagnetic, useSmoothScroll } from './craftHooks'
@@ -52,14 +53,45 @@ const STEPS = [
   { n: '03', title: 'See', text: `A 3D lab shows it happening. ${TUTOR.name}, the tutor, explains why, using only the numbers the physics produced.` },
 ]
 
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen']
+const count = (n: number) => NUMBER_WORDS[n] ?? String(n)
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 const thumb = (id: string) => `/thumbs/${id.replace('engine:', '')}.jpg`
+
+/** Text that scrambles through random characters before settling, like igloo.inc's labels. */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-+<>'
+function Scramble({ text }: { text: string }) {
+  const [shown, setShown] = useState(text)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(text)
+      return
+    }
+    let frame = 0
+    const total = 18
+    const id = window.setInterval(() => {
+      frame++
+      const done = Math.floor((frame / total) * text.length)
+      setShown(text.split('').map((c, i) => (i < done || c === ' ' ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(''))
+      if (frame >= total) {
+        window.clearInterval(id)
+        setShown(text)
+      }
+    }, 32)
+    return () => window.clearInterval(id)
+  }, [text])
+  return <>{shown}</>
+}
+
+/** The small dot that sits inside Lusion-style pill buttons. */
+const Dot = () => <i className="pill-dot" aria-hidden />
 
 export function Home({
   llmStatus,
   onAsk,
   onExplore,
   onOpenSim,
-  onOpenFigure,
   onVideo,
   covered = false,
 }: {
@@ -68,7 +100,7 @@ export function Home({
   onAsk: (text: string) => void
   onExplore: (group?: string) => void
   onOpenSim: (id: string, label?: string) => void
-  onOpenFigure: (f: TextbookFigure, label: string) => void
+  onOpenFigure?: (f: TextbookFigure, label: string) => void
   onVideo: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -78,23 +110,18 @@ export function Home({
   const [question, setQuestion] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
-  const [book, setBook] = useState<{ books: Record<string, string>; credit: string; figures: TextbookFigure[] } | null>(null)
-  const [grade, setGrade] = useState(11)
   const [figures, setFigures] = useState<Record<string, Figure>>({})
   const [station, setStation] = useState(0)
   const [speaking, setSpeaking] = useState(false)
-  const [touring, setTouring] = useState(false)
   const progress = useRef(0)
   const lastStation = useRef(0)
   const talkTimer = useRef(0)
   const bar = useRef<HTMLDivElement>(null)
   const [heroVisible, setHeroVisible] = useState(true)
-  const [onDark, setOnDark] = useState(true)
 
   useEffect(() => {
     const ctrl = new AbortController()
     getCurriculum().then(setData).catch(() => setData(null))
-    getEthiopianFigures().then(setBook).catch(() => setBook(null))
     getEngines()
       .then((list) => {
         if (ctrl.signal.aborted) return
@@ -116,39 +143,28 @@ export function Home({
     return () => ctrl.abort()
   }, [])
 
-  // stop rendering the showreel when it has scrolled away; the header turns light once past the film
+  // stop rendering the showreel when it has scrolled away
   useEffect(() => {
     const el = cine.current
     const scroller = root.current
     if (!el || !scroller) return
     const io = new IntersectionObserver(([e]) => setHeroVisible(e.isIntersecting), { root: scroller, threshold: 0.02 })
     io.observe(el)
-    const onScroll = () => setOnDark(scroller.scrollTop < el.offsetHeight - window.innerHeight * 0.55)
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      io.disconnect()
-      scroller.removeEventListener('scroll', onScroll)
-    }
+    return () => io.disconnect()
   }, [])
 
-  // choreography, part 1 (once): the opening titles, and the film shrinking into a frame as you scroll
+  // choreography, part 1 (once): the intro statement and the frame opening, then the scroll-driven tour
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const scroller = root.current!
+        const intro = SplitText.create('.cine-intro', { type: 'lines', mask: 'lines' })
         gsap
-          .timeline({ defaults: { ease: 'power3.out' } })
-          .fromTo('.letterbox', { scaleY: 1 }, { scaleY: 0, duration: 1.6, ease: 'power4.inOut', delay: 0.15 })
-          .from('.cine-title .w', { yPercent: 110, opacity: 0, duration: 1.2, stagger: 0.12 }, 0.55)
-          .from('.cine-title .fade-in', { y: 18, opacity: 0, duration: 1, stagger: 0.1 }, 1.05)
-          .from('.cine-caption, .cine-progress', { opacity: 0, duration: 1 }, 1.4)
-        gsap
-          .timeline({ scrollTrigger: { trigger: '.cine', scroller, start: 'top top', end: 'bottom bottom', scrub: 0.6 } })
-          .to('.cine-title', { yPercent: -35, opacity: 0, ease: 'none', duration: 0.06 }, 0)
-          .to('.scroll-cue', { opacity: 0, duration: 0.03 }, 0)
-          .fromTo('.cine-screen', { top: 0, left: 0, right: 0, bottom: 0, borderRadius: 0 }, { top: '11vh', left: '6vw', right: '6vw', bottom: '9vh', borderRadius: 28, ease: 'power2.inOut', duration: 0.1 }, 0.9)
-          .fromTo('.cine-paper-title', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.05 }, 0.95)
+          .timeline({ defaults: { ease: 'power4.out' } })
+          .from('.cine-screen', { clipPath: 'inset(8% 6% 8% 6% round 16px)', duration: 1.6, ease: 'power4.inOut' }, 0)
+          .from(intro.lines, { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.35)
+          .from('.home-top > *', { y: -16, opacity: 0, duration: 0.9, stagger: 0.06 }, 0.5)
+          .from('.cine-progress, .cine-marks', { opacity: 0, y: 14, duration: 1 }, 0.9) // the caption has its own CSS entrance
       })
       // the journey: scroll position -> station, lingering at each one (works with reduced motion too)
       ScrollTrigger.create({
@@ -158,16 +174,14 @@ export function Home({
         end: 'bottom bottom',
         onUpdate: (self) => {
           const n = REEL.length - 1
-          const on = self.progress > 0.05 && self.progress < 0.9
-          setTouring((t) => (t === on ? t : on))
-          const j = Math.min(Math.max((self.progress - 0.06) / 0.82, 0), 1) * n
+          const j = Math.min(Math.max((self.progress - 0.04) / 0.86, 0), 1) * n
           const i = Math.floor(j)
           const d = j - i
           const g = d < 0.28 ? 0 : d > 0.72 ? 1 : (d - 0.28) / 0.44
           progress.current = Math.min(n, i + g)
           const near = Math.round(progress.current)
           if (near !== lastStation.current) {
-            // a new station: Luna talks for a moment
+            // a new station: the tutor talks for a moment
             lastStation.current = near
             setStation(near)
             setSpeaking(true)
@@ -180,22 +194,26 @@ export function Home({
     },
     { scope: root },
   )
-  // part 2: sections rise into view (rebuilt, cleanly, when the curriculum and engines arrive)
+  // part 2: headlines rise line by line, blocks fade up (rebuilt when the curriculum and engines arrive)
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         const scroller = root.current!
         gsap.utils.toArray<HTMLElement>('.split').forEach((el) => {
-          const split = SplitText.create(el, { type: 'words', mask: 'words' })
-          gsap.from(split.words, { yPercent: 115, duration: 1.1, ease: 'power4.out', stagger: 0.045, scrollTrigger: { trigger: el, scroller, start: 'top 86%' } })
+          const split = SplitText.create(el, { type: 'lines', mask: 'lines' })
+          gsap.from(split.lines, { yPercent: 105, duration: 1.2, ease: 'power4.out', stagger: 0.09, scrollTrigger: { trigger: el, scroller, start: 'top 88%' } })
         })
         gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
-          gsap.from(el, { y: 48, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 88%' } })
+          gsap.from(el, { y: 40, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 90%' } })
         })
         gsap.utils.toArray<HTMLElement>('.stagger').forEach((group) => {
           if (!group.children.length) return
-          gsap.from(group.children, { y: 36, opacity: 0, duration: 0.9, ease: 'power3.out', stagger: 0.07, scrollTrigger: { trigger: group, scroller, start: 'top 85%' } })
+          gsap.from(group.children, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', stagger: 0.08, scrollTrigger: { trigger: group, scroller, start: 'top 88%' } })
+        })
+        // work images open up from a smaller rounded mask as they enter, like Lusion's project grid
+        gsap.utils.toArray<HTMLElement>('.work-shot').forEach((el) => {
+          gsap.from(el, { clipPath: 'inset(6% 6% 6% 6% round 16px)', duration: 1.3, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 92%' } })
         })
         ScrollTrigger.refresh()
       })
@@ -215,84 +233,103 @@ export function Home({
 
   return (
     <div className="home" ref={root}>
-      <header className={`home-top ${onDark ? 'on-dark' : ''}`}>
+      <header className="home-top">
         <a className="brand" href="#top" aria-label="RealSim">
           <span className="brand-mark" aria-hidden />
-          <span className="brand-name">
-            Real<b>Sim</b>
-          </span>
+          <span className="brand-name">RealSim</span>
         </a>
         <nav>
-          <a href="#ask">Ask</a>
-          <a href="#sims">Simulations</a>
-          <button type="button" onClick={() => onExplore()}>
-            <Grid size={15} /> <span className="wide-only">Curriculum</span>
+          <a className="pill pill-light magnetic wide-only" href="#sims">
+            Labs
+          </a>
+          <button type="button" className="pill pill-light magnetic wide-only" onClick={() => onExplore()}>
+            Curriculum
           </button>
-          <button type="button" onClick={onVideo} aria-label="Real experiment">
-            <Video size={15} /> <span className="wide-only">Real experiment</span>
+          <button type="button" className="pill pill-round magnetic" onClick={onVideo} aria-label="Real experiment" title="Check a real experiment">
+            <Video size={15} />
           </button>
+          <a className="pill pill-dark magnetic" href="#ask">
+            Ask a question <Dot />
+          </a>
         </nav>
       </header>
 
-      {/* the film */}
-      <section className={`cine ${touring ? 'touring' : ''}`} ref={cine} id="top" style={{ height: `${(REEL.length + 2) * 100}vh` }}>
+      {/* the film: a live tour of the labs inside a rounded frame */}
+      <section className="cine" ref={cine} id="top" style={{ height: `${(REEL.length + 1.5) * 100}vh` }}>
         <div className="cine-sticky">
-          <div className="cine-paper-title" aria-hidden>
-            Real physics, <em>running live.</em>
-          </div>
+          <p className="cine-intro">We turn physics questions into live 3D experiments that solve, check and show every answer.</p>
           <div className="cine-screen">
             <LabUniverse stations={stations} progress={progress} paused={!heroVisible || covered} speaking={speaking} />
             <div className="cine-shade" aria-hidden />
+            <div className="cine-hud" aria-hidden>
+              <i className="hud-corner tl" />
+              <i className="hud-corner tr" />
+              <i className="hud-corner bl" />
+              <i className="hud-corner br" />
+              <span className="hud-tl">
+                ////// <Scramble text={`LAB_${String(station + 1).padStart(2, '0')}`} />
+                <br />
+                <Scramble text={curLine.name.toUpperCase()} />
+              </span>
+              <span className="hud-tr">
+                <Scramble text={figures[curLine.name] ? 'ENGINE: LIVE' : 'ENGINE: LOADING'} />
+                <br />
+                <Scramble text="PHYSICS: COMPUTED" />
+              </span>
+            </div>
             <div className="cine-caption" aria-live="polite" key={curLine.name}>
-              <span className="cine-index">{String(station + 1).padStart(2, '0')} / {String(REEL.length).padStart(2, '0')}</span>
+              <span className="cine-index">
+                {String(station + 1).padStart(2, '0')} / {String(REEL.length).padStart(2, '0')}
+              </span>
               <b>{curLine.title}</b>
-              <span>{curLine.line}</span>
-              <button type="button" className="cine-open magnetic" onClick={() => onOpenSim(`engine:${curLine.name}`, engines.find((e) => e.name === curLine.name)?.title)}>
-                Open this lab →
+              <span className="cine-line">{curLine.line}</span>
+              <button type="button" className="pill pill-light magnetic" onClick={() => onOpenSim(`engine:${curLine.name}`, engines.find((e) => e.name === curLine.name)?.title)}>
+                Open this lab <Dot />
               </button>
+
             </div>
             <div className="cine-progress" ref={bar} aria-hidden>
               {REEL.map((r, i) => (
                 <span key={r.name} className={i === station ? 'on' : ''} />
               ))}
-              <i />
             </div>
           </div>
-          <div className="cine-title">
-            <span className="eyebrow fade-in">A physics lab that runs in your browser</span>
-            <h1>
-              <span className="line">
-                <span className="w">Physics,</span>
-              </span>
-              <span className="line">
-                <em className="w">made visible.</em>
-              </span>
-            </h1>
-            <p className="fade-in">Ask any question. RealSim solves it with real equations, checks its own answer, and shows it happening in 3D.</p>
-            <div className="cine-cta fade-in">
-              <a className="btn-cine magnetic" href="#ask">
-                Ask a question
-              </a>
-              <a className="btn-cine ghost magnetic" href="#sims">
-                Explore the labs
-              </a>
-            </div>
+          <div className="cine-marks" aria-hidden>
+            <span>+</span>
+            <span>+</span>
+            <span className="cine-cue">Scroll to explore</span>
+            <span>+</span>
+            <span>+</span>
           </div>
-          <div className="letterbox top" aria-hidden />
-          <div className="letterbox bottom" aria-hidden />
-          <span className="scroll-cue" aria-hidden>
-            Scroll
-          </span>
+        </div>
+      </section>
+
+      {/* the statement */}
+      <section className="statement">
+        <h1 className="t-xl split">
+          <span className="indent">Physics,</span>
+          <br />
+          made visible
+        </h1>
+        <div className="statement-side reveal">
+          <p className="t-lead">Ask any question. RealSim solves it with real equations, checks its own answer, and shows it happening in 3D, right in your browser.</p>
+          <div className="pill-row">
+            <a className="pill pill-dark magnetic" href="#ask">
+              Ask a question <Dot />
+            </a>
+            <a className="pill pill-outline magnetic" href="#sims">
+              Explore the labs
+            </a>
+          </div>
         </div>
       </section>
 
       {/* ask */}
-      <section className="home-ask" id="ask">
-        <h2 className="display split">
-          Ask it like you’d ask a teacher.
-          <br />
-          <em>Get the physics, not a guess.</em>
-        </h2>
+      <section className="home-section home-ask" id="ask">
+        <div className="sec-head">
+          <h2 className="t-l split">Ask it like you’d ask a teacher</h2>
+          <p className="t-label reveal">Get the physics, not a guess. Every number in the answer comes from the equations.</p>
+        </div>
         <form
           className="ask-bar reveal"
           onSubmit={(e) => {
@@ -300,115 +337,67 @@ export function Home({
             if (question.trim()) onAsk(question.trim())
           }}
         >
-          <Spark size={18} className="ask-icon" />
-          <input aria-label="Ask a physics question" placeholder="e.g. Why doesn’t a heavier object fall faster?" value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <button type="submit" className="btn-ink magnetic" disabled={!question.trim()}>
-            Explore
+          <input aria-label="Ask a physics question" placeholder="Why doesn’t a heavier object fall faster?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <button type="submit" className="pill pill-dark magnetic" disabled={!question.trim()}>
+            Solve it <Dot />
           </button>
         </form>
         {llmStatus && !llmStatus.startsWith('Checking') && <p className="ask-note">{llmStatus} Numerical problems still work without it.</p>}
-        <div className="ask-examples stagger">
-          {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" onClick={() => onAsk(ex)}>
-              {ex}
-            </button>
-          ))}
+        <div className="ask-list">
+          <span className="t-label">Or try one of these</span>
+          <ol className="stagger">
+            {EXAMPLES.map((ex, i) => (
+              <li key={ex}>
+                <button type="button" onClick={() => onAsk(ex)}>
+                  <span className="row-n">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="row-text">{ex}</span>
+                  <span className="row-go" aria-hidden>
+                    →
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 
       {/* the labs */}
       <section className="home-section" id="sims">
-        <div className="section-head reveal">
-          <span className="kicker">The labs</span>
-          <h2 className="display split">
-            Nine experiments. <em>Every one checks itself.</em>
-          </h2>
-          <p>Change anything and watch what happens. Each simulation tests its own physics as it runs, and shows you the result of every check.</p>
+        <div className="sec-head">
+          <h2 className="t-l split">The labs</h2>
+          <p className="t-label reveal">
+            {cap(count(sims.length))} experiments. Change anything and watch what happens: each one tests its own physics as it runs.
+          </p>
         </div>
-        <div className="sim-grid stagger">
+        <div className="work-grid">
           {sims.map((c, i) => (
-            <button key={c.id} type="button" className={`sim-card ${i < 2 ? 'wide' : ''}`} onClick={() => onOpenSim(c.id, c.title)}>
-              <span className="sim-shot">
-                <img src={thumb(c.id)} alt="" decoding="async" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
-                <span className="sim-kind">{c.kind}</span>
+            <button key={c.id} type="button" className={`work-card ${i < 4 ? 'big' : ''}`} onClick={() => onOpenSim(c.id, c.title)}>
+              <span className="work-shot">
+                <img src={thumb(c.id)} alt="" decoding="async" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+                <span className="work-hover" aria-hidden>
+                  Open the lab <Dot />
+                </span>
               </span>
-              <span className="sim-meta">
-                <b>{c.title}</b>
-                <span className="sim-desc">{c.description}</span>
-                <span className="sim-open">Open the lab →</span>
+              <span className="work-label">
+                {c.kind} • {c.id.startsWith('engine:') ? 'Live engine' : 'Guided lesson'}
               </span>
+              <span className="work-title">{c.title}</span>
+              <span className="work-desc">{c.description}</span>
             </button>
           ))}
         </div>
       </section>
 
-      {/* the Ethiopian textbooks, in 3D */}
-      {book && (
-        <section className="home-section textbook" id="textbook">
-          <div className="section-head reveal">
-            <span className="kicker">Ethiopian curriculum</span>
-            <h2 className="display split">
-              Your textbook’s figures, <em>alive in 3D.</em>
-            </h2>
-            <p>The figures from the Grade 11 and Grade 12 physics textbooks, rebuilt as labs you can run. The numbers come out exactly as in the book, because the physics computes them.</p>
-          </div>
-          <div className="tb-tabs" role="radiogroup" aria-label="Grade">
-            {[11, 12].map((g) => (
-              <button key={g} type="button" role="radio" aria-checked={grade === g} className={grade === g ? 'on' : undefined} onClick={() => setGrade(g)}>
-                Grade {g}
-              </button>
-            ))}
-          </div>
-          <div className="tb-grid">
-            {book.figures
-              .filter((f) => f.grade === grade)
-              .map((f) => {
-                const label = `${book.books[f.book].replace(/, Student Textbook.*\((.*)\)/, ' ($1)')} · Figure ${f.figure}`
-                return (
-                  <button key={f.id} type="button" className="tb-card" onClick={() => onOpenFigure(f, label)}>
-                    <span className="tb-shot">
-                      <img
-                        src={`/thumbs/fig-${f.id}.jpg`}
-                        alt=""
-                        decoding="async"
-                        onError={(e) => {
-                          // fall back to the lab's own thumbnail
-                          const img = e.currentTarget
-                          if (!img.dataset.fallback) {
-                            img.dataset.fallback = '1'
-                            img.src = thumb(f.lab)
-                          } else img.style.visibility = 'hidden'
-                        }}
-                      />
-                      <span className="tb-fig">Fig. {f.figure}</span>
-                    </span>
-                    <span className="tb-meta">
-                      <span className="tb-unit">
-                        Grade {f.grade}
-                        {f.book === 'g12_2011' ? ' (2011 edition)' : ''} · Unit {f.unit}
-                      </span>
-                      <b>{f.title}</b>
-                    </span>
-                  </button>
-                )
-              })}
-          </div>
-          <p className="tb-credit">{book.credit}</p>
-        </section>
-      )}
-
       {/* how */}
       <section className="home-section how">
-        <div className="section-head reveal">
-          <span className="kicker">How it works</span>
-          <h2 className="display split">
-            The AI reads and explains. <em>The physics is code.</em>
-          </h2>
+        <div className="sec-head">
+          <h2 className="t-l split">How it works</h2>
+          <p className="t-label reveal">The AI reads and explains. The physics is code.</p>
         </div>
-        <ol className="steps stagger">
+        <ol className="how-rows stagger">
           {STEPS.map((st) => (
             <li key={st.n}>
-              <span className="step-n">{st.n}</span>
+              <span className="row-n">{st.n}</span>
               <b>{st.title}</b>
               <p>{st.text}</p>
             </li>
@@ -420,37 +409,27 @@ export function Home({
       <section className="home-section meet">
         <div className="meet-art reveal">
           <LunaPortrait paused={covered} />
+          <span className="meet-tag">Your tutor</span>
         </div>
-        <div className="meet-copy reveal">
-          <span className="kicker">Your tutor</span>
-          <h2 className="display split">
-            Meet {TUTOR.name}. <em>She explains, the physics decides.</em>
-          </h2>
-          <p>{TUTOR.intro}</p>
-          <ul className="meet-points">
-            <li>Walks you through each lab step by step, and points at the force or the moment she’s talking about.</li>
+        <div className="meet-copy">
+          <h2 className="t-l split">Meet {TUTOR.name.replace(/ /g, "\u00a0")}</h2>
+          <p className="t-lead reveal">He explains. The physics decides. {TUTOR.intro}</p>
+          <ul className="meet-points stagger">
+            <li>Walks you through each lab step by step, and points at the force or the moment he’s talking about.</li>
             <li>Answers your questions out loud, in plain words, using only the numbers the engine computed.</li>
             <li>Asks you to predict first, then shows you what really happens.</li>
           </ul>
-          <button type="button" className="btn-ink magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
-            Take a lesson with {TUTOR.name}
+          <button type="button" className="pill pill-dark magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
+            Take a lesson with {TUTOR.name} <Dot />
           </button>
         </div>
       </section>
 
       {/* subjects */}
       <section className="home-section">
-        <div className="section-head reveal">
-          <span className="kicker">The curriculum</span>
-          <h2 className="display split">
-            {s ? (
-              <>
-                {s.branches} branches of physics, <em>school to university.</em>
-              </>
-            ) : (
-              'Loading the curriculum…'
-            )}
-          </h2>
+        <div className="sec-head">
+          <h2 className="t-l split">The curriculum</h2>
+          <p className="t-label reveal">{s ? `${cap(count(s.branches))} branches of physics, from school to university.` : 'Loading the curriculum…'}</p>
         </div>
         <div className="subjects stagger">
           {groups.map((g, i) => {
@@ -459,7 +438,7 @@ export function Home({
             const ready = bs.reduce((k, b) => k + b.counts.solvable, 0)
             return (
               <button key={g} type="button" className="subject" onClick={() => onExplore(g)}>
-                <span className="subject-n">{String(i + 1).padStart(2, '0')}</span>
+                <span className="row-n">{String(i + 1).padStart(2, '0')}</span>
                 <span className="subject-name">{g}</span>
                 <span className="subject-branches">{bs.map((b) => b.title).join(' · ')}</span>
                 <span className="subject-meter" aria-label={`${ready} of ${total} sections ready`}>
@@ -468,7 +447,7 @@ export function Home({
                 <span className="subject-count">
                   {ready}/{total}
                 </span>
-                <span className="subject-go" aria-hidden>
+                <span className="row-go" aria-hidden>
                   →
                 </span>
               </button>
@@ -501,16 +480,24 @@ export function Home({
         </section>
       )}
 
+      {/* the closing call, like Lusion's "Let's work together" panel */}
+      <section className="cta">
+        <a className="cta-panel" href="#ask">
+          <span className="t-label">Got a physics question?</span>
+          <span className="cta-title">
+            Let’s work it out <span className="cta-arrow">→</span>
+          </span>
+        </a>
+      </section>
+
       <Cursor scope={root} />
       <footer className="home-foot">
         <span className="brand">
           <span className="brand-mark" aria-hidden />
-          <span className="brand-name">
-            Real<b>Sim</b>
-          </span>
+          <span className="brand-name">RealSim</span>
         </span>
         <span>Physics is computed and checked by code; the AI only reads your question and explains.</span>
-        <span className="credits">Studio lighting: Poly Haven (CC0).</span>
+        <span className="credits">Studio lighting: Poly Haven (CC0). Dr. Toby 3D model made with Tripo AI (CC BY 4.0).</span>
       </footer>
     </div>
   )

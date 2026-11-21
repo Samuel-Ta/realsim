@@ -2,6 +2,89 @@
 
 **Where textbook physics meets the real world.**
 
+**Track: Education** · STEM2Connect AI Hackathon 2026
+
+RealSim is a physics lab for students who don't have one. A student asks a physics question the way they'd ask a teacher,
+or opens one of a dozen experiments, and RealSim builds it as a live 3D lab they can change with sliders. Dr. Toby, a cat
+scientist in a lab coat, explains what is going on in short, narrated explainer films, and the student can then measure a
+real experiment on their own phone and compare it with the theory, honestly, with uncertainties.
+
+## What a student can do
+
+- **Ask it like you'd ask a teacher.** Type a problem in plain English ("A 2 kg block sits on a 30° ramp…"). A two-stage reader
+  picks the kind of problem and reads its values, checked against the text; the physics engine solves it; a 3D lab shows it,
+  with the forces drawn to scale, and a step-by-step lesson walks through the solution.
+- **Open a lab.** Pendulum, lenses and mirrors, electric fields, standing waves on a string, orbits, a gas in a cylinder,
+  projectiles, an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube.
+  Most are live scenes: move a slider and the experiment changes in front of you, driven by the engine's numbers (the lens,
+  projectile and circuit scenes are still fixed staging).
+- **Press "Explain it".** Each lab has a short explainer film in the style of a science channel: real-looking objects cut open
+  on a desk, glowing physics drawn on top, a moving camera with close-ups, big captions a few words at a time, and Dr. Toby
+  narrating with a natural voice. The explainers teach the idea first and keep the numbers out of the narration. Titles include
+  *Why a pendulum keeps perfect time*, *Why a lens turns the world upside down*, *How a bulb lights up instantly*, *Why a balloon
+  shrinks in the freezer*, *Why a block suddenly slides* and *The coin and the feather*.
+- **Explore the curriculum.** Sections with formulas, a calculator, the simulation, questions and practice problems.
+- **Measure a real experiment (the video lab).** Film a ball rolling off a table on a phone; RealSim tracks it, measures g and the
+  launch speed with honest uncertainties, compares them with the prediction, and an AI investigator, limited to the evidence,
+  suggests what explains any gap. Details below.
+
+## The rule that keeps it trustworthy
+
+**Physics is deterministic code, never the AI.** Every number on screen is an input the student gave, a result from the physics
+engine, or a display scale. The AI reads problems, chooses what to say and which fixed drawing actions to use, and explains
+results; code checks everything it produces. The 3D scenes and explainers only draw what the engine computed.
+
+## How we used AI
+
+**In the product**
+
+- **Problem reader and tutor** (`backend/llm.py`, one module behind a provider switch): a free local model through
+  [Ollama](https://ollama.com) (qwen2.5:3b) by default, or Claude through the Anthropic API, or AI off. It reads problems into
+  structured values (each checked against the text by code), writes the tutor's explanations, and ranks candidate causes in the
+  video lab's investigator. Code validates every answer.
+- **Dr. Toby's voice:** [Piper](https://github.com/rhasspy/piper), a free neural text-to-speech model that runs locally
+  (voice `en_US-ryan-high`), served by `backend/tts.py`. If it is missing, captions play without sound.
+- **Dr. Toby himself:** the 3D model was generated with Tripo from the team's own drawing of the character, then rigged in
+  Blender with scripts (`frontend/_dr_toby/rig/`) and animated live in the browser from the narration (head nods on stressed
+  syllables, pencil gestures at the start of each phrase, ear flicks, breathing, a waving tail).
+
+**In development (disclosure, as the rules ask)**
+
+- **Claude (Anthropic)** was used as an AI coding assistant throughout, in Claude Code and the Claude app. It wrote and refactored
+  large parts of the code under the builder's direction: the 3D lab and explainer system (React Three Fiber scenes, camera
+  shots, captions, live scenes driven by the engine), the physics-lab restyle, the Piper voice endpoint, Dr. Toby's rig and
+  animation scripts, tests, and these docs. The builder set the goals and the physics rules above, chose the designs, and
+  reviewed and tested the results in the running app.
+- Physics models, equations and test cases were checked against hand calculations and known answers; no physics result
+  comes from an AI.
+
+## Run it
+
+Backend (Python 3.11+):
+
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/activate        # Windows; use `source .venv/bin/activate` on macOS/Linux
+pip install -r requirements.txt
+uvicorn api:app --reload --reload-exclude .venv --reload-exclude uploads   # port 8000
+```
+
+The first start downloads Dr. Toby's voice (about 110 MB) into `backend/voices/`.
+
+AI (free, local, optional): install [Ollama](https://ollama.com), then `ollama pull qwen2.5:3b`. Without it, the labs, explainers
+and voice all work; typed questions need the AI.
+
+Frontend (Node 20.19+):
+
+```bash
+cd frontend
+npm install
+npm run dev        # open http://localhost:5173 (proxies /api to the backend)
+```
+
+## The video lab: measure a real experiment
+
 A student types a projectile problem, films the real experiment on a phone, and RealSim shows where theory and
 reality agree, where they don't, and by how much, with honest uncertainties. Then an AI investigator, limited to
 the measured evidence, suggests what might explain the gap and what to try next.
@@ -89,7 +172,7 @@ backend/    Python 3.11+, FastAPI
 frontend/   Vite + React + TypeScript; the trajectory is drawn as SVG from the backend's samples
 ```
 
-## Setup
+## Setup details (AI providers)
 
 Backend (Python 3.11+):
 
@@ -116,7 +199,7 @@ cd frontend
 npm install
 ```
 
-## Run
+## Run details
 
 - Backend: `cd backend && uvicorn api:app --reload --reload-exclude .venv --reload-exclude uploads` (port 8000)
 - Frontend: `cd frontend && npm run dev`, then open http://localhost:5173 (it proxies `/api` to the backend)

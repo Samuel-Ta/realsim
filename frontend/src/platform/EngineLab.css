@@ -418,3 +418,148 @@
   background: var(--accent-soft);
   border: 1px solid rgba(43, 89, 255, 0.25);
 }
+
+/* opens the matching Infinite Desk-style Short */
+.elab-watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  margin-right: 10px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font: 500 13px/1 var(--font-ui, system-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.elab-watch:hover {
+  background: #2b2e3a;
+}
+
+/* ---------- cinematic layout: the scene is the page; controls float over it; numbers on request ---------- */
+.elab.cinematic {
+  background: #e6d8c6;
+}
+.elab.cinematic .elab-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  border-bottom: 0;
+  background: linear-gradient(rgba(230, 216, 198, 0.85), rgba(230, 216, 198, 0));
+}
+.elab.cinematic .elab-main {
+  position: relative;
+  display: block;
+  flex: 1;
+}
+.elab.cinematic .elab-stage {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  display: block;
+}
+.elab.cinematic .elab-figure {
+  position: absolute !important;
+  inset: 0;
+  height: auto !important;
+  min-height: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.elab.cinematic .elab-title {
+  position: absolute;
+  left: 340px;
+  top: 70px;
+  z-index: 4;
+  max-width: 520px;
+  pointer-events: none;
+}
+.elab.cinematic .elab-title h1 {
+  font-size: clamp(1.4rem, 2.4vw, 2.2rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.elab.cinematic .elab-graphs,
+.elab.cinematic .elab-error {
+  display: none;
+}
+.elab.cinematic .elab-side {
+  position: absolute;
+  top: 70px;
+  bottom: 18px;
+  z-index: 5;
+  width: 300px;
+  max-height: calc(100% - 88px);
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  border-radius: 18px;
+  background: rgba(250, 246, 240, 0.72);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 18px 50px -24px rgba(60, 40, 20, 0.35);
+}
+.elab.cinematic .elab-controls {
+  left: 18px;
+  bottom: auto;
+}
+.elab.cinematic .elab-readouts {
+  right: 18px;
+  width: 320px;
+  transform: translateX(calc(100% + 30px));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.3s;
+}
+.elab.cinematic.numbers-open .elab-readouts {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+.elab-numbers-toggle {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 7;
+  padding: 10px 16px !important;
+  border-radius: 999px !important;
+  background: rgba(20, 16, 12, 0.55) !important;
+  color: #fff !important;
+  backdrop-filter: blur(8px);
+  font-size: 0.85rem;
+}
+.elab.cinematic.numbers-open .elab-numbers-toggle {
+  right: 352px;
+}
+.elab.cinematic .live3d {
+  position: absolute;
+  inset: 0;
+}
+
+.elab.cinematic .elab-view {
+  top: auto !important;
+  right: auto !important;
+  bottom: 18px !important;
+  left: 336px !important;
+  z-index: 7;
+}
+.elab.cinematic .elab-play {
+  top: auto !important;
+  right: auto !important;
+  bottom: 18px !important;
+  left: 520px !important;
+  z-index: 7;
+}
+
+/* concepts first: the engine's caption (full of numbers) stays in the numbers drawer */
+.elab.cinematic .elab-title p,
+.elab.cinematic .elab-source {
+  display: none;
+}

@@ -20,6 +20,7 @@ import comparison
 import llm
 import mystery
 import physics
+import tts
 import videos
 from calibration import Calibration, origin_below_edge, rotate_points
 from families import registry
@@ -66,6 +67,7 @@ async def _lifespan(_app):
 
 
 app = FastAPI(title="RealSim", lifespan=_lifespan)
+tts.warm()  # load the narrator voice in the background
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("REALSIM_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(","),
@@ -113,6 +115,21 @@ def resolve_problem(spec: ProblemSpec) -> ParsedProblem:
         launch_speed_source=source,
         ramp_speeds=ramp_speeds,
     )
+
+
+class SpeakRequest(BaseModel):
+    text: str = PydField(min_length=1, max_length=600)
+
+
+@app.post("/api/tts")
+def speak(req: SpeakRequest):
+    """The tutor's line as natural speech (Piper, offline). 503 when the voice isn't set up: the
+    browser then falls back to its own voice."""
+    try:
+        wav = tts.speak_wav(req.text)
+    except tts.Unavailable as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    return Response(content=wav, media_type="audio/wav", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/health")

@@ -2,7 +2,7 @@
 // playback dock and the information sheet float over it. The solving logic is unchanged: inputs are
 // debounced, cancellable and versioned, and every scene is frozen before anything reads it.
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { ApiError, getFamilies, readProblem, solveFamily } from '../api'
 import type { ComparisonCard, FamilyInfo, LearningPlan, QuestionAnalysis, SceneGraph } from '../scene/SceneGraph'
 import { createClock } from '../three/clock'
@@ -19,7 +19,11 @@ import { Dock, type SheetTab } from './workspace/Dock'
 import { ExperimentPanel } from './workspace/ExperimentPanel'
 import { InfoSheet } from './workspace/InfoSheet'
 import { TUTOR } from '../tutor'
+import { shortForLab } from '../shorts/catalog'
 import './Lab.css'
+
+// the narrated, cut-open explanation, played over the stage
+const Explainer = lazy(() => import('../shorts/ShortPlayer'))
 import './Workspace.css'
 
 type Params = Record<string, number | string>
@@ -50,6 +54,9 @@ export default function Lab({
 }) {
   const [families, setFamilies] = useState<FamilyInfo[]>([])
   const [family, setFamily] = useState('incline')
+  // which lab's explainer is playing: it shows only in that lab, and only while the lab is on screen
+  const [explaining, setExplaining] = useState<string | null>(null)
+  const explainer = shortForLab(family)
   const [params, setParams] = useState<Params | null>(null)
   const [scene, setScene] = useState<SceneGraph | null>(null)
   const [ghost, setGhost] = useState<SceneGraph | null>(null)
@@ -300,6 +307,11 @@ export default function Lab({
             {error ?? 'Preparing the lab…'}
           </div>
         )}
+        {explaining === family && active && explainer && (
+          <Suspense fallback={null}>
+            <Explainer inline startId={explainer.id} onClose={() => setExplaining(null)} onTry={() => setExplaining(null)} />
+          </Suspense>
+        )}
       </div>
 
       {/* top bar: identity, where you are, the question */}
@@ -322,6 +334,14 @@ export default function Lab({
               </>
             )}
           </span>
+          {explainer && active && !formula && (
+            <button type="button" className="ws-explain" onClick={() => setExplaining(family)} disabled={explaining === family} title={explainer.title}>
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden>
+                <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+              </svg>
+              Explain it
+            </button>
+          )}
         </div>
         <form
           className="qbar"

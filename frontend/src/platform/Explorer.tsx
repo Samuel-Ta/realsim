@@ -317,7 +317,7 @@ function SectionPanel({ id, onClose, onAsk, onOpenFamily }: { id: string; onClos
       {error && <p className="error">{error}</p>}
       {sec && (
         <>
-          <Segmented label="Section view" className="ex-tabs" value={tab} onChange={setTab} options={tabs} />
+          <Segmented label="Section view" className="ex-tabs" value={tab} onChange={(v) => setTab(v as Tab)} options={tabs} />
           <div className="ex-panel-body">
             {tab === 'learn' && (
               <div className="learn">

@@ -4,19 +4,19 @@
 // clamps, board, glass cell, stars) are presentation only, and no number is drawn that the engine
 // didn't send.
 
-import { ContactShadows, Line, MeshTransmissionMaterial, OrbitControls, PerformanceMonitor, Stars, Trail } from '@react-three/drei'
+import { ContactShadows, Line, MeshTransmissionMaterial, OrbitControls, PerformanceMonitor, Trail } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import * as THREE from 'three'
 import type { Line2, LineSegments2 } from 'three-stdlib'
-import { EnergyStreams, LightingRig, Platform, ReferenceRings, SkyDome } from '../three/environment'
+import { DeskRoom, ROOM_BACKGROUND, StudioReflections } from '../shorts/studio'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector, useLabel } from '../three/labels'
 import { PhysicalMaterial } from '../three/materials'
 import { Model, preloadModels } from '../three/models'
 import { antialias, occlusion } from '../three/postfx'
-import { ENVIRONMENTS, POST, QUALITY, type EnvironmentId, type QualitySettings, type QualityTier } from '../three/visualConfig'
+import { POST, QUALITY, type EnvironmentId, type QualitySettings, type QualityTier } from '../three/visualConfig'
 import { animDuration, colourCode, frameAt, FrameStore, ROLE_COLOR } from './figureAnim'
 import type { CirclePrim, ComponentPrim, Figure, LinePrim, P2, PolygonPrim, TextPrim } from './figure'
 
@@ -118,7 +118,7 @@ const glow = (c: string, k: number) => new THREE.Color(c).multiplyScalar(k)
 const towards = (dir: THREE.Vector3) => new THREE.Quaternion().setFromUnitVectors(Y, dir.clone().normalize())
 
 /** A glowing (or metal) tube through points. */
-function Tube({ pts, radius, color, k = 2.4, opacity = 1, metal }: { pts: THREE.Vector3[]; radius: number; color: string; k?: number; opacity?: number; metal?: boolean }) {
+function Tube({ pts, radius, color, k = 2.4, opacity = 1, metal, insulated }: { pts: THREE.Vector3[]; radius: number; color: string; k?: number; opacity?: number; metal?: boolean; insulated?: boolean }) {
   const geo = useMemo(() => {
     const path = new THREE.CurvePath<THREE.Vector3>()
     for (let i = 1; i < pts.length; i++) if (pts[i].distanceToSquared(pts[i - 1]) > 1e-14) path.add(new THREE.LineCurve3(pts[i - 1], pts[i]))
@@ -128,8 +128,31 @@ function Tube({ pts, radius, color, k = 2.4, opacity = 1, metal }: { pts: THREE.
   useEffect(() => () => geo?.dispose(), [geo])
   if (!geo) return null
   return (
-    <mesh geometry={geo} castShadow={metal}>
-      {metal ? <meshStandardMaterial color={color} metalness={0.85} roughness={0.32} /> : <meshBasicMaterial color={glow(color, k)} toneMapped={false} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />}
+    <mesh geometry={geo} castShadow={metal || insulated}>
+      {insulated ? <meshPhysicalMaterial color={color} roughness={0.42} clearcoat={0.5} clearcoatRoughness={0.3} /> : metal ? <meshStandardMaterial color={color} metalness={0.85} roughness={0.32} /> : <meshBasicMaterial color={glow(color, k)} toneMapped={false} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} />}
+    </mesh>
+  )
+}
+
+/** A cord drawn as a real 3D tube that follows an animated line every frame (a string, a thread). */
+function AnimCord({ p, ctx, z, radius, color }: { p: LinePrim; ctx: Ctx; z: number; radius: number; color: string }) {
+  const mesh = useRef<THREE.Mesh>(null)
+  const build = (pts: THREE.Vector3[]) => (pts.length < 2 ? null : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.min(220, Math.max(8, pts.length * 2)), radius, 7, false))
+  const first = useMemo(() => build(p.points.map((q) => ctx.m.v(q, z))), [p, ctx.m, z, radius]) // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(() => {
+    const pts = ctx.frame.now[p.id]
+    const m = mesh.current
+    if (!pts || !m || pts.length < 2) return
+    const g = build(pts.map((q) => ctx.m.v(q, z)))
+    if (!g) return
+    m.geometry.dispose()
+    m.geometry = g
+  })
+  useEffect(() => () => mesh.current?.geometry.dispose(), [])
+  if (!first) return null
+  return (
+    <mesh ref={mesh} geometry={first} castShadow>
+      <meshPhysicalMaterial color={color} roughness={0.8} sheen={1} sheenRoughness={0.5} sheenColor="#ffffff" />
     </mesh>
   )
 }
@@ -275,7 +298,15 @@ function LineThing({ p, ctx }: { p: LinePrim; ctx: Ctx }) {
 
   if (pts.length < 2) return null
   if (p.id && ctx.animated.has(p.id)) {
-    const string = p.role === 'wire' && p.points.length > 2 // a vibrating string glows; a pendulum's cord doesn't
+    const string = p.role === 'wire' && p.points.length > 2
+    if (p.role === 'wire' && !dashed)
+      // a real cord: a red braided string for the waves, a dark thread for a pendulum
+      return (
+        <>
+          <AnimCord p={p} ctx={ctx} z={z} radius={size * (string ? 0.0042 : 0.0016)} color={string ? '#c8382c' : '#2f3136'} />
+          {label}
+        </>
+      )
     return (
       <>
         <AnimLine p={p} ctx={ctx} z={z} color={string ? ROLE_COLOR.wave : color} k={string ? 2.6 : p.role === 'wire' ? 1.1 : p.role === 'force' ? 2.4 : 1.8} width={string ? 5 : p.role === 'wire' ? 2.2 : p.role === 'force' ? 4 : 2} dashed={dashed} />
@@ -328,7 +359,7 @@ function LineThing({ p, ctx }: { p: LinePrim; ctx: Ctx }) {
       if (!dashed)
         return (
           <>
-            <Tube pts={pts} radius={size * 0.0045} color="#c98a4b" metal />
+            <Tube pts={pts} radius={size * 0.0055} color="#c7322b" insulated />
             {label}
           </>
         )
@@ -384,17 +415,31 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
   let body: ReactElement
   if (sign) {
     const c = p.label === '+' ? '#ff5a5a' : '#5a9bff'
-    const R = Math.max(r, size * 0.028)
+    const R = Math.max(r, size * 0.042)
+    // a polished conducting sphere on a clear acrylic stand, as on a school electrostatics bench
+    const standH = Math.max(0.05, pos.y - 0.02)
     body = (
       <>
         <mesh castShadow>
-          <sphereGeometry args={[R, 40, 24]} />
-          <meshStandardMaterial color={c} emissive={c} emissiveIntensity={1.6} roughness={0.25} metalness={0.1} toneMapped={false} />
+          <sphereGeometry args={[R, 48, 32]} />
+          <meshPhysicalMaterial color="#e9edf2" metalness={1} roughness={0.1} clearcoat={1} envMapIntensity={1.4} />
         </mesh>
-        <mesh>
-          <sphereGeometry args={[R * 2.1, 32, 16]} />
-          <meshBasicMaterial color={c} transparent opacity={0.12} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <mesh rotation-x={Math.PI / 2}>
+          <torusGeometry args={[R * 1.005, R * 0.09, 12, 64]} />
+          <meshStandardMaterial color={c} roughness={0.4} />
         </mesh>
+        {ctx.layout.plane !== 'floor' && (
+          <group position={[0, -R - standH / 2, 0]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[R * 0.16, R * 0.16, standH, 20]} />
+              <meshPhysicalMaterial color="#f4f8fb" roughness={0.05} transmission={ctx.q.materials === 'full' ? 0.95 : 0} transparent opacity={0.6} thickness={R * 0.3} />
+            </mesh>
+            <mesh position={[0, -standH / 2 + R * 0.08, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[R * 0.8, R * 0.9, R * 0.16, 40]} />
+              <meshStandardMaterial color="#2b2e35" roughness={0.5} />
+            </mesh>
+          </group>
+        )}
         <Label id={`charge-${p.center.join(',')}`} at={pos.clone().add(new THREE.Vector3(0, R * 1.9, 0))} text={p.label} color={c} />
       </>
     )
@@ -432,6 +477,25 @@ function CircleThing({ p, ctx }: { p: CirclePrim; ctx: Ctx }) {
         <sphereGeometry args={[size * 0.012, 24, 16]} />
         <meshStandardMaterial color={c} emissive={c} emissiveIntensity={2.2} toneMapped={false} />
       </mesh>
+    )
+  } else if (p.role === 'body' && ctx.engine === 'pendulum') {
+    // a turned brass bob with a hook, as in a school pendulum set
+    const R = Math.max(r, size * 0.026)
+    body = (
+      <group>
+        <mesh castShadow>
+          <sphereGeometry args={[R, 48, 32]} />
+          <meshPhysicalMaterial color="#c9a24a" metalness={1} roughness={0.22} clearcoat={0.6} clearcoatRoughness={0.2} />
+        </mesh>
+        <mesh position={[0, R * 1.05, 0]} castShadow>
+          <cylinderGeometry args={[R * 0.12, R * 0.18, R * 0.3, 16]} />
+          <meshPhysicalMaterial color="#c9a24a" metalness={1} roughness={0.25} />
+        </mesh>
+        <mesh position={[0, R * 1.32, 0]} rotation-y={Math.PI / 2}>
+          <torusGeometry args={[R * 0.14, R * 0.035, 8, 24]} />
+          <meshStandardMaterial color="#b9c2cc" metalness={1} roughness={0.25} />
+        </mesh>
+      </group>
     )
   } else if (p.role === 'body') {
     body = (
@@ -571,8 +635,8 @@ function OpticalElement({ p, pts, ctx }: { p: LinePrim; pts: THREE.Vector3[]; ct
         )}
       </mesh>
       <mesh position={centre} rotation-y={Math.PI / 2}>
-        <torusGeometry args={[R * 1.005, R * 0.008, 8, 96]} />
-        <meshBasicMaterial color={glow('#7fe4ff', 1.6)} toneMapped={false} />
+        <torusGeometry args={[R * 1.005, R * 0.012, 12, 96]} />
+        <meshStandardMaterial color="#2b2e35" metalness={0.8} roughness={0.35} />
       </mesh>
       <Model name="lens_mount" position={centre} scale={R} />
       <Rod a={base} b={foot.clone().add(new THREE.Vector3(0, -R * 0.1, 0))} r={R * 0.035}>
@@ -698,6 +762,36 @@ function BallisticLauncher({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
   return <Model name="launcher" position={at} scale={ctx.m.s} />
 }
 
+/** A mechanical vibration generator beside the string's driven end, as in Melde's experiment (decoration). */
+function Vibrator({ at }: { at: THREE.Vector3 }) {
+  return (
+    <group position={at}>
+      <mesh position={[0, 0.17, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.42, 0.34, 0.34]} />
+        <meshPhysicalMaterial color="#2a2d33" roughness={0.45} clearcoat={0.4} />
+      </mesh>
+      <mesh position={[0, 0.17, 0.172]}>
+        <circleGeometry args={[0.11, 40]} />
+        <meshStandardMaterial color="#121418" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.17, 0.174]}>
+        <ringGeometry args={[0.105, 0.125, 40]} />
+        <meshStandardMaterial color="#9aa1ab" metalness={0.9} roughness={0.3} />
+      </mesh>
+      <mesh position={[0.13, 0.3, 0.172]}>
+        <circleGeometry args={[0.018, 16]} />
+        <meshBasicMaterial color={glow('#55e6a5', 2)} toneMapped={false} />
+      </mesh>
+      {[-0.14, 0.14].map((x) => (
+        <mesh key={x} position={[x, 0.015, 0]}>
+          <boxGeometry args={[0.08, 0.03, 0.3]} />
+          <meshStandardMaterial color="#1b1d21" roughness={0.6} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 /** The string's two fixed ends: clamps on posts. */
 function Clamps({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
   const s = figure.layers.find((x): x is LinePrim => x.kind === 'line' && x.id === 'sum')
@@ -725,6 +819,7 @@ function Clamps({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
             <cylinderGeometry args={[0.16, 0.18, 0.04, 32]} />
             <PhysicalMaterial name="graphite" envId={ctx.envId} quality={ctx.q} />
           </mesh>
+          {i === 0 && <Vibrator at={new THREE.Vector3(e.x - 0.5, 0, e.z)} />}
         </group>
       ))}
     </group>
@@ -750,7 +845,7 @@ function GlassCell({ pts, ctx }: { pts: THREE.Vector3[]; ctx: Ctx }) {
         )}
       </mesh>
       <lineSegments geometry={edges}>
-        <lineBasicMaterial color={glow('#b58aff', 2)} toneMapped={false} />
+        <lineBasicMaterial color="#3a3f48" />
       </lineSegments>
       <mesh position={[0, -size.y / 2 - 0.05, 0]} castShadow receiveShadow>
         <boxGeometry args={[size.x * 1.08, 0.1, depth * 1.6]} />
@@ -769,10 +864,17 @@ function Board({ figure, ctx }: { figure: Figure; ctx: Ctx }) {
   const a = ctx.m.v([x0, y0])
   const b = ctx.m.v([x1, y1])
   return (
-    <mesh position={[(a.x + b.x) / 2, ctx.layout.lift - 0.04, (a.z + b.z) / 2]} castShadow receiveShadow>
-      <boxGeometry args={[Math.abs(b.x - a.x) * 1.04, 0.06, Math.abs(b.z - a.z) * 1.08]} />
-      <meshStandardMaterial color="#123026" roughness={0.75} metalness={0.1} />
-    </mesh>
+    <group position={[(a.x + b.x) / 2, ctx.layout.lift - 0.04, (a.z + b.z) / 2]}>
+      {/* a grey plastic circuit baseboard, like a school electricity kit */}
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[Math.abs(b.x - a.x) * 1.04, 0.06, Math.abs(b.z - a.z) * 1.08]} />
+        <meshPhysicalMaterial color="#d4d8de" roughness={0.55} clearcoat={0.2} />
+      </mesh>
+      <mesh position={[0, -0.035, 0]} receiveShadow>
+        <boxGeometry args={[Math.abs(b.x - a.x) * 1.08, 0.04, Math.abs(b.z - a.z) * 1.12]} />
+        <meshStandardMaterial color="#3a3f48" roughness={0.6} />
+      </mesh>
+    </group>
   )
 }
 
@@ -853,6 +955,52 @@ function Planet({ radius }: { radius: number }) {
 // --- circuit components -------------------------------------------------------------------------
 
 
+/** An analog meter: a dark case with a white dial printed with its scale and letter. No needle: the reading
+ *  is the engine's, shown on the label. */
+function Meter({ r, letter }: { r: number; letter: string }) {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 192
+    const g = c.getContext('2d')!
+    g.fillStyle = '#f6f4ee'
+    g.fillRect(0, 0, 256, 192)
+    g.strokeStyle = '#1b1d21'
+    g.lineWidth = 3
+    g.beginPath()
+    g.arc(128, 170, 120, Math.PI * 1.15, Math.PI * 1.85)
+    g.stroke()
+    for (let i = 0; i <= 20; i++) {
+      const t = Math.PI * 1.15 + (Math.PI * 0.7 * i) / 20
+      const l = i % 5 === 0 ? 18 : 9
+      g.beginPath()
+      g.moveTo(128 + Math.cos(t) * 120, 170 + Math.sin(t) * 120)
+      g.lineTo(128 + Math.cos(t) * (120 - l), 170 + Math.sin(t) * (120 - l))
+      g.stroke()
+    }
+    g.fillStyle = '#c7322b'
+    g.font = 'bold 54px sans-serif'
+    g.textAlign = 'center'
+    g.fillText(letter, 128, 150)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [letter])
+  useEffect(() => () => tex.dispose(), [tex])
+  return (
+    <group>
+      <mesh castShadow>
+        <boxGeometry args={[r * 4.4, r * 1.6, r * 3.4]} />
+        <meshPhysicalMaterial color="#25282e" roughness={0.45} clearcoat={0.4} />
+      </mesh>
+      <mesh position={[0, r * 0.81, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[r * 3.8, r * 2.85]} />
+        <meshStandardMaterial map={tex} roughness={0.35} />
+      </mesh>
+    </group>
+  )
+}
+
 function Part({ c, ctx }: { c: ComponentPrim; ctx: Ctx }) {
   const z = ctx.layout.plane === 'floor' ? 0.06 : 0
   const a = useMemo(() => ctx.m.v(c.a, z), [c, ctx.m, z])
@@ -889,17 +1037,21 @@ function Part({ c, ctx }: { c: ComponentPrim; ctx: Ctx }) {
             <sphereGeometry args={[r * 0.6, 16, 12]} />
             <meshBasicMaterial color={glow('#ffd27a', 3)} toneMapped={false} />
           </mesh>
+          {/* screw base and holder */}
+          <mesh position={[0, -r * 2.15, 0]}>
+            <cylinderGeometry args={[r * 0.75, r * 0.75, r * 0.7, 24]} />
+            <meshStandardMaterial color="#c0c6ce" metalness={1} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -r * 2.8, 0]} castShadow>
+            <cylinderGeometry args={[r * 1.5, r * 1.7, r * 0.7, 32]} />
+            <meshStandardMaterial color="#1f2227" roughness={0.5} />
+          </mesh>
         </group>
       )
       break
     case 'ammeter':
     case 'voltmeter':
-      shape = (
-        <mesh castShadow>
-          <cylinderGeometry args={[r * 2.2, r * 2.2, r * 1.2, 40]} />
-          <meshPhysicalMaterial color="#e9edf2" roughness={0.3} clearcoat={0.8} />
-        </mesh>
-      )
+      shape = <Meter r={r} letter={c.type === 'ammeter' ? 'A' : 'V'} />
       break
     case 'capacitor':
       shape = (
@@ -1108,13 +1260,12 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
   const registry = useMemo(() => createLabelRegistry(), [])
   const { size, centre } = useMemo(() => figureFrame(figure, fit), [figure, fit])
   const q = QUALITY[quality]
-  const env = ENVIRONMENTS[layout.env]
   const floor = new THREE.Vector3(centre.x, 0, centre.z)
 
   const fx: ReactElement[] = [...occlusion(q, size)]
   if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom * 1.25} />)
   fx.push(<Vignette key="vig" offset={POST.vignette.offset} darkness={POST.vignette.darkness} />)
-  fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
+  fx.push(<ToneMapping key="tm" mode={ToneMappingMode.AGX} />)
   fx.push(...antialias(q))
 
   return (
@@ -1122,14 +1273,10 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
       <Canvas frameloop={paused ? 'never' : 'always'} shadows={q.softShadows ? 'variance' : true} dpr={q.dpr} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
         <LabelContext.Provider value={registry}>
           <PerformanceMonitor onDecline={() => setQuality((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
-          <color attach="background" args={[env.fog]} />
-          <fog attach="fog" args={[env.fog, size * 3, size * 11]} />
-          <SkyDome env={env} centre={floor} size={size} />
-          <LightingRig env={env} size={size} centre={centre} quality={q} envIntensity={1} />
-          <Platform env={env} centre={floor} size={size} gridVisibility={0.55} quality={q} />
-          {env.rings && <ReferenceRings centre={centre} size={size} color={env.grid.color} />}
-          {env.field && <EnergyStreams centre={centre} size={size} color={env.grid.color} />}
-          {engine === 'orbits' && <Stars radius={size * 14} depth={size * 6} count={2500} factor={3} fade speed={0.4} />}
+          {/* the same warm desk-and-window room as the explainers, scaled to this equipment */}
+          <color attach="background" args={[ROOM_BACKGROUND]} />
+          <StudioReflections />
+          <DeskRoom scale={size / 40} at={[floor.x, floor.y, floor.z]} extent={size * 1.5} />
           <ContactShadows position={[centre.x, 0.003, centre.z]} scale={size * 3} blur={2.6} opacity={0.55} far={size} resolution={quality === 'high' ? 1024 : 512} frames={quality === 'low' ? 1 : Infinity} />
 
           <FigureContent figure={figure} fit={fit} playing={playing} quality={q} />

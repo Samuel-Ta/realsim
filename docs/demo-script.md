@@ -1,30 +1,30 @@
-# RealSim: demo video script (about 2½ minutes)
+# RealSim: demo video script (about 4½ minutes; the limit is 6)
 
-Record the screen at 1280×800 or larger, with the browser zoomed so the plot fills the frame. Cut the waiting time while the local
-AI thinks, and say so on screen ("sped up").
+**Record:** Windows key + Alt + R (Xbox Game Bar) records the browser window with system sound, so Dr. Toby's voice is captured.
+Or use OBS. Record at 1920×1080 if you can, the browser full screen (F11). Speak over it with a headset mic, or record your
+voice-over afterwards. **Upload:** YouTube → Upload → Visibility **Unlisted** (or Public), then paste the link into Devpost.
 
-**This demo uses a third-party real video, not footage we filmed. Say so, and credit it on screen:** "Video: Shabtai Shpigler, ComPADRE,
-CC BY-NC-SA 3.0." Check the hackathon's rules against those licence terms before submitting.
+**Before recording:** backend and frontend running, voice working (press "Explain it" once to warm it up), Ollama running if you
+show a typed question. Close other tabs and notifications.
 
-**Before recording:** have `samples/internet/shpigler_cart/cart.mp4` ready, with the marks and settings from
-`samples/internet/README.md` beside you. Read the numbers below off the screen: they can shift slightly with your clicks. Use Chrome
-or Edge, and try Buddy's mic and voice once first, with the screen recorder capturing system audio so Buddy's voice is on the video.
+The judges score five things equally: the problem, the use of AI, whether it works, what you learned, and the presentation. The
+script touches each one.
 
-| Time | Screen | Voice-over |
-| ---- | ------ | ---------- |
-| 0:00 | Title, then the real launch playing | "Every physics student solves this problem. Almost nobody checks it against reality. RealSim does." |
-| 0:12 | Type "A ball leaves a 19 cm high ledge at 1.9 m/s. Where does it land?", then Read problem | "I type the problem in plain English. An AI reads out the numbers, and only the numbers: code checks that each one is really in the text." |
-| 0:25 | Parameter panel and predicted path | "The prediction comes from the equations, not the AI." |
-| 0:35 | Upload the video; credit on screen | "Now a real experiment: a physics teacher's video of a ball launched sideways, filmed at 400 frames a second." |
-| 0:45 | Set 400 fps; mark the ball, ruler ends, edge and track | "The file claims 25 frames a second, which would make gravity come out hundreds of times too small. So RealSim lets me give the true rate." |
-| 1:00 | Track ball; dots on the ball, then the plot | "RealSim follows the ball frame by frame and fits the flight. Measured g: 9.7 ± 0.35. The clip's author, analysing it independently, got the same launch speed to within 2%." |
-| 1:15 | Press "Walk me through it" and let Buddy speak over the first few steps: the ball freezes, the arrows appear, the dashed path lands on the footage | Stay quiet here and let Buddy talk. Then: "That's the student's own video, with the physics drawn on it. Every arrow comes from the measurement." |
-| 1:35 | Hold the mic and ask "Why does the ball speed up as it falls?" (sped up); Buddy answers with arrows | "I can just ask. The AI only chooses what to say and which picture to show. Code draws the picture, so it can't draw wrong physics." |
-| 1:50 | Compare table and checks, then Investigate the gap (sped up) | "Each prediction sits next to the measurement, in standard deviations. The investigator sees only this evidence, and each cause cites what supports it: the AI suggests, it doesn't decide." |
-| 2:05 | Show "Get the scale from the ball's size" on the tennis-ball clip | "And no lab is needed. With no ruler, just three clicks and the ball's known size, a bouncing tennis ball gives g = 10.2 ± 0.8." |
-| 2:10 | Try a mystery experiment; track it; the "Launch not horizontal" flag; guess and reveal | "No lab? RealSim sets a mystery. Something about this experiment isn't what the problem says. The checks spot it, I make my guess, and the reveal shows which evidence gave it away." |
-| 2:15 | Sample video with its true values; a test list | "Every measurement claim is tested against videos with known answers, including badly placed phones. So the error bars are honest." |
-| 2:25 | Logo and tagline | "RealSim: where textbook physics meets the real world." |
+| Time | Screen | You say |
+| ---- | ------ | ------- |
+| 0:00 | Home page, slow scroll | "Most students learn physics from equations on a page. Many schools have no lab. RealSim is a physics lab for students who don't have one." |
+| 0:15 | Click into the pendulum lab; the live 3D pendulum swinging | "Every experiment is a live 3D lab." |
+| 0:22 | Drag the length slider: the pendulum gets longer and slower | "Make the string longer, and it swings slower. Every motion here comes from our physics engine, not from an animation." |
+| 0:40 | Press **Explain it**; let Dr. Toby's explainer play for about 40 s, no talking over it | (stay quiet: let the explainer speak) |
+| 1:20 | Back to the live lab | "That's Dr. Toby. Each lab has a short explainer like this. It teaches the idea first and leaves the numbers out of the story." |
+| 1:30 | Open "The numbers" drawer | "When you want the numbers, they're here, straight from the engine." |
+| 1:40 | Two more labs, 10 s each: lens (image flips), Atwood or gas | "There are twelve: lenses, fields, waves, orbits, gas, projectiles, circuits and more." |
+| 2:05 | Home → type a problem, e.g. "A 2 kg block rests on a 30 degree ramp with a friction coefficient of 0.4. Does it slide?" | "You can also just ask, like you'd ask a teacher." |
+| 2:20 | The reader's values, then the 3D ramp lab and lesson steps | "An AI reads the numbers out of the question, and code checks every one against the text. Then the physics engine solves it, and the lesson walks through why." |
+| 2:50 | Toggle the forces / step through 2–3 lesson steps | "The arrows are drawn to scale from the engine's forces. The AI chooses what to say; it never computes the physics." |
+| 3:10 | Video lab: a sample video, tracked, with the comparison table | "And when a student has a phone, they can measure the real thing. RealSim tracks the ball and measures gravity with honest error bars. On a real lab video, it agreed with the author's own analysis within 2%." |
+| 3:40 | Back to an explainer close-up of Dr. Toby | "How we used AI: a local model reads problems and explains; Piper gives Dr. Toby his voice; Tripo made his 3D model, which we rigged ourselves in Blender. We built RealSim with Claude as a coding assistant, and we kept one rule: physics is code, never the AI." |
+| 4:05 | Home page | "What we learned: explain the idea first, and the calculation second. Next: explainers for any question a student asks. RealSim: where textbook physics meets the real world." |
 
-**Be accurate on camera:** the problem's height and speed were chosen to suit this clip, so what the video really tests is g and the
-landing point given the measured launch. Don't suggest the stated speed was predicted independently.
+**Be accurate on camera:** say the measurement result is on a third-party video if you show it, and credit it on screen
+("Video: Shabtai Shpigler, ComPADRE, CC BY-NC-SA 3.0").

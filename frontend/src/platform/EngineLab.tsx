@@ -2,7 +2,7 @@
 // gas). Every control change re-runs the engine on the backend (debounced, cancellable); the page
 // shows the engine's figure (as a 3D lab, or as the exact 2D diagram), its readouts and its own validation checks.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { getEngines, runEngine } from '../api'
 import { ParamSlider } from '../components/ui/controls'
 import { fmtNum } from '../components/ui/format'
@@ -10,7 +10,12 @@ import { Close, Pause, Play } from '../components/ui/icons'
 import { Figure3D } from './Figure3D'
 import { FigureView, GraphView } from './FigureView'
 import type { EngineInfo, Figure } from './figure'
+import { shortForEngine } from '../shorts/catalog'
+import { LiveScene, liveDefFor } from '../shorts/liveScene'
 import './EngineLab.css'
+
+// the narrated, cut-open explanation, played inside the lab's own view
+const Explainer = lazy(() => import('../shorts/ShortPlayer'))
 
 type Params = Record<string, number | string>
 
@@ -28,7 +33,19 @@ function Value({ v }: { v: number | null }) {
   return <>{fmtNum(v, 4)}</>
 }
 
+/** The lab's 3D view: the experiment's explainer scene, run live by the engine; the engine's own figure when there isn't one. */
+function Scene3D({ name, figure, params, playing, paused }: { name: string; figure: Figure; params: Params; playing: boolean; paused: boolean }) {
+  const def = liveDefFor(name, params)
+  const results = useMemo(() => Object.fromEntries(figure.readouts.map((r) => [r.id, r.value])), [figure])
+  if (def) return <LiveScene def={def} results={results} params={params} paused={paused} />
+  return <Figure3D figure={figure} playing={playing} paused={paused} />
+}
+
 export function EngineLab({ name, onClose, onPick, initial, source }: { name: string; onClose: () => void; onPick: (name: string) => void; initial?: Params; source?: string }) {
+  const short = shortForEngine(name)
+  const [explaining, setExplaining] = useState(false)
+  // concepts first: the engine's numbers stay in a drawer until the student asks for them
+  const [showNumbers, setShowNumbers] = useState(false)
   const [engines, setEngines] = useState<EngineInfo[]>([])
   const [changes, setChanges] = useState<Params>(initial ?? {}) // the student's changes on top of the engine's defaults
   const [figure, setFigure] = useState<Figure | null>(null)
@@ -78,7 +95,7 @@ export function EngineLab({ name, onClose, onPick, initial, source }: { name: st
   const set = (id: string, value: number | string) => setChanges((c) => ({ ...c, [id]: value }))
   const checksOk = figure ? figure.checks.every((c) => c.ok) : true
   return (
-    <div className="elab" role="dialog" aria-label={engine ? `${engine.title} lab` : 'Simulation lab'}>
+    <div className={`elab cinematic ${showNumbers ? 'numbers-open' : ''}`} role="dialog" aria-label={engine ? `${engine.title} lab` : 'Simulation lab'}>
       <header className="elab-top">
         <span className="brand-mark" aria-hidden />
         <nav className="elab-nav" aria-label="Simulations">
@@ -88,6 +105,14 @@ export function EngineLab({ name, onClose, onPick, initial, source }: { name: st
             </button>
           ))}
         </nav>
+        {short && (
+          <button type="button" className="elab-watch" onClick={() => setExplaining(true)} disabled={!figure || explaining} title={short.title}>
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+            </svg>
+            Explain it
+          </button>
+        )}
         <button type="button" className="icon-btn" aria-label="Close the lab" title="Close (Esc)" onClick={onClose}>
           <Close />
         </button>
@@ -136,7 +161,15 @@ export function EngineLab({ name, onClose, onPick, initial, source }: { name: st
                 <p>{figure.caption}</p>
               </div>
               <div className={`elab-figure ${busy ? 'busy' : ''}`}>
-                {view3d ? <Figure3D figure={figure} playing={playing} /> : <FigureView figure={figure} playing={playing} />}
+                {view3d ? <Scene3D name={name} figure={figure} params={params ?? {}} playing={playing} paused={explaining} /> : <FigureView figure={figure} playing={playing} />}
+                {explaining && short && (
+                  <Suspense fallback={null}>
+                    <Explainer inline startId={short.id} onClose={() => setExplaining(false)} onTry={() => setExplaining(false)} />
+                  </Suspense>
+                )}
+                <button type="button" className="elab-numbers-toggle" aria-pressed={showNumbers} onClick={() => setShowNumbers((s) => !s)}>
+                  {showNumbers ? 'Hide the numbers' : 'The numbers'}
+                </button>
                 <div className="elab-view" role="radiogroup" aria-label="View">
                   <button type="button" role="radio" aria-checked={view3d} className={view3d ? 'on' : undefined} onClick={() => setView3d(true)}>
                     3D lab

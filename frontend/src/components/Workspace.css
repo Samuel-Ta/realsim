@@ -1702,3 +1702,22 @@ kbd {
   border: 1.5px solid #fff;
   box-shadow: 0 0 0 1px var(--border), 0 3px 10px rgba(12, 14, 20, 0.12);
 }
+
+/* opens the narrated, cut-open explanation over the stage */
+.ws-explain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font: 500 13px/1 var(--font-ui, system-ui);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ws-explain:disabled {
+  opacity: 0.5;
+}

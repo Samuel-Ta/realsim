@@ -1,10 +1,10 @@
 // The homepage's lab universe: every engine's lab standing in one dark gallery world, running live.
-// Scroll flies the camera from station to station; Luna floats beside the viewer as a guide.
+// Scroll flies the camera from station to station; the tutor floats beside the viewer as a guide.
 // Presentation only: each station draws its engine's own figure; nothing here computes physics.
 
-import { Grid, MeshReflectorMaterial, PerformanceMonitor } from '@react-three/drei'
+import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { Bloom, DepthOfField, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import * as THREE from 'three'
@@ -14,6 +14,7 @@ import { LunaModel, type LunaPose } from '../three/luna'
 import { antialias, occlusion } from '../three/postfx'
 import { ENVIRONMENTS, POST, QUALITY, type QualitySettings, type QualityTier } from '../three/visualConfig'
 import { FigureContent, figureFrame } from './Figure3D'
+import { HAZE, LabRoom, transition, WALL } from './labroom'
 import type { Figure } from './figure'
 
 export interface Station {
@@ -22,7 +23,21 @@ export interface Station {
 }
 
 export const STATION_GAP = 17
-const ENV = ENVIRONMENTS.observatory
+// The homepage world: a modern physics lab in igloo.inc's cool greys (see labroom.tsx). Soft, even indoor light, so the
+// experiments read like real equipment on a bench. Lighting values are decoration only.
+const ENV = {
+  ...ENVIRONMENTS.observatory,
+  background: [WALL, '#ffffff'] as [string, string],
+  fog: HAZE,
+  glow: '#ffffff',
+  platform: { ...ENVIRONMENTS.observatory.platform, color: '#d9dde3' },
+  keyLight: 1.5,
+  fill: 0.55,
+  rim: { color: '#ffffff', intensity: 0.7 },
+  envIntensity: 0.8,
+}
+const FOG_NEAR = 18
+const FOG_FAR = 60
 
 interface Shot {
   anchor: THREE.Vector3 // where the station stands
@@ -73,6 +88,7 @@ function JourneyCamera({ list, progress, onNear }: { list: Shot[]; progress: { c
     const a = list[i]
     const b = list[Math.min(i + 1, list.length - 1)]
     const arc = Math.sin(Math.PI * f)
+    transition.current = list.length > 1 ? arc : 0
     eye.lerpVectors(a.eye, b.eye, f).add(new THREE.Vector3(0, arc * 1.6, arc * 3.2))
     look.lerpVectors(a.target, b.target, f)
     const t = clock.elapsedTime
@@ -92,7 +108,7 @@ function JourneyCamera({ list, progress, onNear }: { list: Shot[]; progress: { c
   return null
 }
 
-/** Luna rides along in the corner of the view, as a guide (a portal into the camera). */
+/** The tutor rides along in the corner of the view, as a guide (a portal into the camera). */
 function GuideLuna({ speaking }: { speaking: boolean }) {
   const camera = useThree((s) => s.camera)
   const scene = useThree((s) => s.scene)
@@ -109,14 +125,15 @@ function GuideLuna({ speaking }: { speaking: boolean }) {
     pose.speaking = speaking
     if (g.current) {
       const t = clock.elapsedTime
-      g.current.position.y = (aspect > 1.25 ? -0.72 : -0.95) + Math.sin(t * 1.2) * 0.05
+      g.current.position.y = (aspect > 1.25 ? 0.62 : 0.78) + Math.sin(t * 1.2) * 0.05
       g.current.rotation.z = Math.sin(t * 0.8) * 0.04
     }
   })
   // inside the visible frame (wide screens are shifted right by the framing offset)
-  const x = aspect > 1.25 ? 1.05 * Math.min(1.5, aspect / 1.6) : 0.5
+  // top right, in the empty sky above the experiment, so she never covers it
+  const x = aspect > 1.25 ? 1.25 * Math.min(1.5, aspect / 1.6) : 0.42
   return createPortal(
-    <group ref={g} position={[x, -0.72, -5]} rotation-y={-0.5} scale={aspect > 1.25 ? 0.58 : 0.42}>
+    <group ref={g} position={[x, 0.62, -5]} rotation-y={-0.45} scale={aspect > 1.25 ? 0.4 : 0.3}>
       <LunaModel pose={pose} />
     </group>,
     camera,
@@ -139,11 +156,12 @@ export function LabUniverse({ stations, progress, paused, speaking }: { stations
   // the film stays cinematic on every tier; glass is the cheaper kind (several labs are drawn at once)
   const q: QualitySettings = useMemo(() => ({ ...QUALITY[tier], materials: tier === 'high' ? 'standard' : QUALITY[tier].materials }), [tier])
   const focus = list[Math.min(near, list.length - 1)]
-  const reflect = tier !== 'low'
 
   const fx: ReactElement[] = [...occlusion(q, 5)]
+  // the experiment in focus, the room softly blurred behind it, so the eye goes to the physics
+  if (tier !== 'low' && focus) fx.push(<DepthOfField key="dof" target={focus.target} worldFocusRange={Math.max(3, focus.size) * 0.9} bokehScale={tier === "high" ? 8 : 6} />)
   if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom * 1.3} />)
-  fx.push(<Vignette key="vig" offset={0.22} darkness={0.62} />)
+  fx.push(<Vignette key="vig" offset={0.3} darkness={0.42} />)
   fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
   fx.push(...antialias(q))
 
@@ -153,20 +171,12 @@ export function LabUniverse({ stations, progress, paused, speaking }: { stations
         <LabelContext.Provider value={registry}>
           <PerformanceMonitor onDecline={() => setTier((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
           <color attach="background" args={[ENV.fog]} />
-          <fog attach="fog" args={[ENV.fog, 10, 34]} />
+          <fog attach="fog" args={[ENV.fog, FOG_NEAR, FOG_FAR]} />
           <SkyDome env={ENV} centre={new THREE.Vector3(((stations.length - 1) * STATION_GAP) / 2, 0, 0)} size={9} />
           {focus && <LightingRig env={ENV} size={Math.max(4, focus.size)} centre={focus.target} quality={q} envIntensity={1} />}
 
-          {/* a dark, softly reflective gallery floor with a fine grid */}
-          <mesh rotation-x={-Math.PI / 2} position={[((stations.length - 1) * STATION_GAP) / 2, -0.004, 0]} receiveShadow>
-            <planeGeometry args={[stations.length * STATION_GAP + 80, 90]} />
-            {reflect ? (
-              <MeshReflectorMaterial blur={[400, 120]} resolution={tier === 'high' ? 1024 : 512} mixBlur={1} mixStrength={3.2} roughness={0.85} depthScale={0.9} minDepthThreshold={0.35} maxDepthThreshold={1.4} color="#0b1220" metalness={0.5} mirror={0.55} />
-            ) : (
-              <meshStandardMaterial color="#0b1220" roughness={0.6} metalness={0.3} />
-            )}
-          </mesh>
-          <Grid position={[0, 0.002, 0]} args={[10, 10]} cellSize={0.5} cellThickness={0.6} cellColor="#2b4a7a" sectionSize={2.5} sectionThickness={1} sectionColor="#4f7fd0" fadeDistance={26} fadeStrength={1.6} followCamera infiniteGrid />
+          {/* the lab: room, benches, whiteboards, windows, glassware */}
+          <LabRoom stations={list.map((sh, i) => ({ name: stations[i].name, anchor: sh.anchor, size: sh.size }))} gap={STATION_GAP} near={near} glass={tier === 'high'} reflect={tier !== 'low'} />
 
           {stations.map((st, i) =>
             st.figure && Math.abs(i - near) <= 1 ? (

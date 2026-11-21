@@ -9,6 +9,7 @@ import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
 import './App.css'
 
+
 // The app opens on the homepage. The 3D lab stays mounted underneath (so a question asked on the
 // homepage goes straight into it), but its stage only renders once the student goes there.
 export default function App() {
@@ -73,6 +74,8 @@ export default function App() {
       {explore && <Explorer initialSection={explore.section} initialGroup={explore.group} onClose={() => setExplore(null)} onAsk={ask} onOpenFamily={open} />}
 
       {engine && <EngineLab key={`${engine.name}-${engine.source ?? ''}`} name={engine.name} initial={engine.params} source={engine.source} onClose={() => setEngine(null)} onPick={(n) => setEngine({ name: n })} />}
+
+
 
       <Curtain ref={curtain} />
       <Grain />

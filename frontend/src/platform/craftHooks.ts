@@ -31,7 +31,7 @@ export function useMagnetic(scope: RefObject<HTMLElement | null>) {
     const el = scope.current
     if (!el || !finePointer() || reduced()) return
     const move = (e: PointerEvent) => {
-      for (const b of el.querySelectorAll<HTMLElement>('.magnetic')) {
+      for (const b of Array.from(el.querySelectorAll<HTMLElement>('.magnetic'))) {
         const r = b.getBoundingClientRect()
         const cx = r.left + r.width / 2
         const cy = r.top + r.height / 2

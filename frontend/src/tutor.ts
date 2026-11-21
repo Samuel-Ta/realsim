@@ -1,6 +1,6 @@
-// The tutor's identity, in one place: rename her here and every screen follows.
+// The tutor's identity, in one place: rename him here and every screen follows.
 export const TUTOR = {
-  name: 'Luna',
+  name: 'Dr. Toby',
   role: 'your physics tutor',
-  intro: 'A patchwork cat who lives on the moon and explains physics. She only uses the numbers the physics computed, and she says so when something can’t be worked out.',
+  intro: 'A Russian Blue cat scientist in a lab coat and goggles who explains physics like a lab instructor. He only uses the numbers the physics computed, and he says so when something can’t be worked out.',
 }

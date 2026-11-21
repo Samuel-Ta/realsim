@@ -16,7 +16,8 @@ import { LunaTutor } from './luna'
 import { CameraDirector, sceneSize, type EventCue } from './camera'
 import type { Clock } from './clock'
 import { DimensionalReveal } from './decomposition'
-import { EnergyStreams, FloatingAxes, LightingRig, Platform, ReferenceRings, SkyDome } from './environment'
+import { DeskRoom, ROOM_BACKGROUND, StudioReflections } from '../shorts/studio'
+import { FloatingAxes } from './environment'
 import { ForceRibbon } from './forces'
 import { createLabelRegistry, LabelContext, LabelLayer, LabelProjector } from './labels'
 import { AccelerationWake, ContactActivity, DissipationParticles, EventGhosts, VelocityTrail } from './motion'
@@ -82,6 +83,19 @@ function TimelineDriver({ scene, ghost, clock, poses, ghostPoses }: { scene: Sce
   return null
 }
 
+/** A dark backboard behind a drop, like a lab's measuring board, so falling bodies stand out (falling explainer look). */
+function Backboard({ scene }: { scene: SceneGraph }) {
+  const [lo, hi] = scene.visual.bounds
+  const w = hi[0] - lo[0]
+  const h = hi[1] - lo[1]
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#23262b', roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 }), [])
+  return (
+    <mesh position={[(lo[0] + hi[0]) / 2, lo[1] + h / 2, lo[2] - Math.max(0.3, w * 0.04)]} material={mat} receiveShadow>
+      <boxGeometry args={[w * 1.08, h * 1.04, Math.max(0.05, w * 0.01)]} />
+    </mesh>
+  )
+}
+
 interface ContentProps {
   scene: SceneGraph
   ghost: SceneGraph | null
@@ -109,10 +123,12 @@ function Content({ scene, ghost, view, blend, mode, poses, ghostPoses, quality, 
   const movers = scene.physical.objects.filter((o) => o.dynamic)
   const multi = movers.length > 1
   const slope = scene.physical.objects.some((o) => o.type === 'incline')
+  const tube = scene.physical.objects.some((o) => o.type === 'tube')
   const moving = !!scene.timeline && scene.timeline.segments.some((s) => s.regime !== 'holds')
   const axesStep = scene.educational.steps.find((s) => s.id === 'axes')
   return (
     <>
+      {tube && <Backboard scene={scene} />}
       {scene.physical.objects.map((o) => {
         if (o.type === 'incline') return <Wedge key={o.id} obj={o} vis={visById.get(o.id)} look={look} />
         if (o.type === 'tube') return <Tube key={o.id} obj={o} look={look} />
@@ -235,7 +251,6 @@ export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, 
   const { size, centre } = sceneSize(scene)
   const q = QUALITY[quality]
   const preset = MODES[mode]
-  const env = ENVIRONMENTS[preset.environment]
   const blend = computeBlend(view.mode, preset.blendBias)
 
   // physics moments: playback (never the physics) slows smoothly around important events
@@ -277,14 +292,11 @@ export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, 
       >
         <LabelContext.Provider value={registry}>
           <PerformanceMonitor onDecline={() => onQuality(TIERS[Math.max(1, TIERS.indexOf(quality) - 1)])} flipflops={2} />
-          <color attach="background" args={[env.fog]} />
-          <fog attach="fog" args={[env.fog, size * 3, size * 11]} />
+          {/* the warm desk-and-window room the explainers are filmed in, scaled to this lab */}
+          <color attach="background" args={[ROOM_BACKGROUND]} />
           <TimelineDriver scene={scene} ghost={ghost} clock={clock} poses={poses} ghostPoses={ghostPoses} />
-          <SkyDome env={env} centre={centre} size={size} />
-          <LightingRig env={env} size={size} centre={centre} quality={q} envIntensity={blend.environmentIntensity} />
-          <Platform env={env} centre={centre} size={size} gridVisibility={blend.gridVisibility} quality={q} />
-          {env.rings && <ReferenceRings centre={centre} size={size} color={env.grid.color} />}
-          {env.field && <EnergyStreams centre={centre} size={size} color={env.grid.color} />}
+          <StudioReflections />
+          <DeskRoom scale={size / 40} at={[centre.x, 0, centre.z]} extent={size * 1.5} />
           <ContactShadows
             position={[centre.x, 0.003, 0]}
             scale={size * 3}

@@ -1,21 +1,22 @@
 :root {
-  /* RealSim palette: warm paper white and ink, one electric-cobalt accent. The 3D stages stay dark,
-     framed like cinema screens. To change the accent, change --accent, --accent-2 and --accent-soft. */
-  --bg: #f6f5f1;
-  --bg-2: #efede7;
+  /* RealSim palette (Lusion-inspired): a cool lavender-grey canvas, black ink, one electric-blue accent.
+     The 3D stages stay dark, set inside rounded frames. To change the accent, change --accent,
+     --accent-2 and --accent-soft. Backup of the previous palette: frontend/_backup_pre_lusion/. */
+  --bg: #f0f1fa;
+  --bg-2: #e6e8f5;
   --surface: #ffffff;
-  --surface-2: #f2f1ec;
+  --surface-2: #f6f7fc;
   --glass: rgba(255, 255, 255, 0.8);
   --glass-strong: rgba(255, 255, 255, 0.95);
-  --border: rgba(12, 14, 20, 0.09);
-  --border-strong: rgba(12, 14, 20, 0.17);
-  --text: #0b0d12;
-  --muted: #565c68;
-  --faint: #8a909b;
-  --accent: #2b59ff;
-  --accent-2: #1d44e0;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text: #000000;
+  --muted: #4d505c;
+  --faint: #8b8e9c;
+  --accent: #1a2ffb;
+  --accent-2: #0016ec;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(43, 89, 255, 0.09);
+  --accent-soft: rgba(26, 47, 251, 0.09);
   --violet: #6a4cff;
   --violet-soft: rgba(106, 76, 255, 0.1);
   --amber: #c27a00;
@@ -28,12 +29,24 @@
   --ok-bg: rgba(22, 163, 74, 0.1);
   --ok-text: #137a3a;
   --measured: #e8641c;
-  --ink: #0b0d12;
+  --ink: #000000;
+  --btn-dark: #2b2e3a;
+  --lime: #c1ff00;
   --stage: #06080d; /* the dark 3D screens */
   --shadow-1: 0 1px 2px rgba(12, 14, 20, 0.05), 0 4px 14px rgba(12, 14, 20, 0.06);
   --shadow-2: 0 2px 6px rgba(12, 14, 20, 0.06), 0 22px 60px rgba(12, 14, 20, 0.14);
-  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-  --font-ui: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* One family for everything, weights 400 and 500 only. Satoshi (Fontshare, free) stands in for
+     Lusion's Aeonik; to use Aeonik, add its @font-face and put 'Aeonik' first in both lists. */
+  --font-display: 'Satoshi', 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-ui: 'Satoshi', 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* type scale, measured from lusion.co at 1440px and scaled with the viewport */
+  --fs-xl: clamp(56px, 10vw, 180px);
+  --fs-l: clamp(46px, 8vw, 144px);
+  --fs-h3: clamp(30px, 3.375vw, 60px);
+  --fs-intro: clamp(22px, 2.5vw, 44px);
+  --fs-lead: clamp(17px, 1.5vw, 26px);
+  --fs-label: clamp(11px, 0.9vw, 16px);
+  --ls-display: -0.02em;
   --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --radius: 16px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -44,6 +57,7 @@
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 *,

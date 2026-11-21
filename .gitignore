@@ -29,3 +29,14 @@ backend/uploads/
 
 # raw Blender exports (optimised copies live in frontend/public/models)
 assets/build/
+backend/voices/
+backend/tts_cache/
+
+# Local working copies and bundles (not part of the app)
+frontend/_backup_pre_lusion/
+frontend/_bundle/
+frontend/_fe_bundle.tgz
+frontend/_engines.json
+frontend/_figures.json
+frontend/Claude outputs/
+frontend/_dr_toby/*.glb
