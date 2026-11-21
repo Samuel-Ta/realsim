@@ -169,3 +169,16 @@ export const generatePractice = (topic: string, count: number, seed?: number) =>
 
 export const checkPractice = (answer: { formula: string; target: string; givens: { symbol: string; value: number; unit: string }[]; value: number; unit: string; reveal: boolean; answer_unit: string }) =>
   request<PracticeResult>('/api/practice/check', { method: 'POST', body: JSON.stringify(answer) })
+
+/** A "why" question answered with one of the explainer films, cut and re-narrated for it (checked by the backend). */
+export interface TobyPlan {
+  film: string
+  title: string
+  intro: string
+  lines: { shot: number; say: string }[]
+  outro: string
+  source: 'ai' | 'keywords'
+  notes: string[]
+}
+export const askToby = (question: string, films: { id: string; title: string; lines: string[] }[], signal?: AbortSignal) =>
+  request<TobyPlan>('/api/explain', { method: 'POST', body: JSON.stringify({ question, films }), signal })

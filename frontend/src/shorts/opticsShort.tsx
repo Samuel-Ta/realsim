@@ -23,6 +23,17 @@ const thick = (r: number) => 2 * (0.5 - (r * r) / 40) // biconvex, 1 cm thick in
 const Z = 0
 const SIDE = basis([0, 0, -1], [1, 0, 0]) // lathe axis along +x, cut face to the camera
 
+/** Where things are: the explainer's fixed setup, or in the live lab the engine's distances (cm, scaled to fit the bench). */
+interface Geo {
+  U: number // object distance
+  F: number // focal length
+  V: number // image distance
+  H: number // flame tip above the axis
+  IMG: number // image tip (negative: upside down)
+}
+const geoOf = (live: CutState): Geo =>
+  live.liveMode && live.U ? { U: live.U, F: live.F, V: live.V, H: live.H, IMG: live.IMG } : { U, F, V, H: FLAME_H, IMG: IMG_H }
+
 // ---------- objects ----------
 function Bench() {
   const m = materials()
@@ -82,8 +93,10 @@ function Candle({ live }: { live: CutState }) {
     if (light.current) light.current.intensity = 26 * (1 + Math.sin(t * 17) * 0.06) * (0.6 + 0.4 * (live.dim ?? 1))
   })
   const wax = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#f4efe6', roughness: 0.55, sheen: 0.4, transmission: 0.0 }), [])
+  const g = geoOf(live)
+  const k = g.H / FLAME_H // the flame drawn to the object height
   return (
-    <group position={[-U, 0, Z]}>
+    <group position={[-g.U, 0, Z]}>
       <Carriage x={0} top={4.2} />
       <mesh position={[0, 4.4, 0]} material={materials().brass} castShadow>
         <cylinderGeometry args={[1.7, 1.4, 0.5, 32]} />
@@ -95,9 +108,11 @@ function Candle({ live }: { live: CutState }) {
         <cylinderGeometry args={[0.05, 0.05, 0.5, 6]} />
         <meshStandardMaterial color="#1b1612" />
       </mesh>
-      <group ref={flame} position={[0, AXIS, 0]}>
-        <mesh geometry={flameShape} material={core} />
-        <mesh geometry={flameShape} material={halo} scale={[1.7, 1.15, 1.7]} position-y={-0.2} />
+      <group position={[0, AXIS, 0]} scale={k}>
+        <group ref={flame}>
+          <mesh geometry={flameShape} material={core} />
+          <mesh geometry={flameShape} material={halo} scale={[1.7, 1.15, 1.7]} position-y={-0.2} />
+        </group>
       </group>
       <pointLight ref={light} position={[0, AXIS + 1.4, 1]} color="#ffb060" intensity={26} distance={0} decay={2} />
     </group>
@@ -139,15 +154,17 @@ function Screen({ live }: { live: CutState }) {
     core.opacity = k * 0.95
     if (img.current) img.current.visible = k > 0.01
   })
+  const g = geoOf(live)
+  const size = Math.abs(g.IMG) / FLAME_H // the image's size against the drawn flame (0.5 in the explainer)
   return (
-    <group position={[V, 0, Z]}>
+    <group position={[g.V, 0, Z]}>
       <Carriage x={0} top={AXIS - 5} />
       <mesh position={[0.3, AXIS, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.4, 11, 11]} />
         <meshStandardMaterial color="#f6f3ee" roughness={0.95} />
       </mesh>
       {/* the image: the flame, upside down and half the size */}
-      <group ref={img} position={[0.07, AXIS, 0]} rotation-z={Math.PI} scale={[0.5, 0.5, 0.5]}>
+      <group ref={img} position={[0.07, AXIS, 0]} rotation-z={g.IMG < 0 ? Math.PI : 0} scale={[size, size, size]}>
         <mesh geometry={flameShape} material={core} rotation-y={Math.PI / 2} scale={[1, 1, 0.02]} />
       </group>
     </group>
@@ -161,11 +178,11 @@ interface Ray {
 }
 
 /** A ray from the tip of the flame through the lens at height h, bending twice inside it. */
-function rayThrough(h: number, delay: number): Ray {
-  const src = new THREE.Vector3(-U, AXIS + FLAME_H, Z + 0.02)
-  const dst = new THREE.Vector3(V, AXIS + IMG_H, Z + 0.02)
-  const s1 = (h - src.y) / U
-  const s2 = (dst.y - h) / V
+function rayThrough(h: number, delay: number, g: Geo): Ray {
+  const src = new THREE.Vector3(-g.U, AXIS + g.H, Z + 0.02)
+  const dst = new THREE.Vector3(g.V, AXIS + g.IMG, Z + 0.02)
+  const s1 = (h - src.y) / g.U
+  const s2 = (dst.y - h) / g.V
   const t = thick(Math.abs(h - AXIS))
   const front = new THREE.Vector3(-t / 2, h - (s1 * t) / 2, Z + 0.02)
   const back = new THREE.Vector3(t / 2, h + (s2 * t) / 2, Z + 0.02)
@@ -225,7 +242,7 @@ function Spray({ live }: { live: CutState }) {
     }
   })
   return (
-    <group ref={g} position={[-U, AXIS + FLAME_H * 0.55, Z + 0.3]}>
+    <group ref={g} position={[-geoOf(live).U, AXIS + geoOf(live).H * 0.55, Z + 0.3]}>
       {dirs.map((a) => (
         <mesh key={a} material={mat} position={[Math.cos(a) * 4.2, Math.sin(a) * 4.2, 0]} rotation-z={a - Math.PI / 2}>
           <cylinderGeometry args={[0.035, 0.035, 5, 6, 1, true]} />
@@ -243,7 +260,7 @@ function Focus({ live }: { live: CutState }) {
     if (ref.current) ref.current.scale.setScalar(0.22 * (1 + Math.sin(clock.elapsedTime * 4) * 0.15))
   })
   return (
-    <mesh ref={ref} position={[F, AXIS, Z + 0.05]} material={mat}>
+    <mesh ref={ref} position={[geoOf(live).F, AXIS, Z + 0.05]} material={mat}>
       <sphereGeometry args={[1, 16, 12]} />
     </mesh>
   )
@@ -251,17 +268,22 @@ function Focus({ live }: { live: CutState }) {
 
 function Light({ live }: { live: CutState }) {
   const warm = useMemo(() => glowMat('#ffb347', 2.6, 0.95), [])
-  const rays = useMemo(() => [AXIS + 3.1, AXIS + 2, AXIS + 0.9, AXIS - 0.2, AXIS - 1.3, AXIS - 2.4, AXIS - 3.3].map((h, i) => rayThrough(h, i * 0.04)), [])
+  const g = geoOf(live)
+  // rays from the flame's tip through the lens (only where the lens is), meeting at the image's tip
+  const rays = useMemo(
+    () => [3.1, 2, 0.9, -0.2, -1.3, -2.4, -3.3].map((d, i) => rayThrough(AXIS + d, i * 0.04, g)),
+    [g.U, g.V, g.H, g.IMG], // eslint-disable-line react-hooks/exhaustive-deps
+  )
   // the parallel ray (through the far focus) used in the focal-length shot
   const parallel = useMemo<Ray>(() => {
-    const h = AXIS + FLAME_H
-    const s2 = (AXIS - h) / F
-    const t = thick(FLAME_H)
+    const h = AXIS + g.H
+    const s2 = (AXIS - h) / g.F
+    const t = thick(Math.min(g.H, LENS_R))
     return {
-      pts: [new THREE.Vector3(-40, h, Z + 0.03), new THREE.Vector3(-t / 2, h, Z + 0.03), new THREE.Vector3(t / 2, h + (s2 * t) / 2, Z + 0.03), new THREE.Vector3(F, AXIS, Z + 0.03)],
+      pts: [new THREE.Vector3(-40, h, Z + 0.03), new THREE.Vector3(-t / 2, h, Z + 0.03), new THREE.Vector3(t / 2, h + (s2 * t) / 2, Z + 0.03), new THREE.Vector3(g.F, AXIS, Z + 0.03)],
       delay: 0,
     }
-  }, [])
+  }, [g.F, g.H])
   const blue = useMemo(() => glowMat('#9fe2ff', 2.6, 0.95), [])
   const pl = useMemo(() => ({ rays: 0 }) as CutState, [])
   useFrame(() => {
@@ -271,9 +293,9 @@ function Light({ live }: { live: CutState }) {
     <group>
       <Spray live={live} />
       {rays.map((r, i) => (
-        <Beam key={i} ray={r} live={live} mat={warm} />
+        <Beam key={`${i}-${g.U}-${g.V}-${g.H}`} ray={r} live={live} mat={warm} />
       ))}
-      <Beam ray={parallel} live={pl} mat={blue} r={0.045} />
+      <Beam key={`p-${g.F}-${g.H}`} ray={parallel} live={pl} mat={blue} r={0.045} />
       <Focus live={live} />
     </group>
   )
@@ -313,9 +335,20 @@ export const opticsShort: ShortDef = {
     </>
   ),
   live: {
-    view: { cam: [-6, 26, 80], look: [-6, 10, 0], fov: 30 },
-    // shown as the explanation's setup (the engine's numbers are in the lab beside it)
-    map: () => ({ rays: 1, image: 1, spray: 0, cutLens: 0, focus: 0 }),
+    view: { cam: [-20, 32, 112], look: [-20, 10, 0], fov: 30 }, // framed for the controls panel on the left
+    // the engine's own distances and image (metres → cm, the same scale as the explainer: f = 10 cm, u = 30 cm), shrunk only
+    // when a setup would run off the bench; the scene draws them, it computes nothing
+    map: (p, r) => {
+      const u = Number(r.object_distance ?? p.object_distance ?? 0.3)
+      const f = Number(r.focal_length ?? p.focal_length ?? 0.1)
+      const v = Number(r.image_distance ?? 0)
+      const h = Number(r.object_height ?? p.object_height ?? 0.03)
+      const hi = Number(r.image_height ?? 0)
+      const s = 100 * Math.min(1, 0.34 / u, 0.24 / Math.max(v, 1e-6), 0.045 / h)
+      return { U: u * s, F: f * s, V: v * s, H: h * s, IMG: hi * s, rays: 1, image: 1, spray: 0, cutLens: 0, focus: 0 }
+    },
+    // a converging lens making a real image (upside down, behind the lens); anything else uses the engine's own figure
+    supports: (p) => (p.element ?? 'converging_lens') === 'converging_lens' && Number(p.object_distance ?? 0.3) > Number(p.focal_length ?? 0.1) * 1.05,
   },
   toby: { h: 22, at: [30, 0, 8], lookAt: [0, 12, 0] },
   shots: [

@@ -17,6 +17,7 @@ from pydantic import Field as PydField
 import analysis
 import buddy
 import comparison
+import explain
 import llm
 import mystery
 import physics
@@ -130,6 +131,17 @@ def speak(req: SpeakRequest):
     except tts.Unavailable as e:
         raise HTTPException(status_code=503, detail=str(e))
     return Response(content=wav, media_type="audio/wav", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.post("/api/explain")
+def explain_question(req: explain.ExplainRequest) -> explain.ExplainResponse:
+    """A "why" question answered with one of RealSim's explainer films, cut and re-narrated for it. The AI
+    chooses the film and words the lines; code checks every line (no numbers, story order, short). Without an AI
+    the film is chosen by its keywords."""
+    try:
+        return explain.plan(req)
+    except explain.NotSure as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.get("/api/health")

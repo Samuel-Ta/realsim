@@ -93,6 +93,7 @@ export function Home({
   onExplore,
   onOpenSim,
   onVideo,
+  onAskToby,
   covered = false,
 }: {
   covered?: boolean // an overlay (a lab, the curriculum, the video check) is open on top: the showreel rests
@@ -102,12 +103,14 @@ export function Home({
   onOpenSim: (id: string, label?: string) => void
   onOpenFigure?: (f: TextbookFigure, label: string) => void
   onVideo: () => void
+  onAskToby?: (question: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   useSmoothScroll(root)
   useMagnetic(root)
   const cine = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
+  const [why, setWhy] = useState('')
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
   const [figures, setFigures] = useState<Record<string, Figure>>({})
@@ -419,7 +422,26 @@ export function Home({
             <li>Answers your questions out loud, in plain words, using only the numbers the engine computed.</li>
             <li>Asks you to predict first, then shows you what really happens.</li>
           </ul>
-          <button type="button" className="pill pill-dark magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
+          {onAskToby && (
+            <form
+              className="toby-ask"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (why.trim().length > 2) onAskToby(why.trim())
+              }}
+            >
+              <label htmlFor="toby-why" className="t-label">
+                Ask {TUTOR.name} a “why” question. He answers with a short film.
+              </label>
+              <div>
+                <input id="toby-why" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="Why does a longer pendulum swing slower?" />
+                <button type="submit" className="pill pill-dark magnetic" disabled={why.trim().length < 3}>
+                  Ask {TUTOR.name} <Dot />
+                </button>
+              </div>
+            </form>
+          )}
+          <button type="button" className="pill magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
             Take a lesson with {TUTOR.name} <Dot />
           </button>
         </div>

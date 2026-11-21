@@ -358,3 +358,73 @@
     height: 42%;
   }
 }
+
+/* a student's own question: thinking, then the film cut for it */
+.short-think {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 2rem;
+  text-align: center;
+  color: #fbf6ee;
+  background: rgba(32, 25, 20, 0.62);
+  backdrop-filter: blur(6px);
+  font-family: Jost, Inter, system-ui, sans-serif;
+  font-size: 1rem;
+}
+.short-think b {
+  font-size: clamp(1.3rem, 2.6vw, 2.1rem);
+  font-weight: 600;
+  max-width: 34ch;
+  line-height: 1.2;
+}
+.short-dots {
+  width: 44px;
+  height: 10px;
+  background: radial-gradient(circle, #f0c98a 4px, transparent 5px) 0 0 / 15px 10px repeat-x;
+  animation: short-dots 1s steps(3) infinite;
+}
+@keyframes short-dots {
+  from { clip-path: inset(0 66% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.short-made {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  opacity: 0.75;
+  font-weight: 400;
+}
+.short-ask {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  width: min(440px, 80vw);
+}
+.short-ask input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+}
+.short-ask input::placeholder {
+  color: rgba(255, 255, 255, 0.7);
+}
+.short-ask button {
+  padding: 0.6rem 1.1rem;
+  border-radius: 999px;
+  border: 0;
+  background: #f0c98a;
+  color: #2a1f16;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

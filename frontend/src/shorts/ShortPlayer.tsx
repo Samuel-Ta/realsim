@@ -8,12 +8,14 @@ import type { DepthOfFieldEffect } from 'postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { askToby, type TobyPlan } from '../api'
 import { LunaModel } from '../three/luna'
 import { hush, prefetchSpeech, readingMs, speak } from '../teaching/speech'
 import { TUTOR } from '../tutor'
 import type { CutState } from './cutaway'
 import { ROOM_BACKGROUND, StudioReflections } from './studio'
 import { SHORTS } from './index'
+import { films, personalise } from './personal'
 import type { ShortDef, Shot, V3, YourNumber } from './types'
 import './ShortPlayer.css'
 
@@ -264,9 +266,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
  * inline: played inside a lab's own view (no backdrop, no feed controls); it hands back to the live lab
  * at the end. Otherwise it is a full-screen player.
  */
-export default function ShortPlayer({ startId, from = 0, numbers, inline = false, onClose, onTry }: { startId?: string; from?: number; numbers?: YourNumber[]; inline?: boolean; onClose: () => void; onTry: (lab: string) => void }) {
+export default function ShortPlayer({ startId, from = 0, numbers, inline = false, question, onClose, onTry }: { startId?: string; from?: number; numbers?: YourNumber[]; inline?: boolean; question?: string; onClose: () => void; onTry: (lab: string) => void }) {
   const [index, setIndex] = useState(() => Math.max(0, SHORTS.findIndex((s) => s.id === startId)))
-  const def = SHORTS[index]
+  // a student's own "why" question: the backend picks the film and words it for them (checked there)
+  const [asked, setAsked] = useState<{ q: string; plan: TobyPlan | null; error: string | null } | null>(() => (question ? { q: question, plan: null, error: null } : null))
+  const thinking = !!asked && !asked.plan && !asked.error
+  const base = SHORTS[index]
+  const def = useMemo(() => (asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base), [asked, base])
   // the student's numbers belong to the Short they came with, not to the others in the feed
   const own = def.id === startId ? numbers : undefined
   const story = useMemo(() => withNumbers(def, own), [def, own])
@@ -326,6 +332,33 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     [def, head, shots],
   )
 
+  useEffect(() => {
+    if (!asked || asked.plan || asked.error) return
+    const ctrl = new AbortController()
+    const q = asked.q
+    askToby(q, films(), ctrl.signal)
+      .then((plan) => {
+        const i = SHORTS.findIndex((s) => s.id === plan.film)
+        if (i < 0) throw new Error('Dr. Toby picked an explainer RealSim doesn’t have.')
+        first.current = 0
+        setShot(0)
+        setIndex(i)
+        setAsked({ q, plan, error: null })
+      })
+      .catch((e: Error) => {
+        if (e.name !== 'AbortError') setAsked({ q, plan: null, error: e.message })
+      })
+    return () => ctrl.abort()
+  }, [asked])
+  const ask = (q: string) => {
+    if (q.trim().length < 3) return
+    token.current++
+    hush()
+    setPlaying(false)
+    setDone(false)
+    setAsked({ q: q.trim(), plan: null, error: null })
+  }
+
   const pause = useCallback(() => {
     token.current++
     hush()
@@ -336,13 +369,14 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   // start (and restart when the Short changes); stop the voice on the way out
   const first = useRef(from)
   useEffect(() => {
+    if (thinking || asked?.error) return
     play(first.current)
     first.current = 0
     return () => {
       token.current++
       hush()
     }
-  }, [play])
+  }, [play, thinking, asked?.error])
 
   const toggle = useCallback(() => (playing ? pause() : done ? play(0) : play(shot)), [playing, pause, done, play, shot])
   const toggleMute = () => {
@@ -356,12 +390,15 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     token.current++
     hush()
     setShot(0)
+    setAsked(null)
     setIndex(n)
   }
 
   // keyboard: Esc closes, Space pauses, arrows move through the feed (and the lab underneath ignores them)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.('input, textarea')
+      if (typing && e.key !== 'Escape') return
       if (e.key === 'Escape') onClose()
       else if (e.key === ' ') toggle()
       else if (e.key === 'ArrowDown') go(1)
@@ -393,12 +430,14 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   chunks.forEach((c, k) => {
     if (c.start <= word) ci = k
   })
-  const caption = done ? null : chunks[ci]
+  const caption = done || thinking || asked?.error ? null : chunks[ci]
   const tags = playing ? (shots[shot]?.tags ?? []) : []
 
   return (
     <div className={inline ? 'short-inline' : 'short-overlay'} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label={def.title}>
       <div className="short-frame" onClick={toggle}>
+        {/* nothing is built until the film is known: no scene is swapped out under the student's question */}
+        {!(thinking || asked?.error) && (
         <Canvas
           shadows="soft"
           dpr={[1, 1.75]}
@@ -414,6 +453,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           <Rig head={head} focus={focus} />
           <Effects focus={focus} />
         </Canvas>
+        )}
 
         {caption && (
           <p className="short-caption" key={`${index}-${shot}-${ci}`} aria-live="polite">
@@ -457,7 +497,22 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </button>
         </div>
 
-        <div className="short-info">
+        {(thinking || asked?.error) && (
+          <div className="short-think" onClick={(e) => e.stopPropagation()}>
+            {thinking ? (
+              <>
+                <span className="short-dots" aria-hidden />
+                <span>{TUTOR.name} is choosing an experiment for</span>
+              </>
+            ) : (
+              <span>{asked!.error}</span>
+            )}
+            <b>“{asked!.q}”</b>
+            {asked?.error && <AskBox onAsk={ask} />}
+          </div>
+        )}
+
+        <div className="short-info" hidden={done || thinking || !!asked?.error}>
           {!inline && (
             <span className="short-chan">
               <i className="short-avatar" aria-hidden />
@@ -465,6 +520,11 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
             </span>
           )}
           <b>{def.title}</b>
+          {asked?.plan && (
+            <small className="short-made">
+              {asked.plan.source === 'ai' ? `Cut for your question by the AI, checked by RealSim · ${base.title}` : `The closest explainer: ${base.title}`}
+            </small>
+          )}
         </div>
         {inline && (
           <button type="button" className="short-back" onClick={(e) => (e.stopPropagation(), onClose())}>
@@ -481,6 +541,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
             <button type="button" className="short-again" onClick={() => play(0)}>
               Watch again
             </button>
+            <AskBox onAsk={ask} />
           </div>
         )}
 
@@ -520,5 +581,23 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         </button>
       </aside>}
     </div>
+  )
+}
+
+/** "Ask Dr. Toby another why": a question becomes an explainer cut for it. */
+function AskBox({ onAsk }: { onAsk: (q: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <form
+      className="short-ask"
+      onClick={(e) => e.stopPropagation()}
+      onSubmit={(e) => {
+        e.preventDefault()
+        onAsk(ref.current?.value ?? '')
+      }}
+    >
+      <input ref={ref} aria-label={`Ask ${TUTOR.name} a why question`} placeholder={`Ask ${TUTOR.name} a “why”…`} maxLength={300} />
+      <button type="submit">Ask</button>
+    </form>
   )
 }

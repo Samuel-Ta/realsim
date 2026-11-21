@@ -191,6 +191,9 @@ export const projectileShort: ShortDef = {
     view: { cam: [14, 34, 78], look: [10, 18, 0], fov: 30 },
     // shown as the explanation's setup (the engine's numbers are in the lab beside it)
     map: () => ({ go: 1, strobe: 1, arc: 1 }),
+    // This scene tells the explainer's story; it can't show the engine's own setups (three launches from the ground /
+    // networks of several resistors and cells), so the live lab uses the engine's figure, which follows every slider.
+    supports: () => false,
   },
   toby: { h: 28, at: [-36, 0, 12], lookAt: [6, 16, 0] },
   shots: [

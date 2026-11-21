@@ -16,13 +16,19 @@ real experiment on their own phone and compare it with the theory, honestly, wit
   with the forces drawn to scale, and a step-by-step lesson walks through the solution.
 - **Open a lab.** Pendulum, lenses and mirrors, electric fields, standing waves on a string, orbits, a gas in a cylinder,
   projectiles, an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube.
-  Most are live scenes: move a slider and the experiment changes in front of you, driven by the engine's numbers (the lens,
-  projectile and circuit scenes are still fixed staging).
+  Move a slider and the experiment changes in front of you, driven by the engine's numbers: the explainer's own scene where it
+  can show the setup (the pendulum, lens, gas, fields, waves, orbits, Atwood and ballistic labs), and otherwise the engine's own
+  3D figure (projectiles and circuits).
 - **Press "Explain it".** Each lab has a short explainer film in the style of a science channel: real-looking objects cut open
   on a desk, glowing physics drawn on top, a moving camera with close-ups, big captions a few words at a time, and Dr. Toby
   narrating with a natural voice. The explainers teach the idea first and keep the numbers out of the narration. Titles include
   *Why a pendulum keeps perfect time*, *Why a lens turns the world upside down*, *How a bulb lights up instantly*, *Why a balloon
   shrinks in the freezer*, *Why a block suddenly slides* and *The coin and the feather*.
+- **Ask Dr. Toby "why".** Type a question such as "Why does a longer pendulum swing slower?" on the home page, or at the end of
+  any explainer. The AI picks the explainer that answers it, chooses the scenes that matter and rewrites Dr. Toby's lines around
+  the question; code checks every line (story order, short, no numbers) and keeps the film's own line wherever a rule is broken.
+  Without an AI the explainer is chosen by its keywords, and a question no explainer covers is politely declined
+  (`backend/explain.py`, tested in `backend/tests/test_explain.py`).
 - **Explore the curriculum.** Sections with formulas, a calculator, the simulation, questions and practice problems.
 - **Measure a real experiment (the video lab).** Film a ball rolling off a table on a phone; RealSim tracks it, measures g and the
   launch speed with honest uncertainties, compares them with the prediction, and an AI investigator, limited to the evidence,
@@ -38,6 +44,8 @@ results; code checks everything it produces. The 3D scenes and explainers only d
 
 **In the product**
 
+- **"Why" questions answered with a film** (`backend/explain.py`): the AI chooses the explainer and scenes and words Dr. Toby's
+  lines for the student's question; code enforces the rules and reports every change.
 - **Problem reader and tutor** (`backend/llm.py`, one module behind a provider switch): a free local model through
   [Ollama](https://ollama.com) (qwen2.5:3b) by default, or Claude through the Anthropic API, or AI off. It reads problems into
   structured values (each checked against the text by code), writes the tutor's explanations, and ranks candidate causes in the

@@ -969,3 +969,34 @@
     transition: none !important;
   }
 }
+
+/* ask Dr. Toby a "why": answered with an explainer film cut for the question */
+.toby-ask {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.4rem 0 1rem;
+  max-width: 560px;
+}
+.toby-ask > div {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.toby-ask input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 0.85rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  background: rgba(255, 255, 255, 0.7);
+  font: inherit;
+  color: inherit;
+}
+.toby-ask input:focus {
+  outline: 2px solid rgba(0, 0, 0, 0.35);
+  outline-offset: 2px;
+}
+.toby-ask button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

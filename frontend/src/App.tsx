@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getHealth } from './api'
 import Lab, { type LabHandle } from './components/Lab'
 import { EngineLab } from './platform/EngineLab'
@@ -8,6 +8,8 @@ import { Home } from './platform/Home'
 import { Close } from './components/ui/icons'
 import VideoLab from './components/VideoLab'
 import './App.css'
+
+const Explainer = lazy(() => import('./shorts/ShortPlayer'))
 
 
 // The app opens on the homepage. The 3D lab stays mounted underneath (so a question asked on the
@@ -22,6 +24,8 @@ export default function App() {
   // from the homepage, labs open behind a curtain transition
   const go = (label: string, then: () => void) => (curtain.current ? curtain.current.play(label, then) : then())
   const [engine, setEngine] = useState<{ name: string; params?: Record<string, number | string>; source?: string } | null>(null)
+  // a "why" question for Dr. Toby: answered with an explainer film cut for it
+  const [toby, setToby] = useState<{ q: string; n: number } | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -63,7 +67,7 @@ export default function App() {
         onExplore={(section) => setExplore({ section: section ?? null, group: null })}
       />
 
-      {view === 'home' && <Home covered={!!(explore || engine || video)} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))}
+      {view === 'home' && <Home covered={!!(explore || engine || video || toby)} onAskToby={(q) => setToby({ q, n: Date.now() })} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))}
           onOpenFigure={(f, label) =>
             go(`Figure ${f.figure}`, () => {
               if (f.lab.startsWith('engine:')) setEngine({ name: f.lab.slice(7), params: f.params, source: label })
@@ -76,6 +80,20 @@ export default function App() {
       {engine && <EngineLab key={`${engine.name}-${engine.source ?? ''}`} name={engine.name} initial={engine.params} source={engine.source} onClose={() => setEngine(null)} onPick={(n) => setEngine({ name: n })} />}
 
 
+
+      {toby && (
+        <Suspense fallback={null}>
+          <Explainer
+            key={toby.n}
+            question={toby.q}
+            onClose={() => setToby(null)}
+            onTry={(lab) => {
+              setToby(null)
+              open(lab)
+            }}
+          />
+        </Suspense>
+      )}
 
       <Curtain ref={curtain} />
       <Grain />

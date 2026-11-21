@@ -18,11 +18,14 @@ and to their own real experiment, without anyone needing a lab.
   it is, reads its values (checking each one against the text), solves it with a physics engine, and builds it as a 3D lab with
   the forces drawn to scale and a step-by-step lesson.
 - **A dozen live labs.** Pendulum, lenses and mirrors, electric fields, standing waves, orbits, a gas in a cylinder, projectiles,
-  an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube. In most of
-  them, moving a slider changes the experiment in front of you.
+  an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube. Move a
+  slider and the experiment changes in front of you, with every timing and distance from the physics engine.
 - **"Explain it."** Every lab has a short explainer film: real-looking objects cut open on a desk, glowing physics, a moving camera
   with macro close-ups, big captions a few words at a time, and Dr. Toby, our cat-scientist tutor, narrating with a natural voice.
   The explainers teach the idea, not the arithmetic.
+- **Ask Dr. Toby "why".** A student types a question ("Why does a longer pendulum swing slower?") and gets a film cut for it: the
+  AI picks the explainer and the scenes that answer it and rewrites Dr. Toby's lines around the question, while code checks every
+  line (no numbers, short, in story order) and declines questions no experiment covers.
 - **Measure the real thing.** Film a ball rolling off a table with a phone. RealSim tracks the ball, measures g and the launch
   speed with honest uncertainties, compares them with the prediction, and an AI investigator, limited to the evidence, suggests
   what explains any gap. On a real lab video filmed at 400 fps it measured g = 9.71 ± 0.35 m/s², and the launch speed agreed
@@ -42,7 +45,7 @@ and to their own real experiment, without anyone needing a lab.
 
 ## How we used AI
 
-- **In the app:** the AI reads problems into values, writes the tutor's explanations and ranks causes in the investigator. It never
+- **In the app:** the AI chooses and words the explainer film for a student's own "why" question, reads problems into values, writes the tutor's explanations and ranks causes in the investigator. It never
   computes physics, and code checks everything it returns: a value that isn't in the problem is dropped, a cause with no evidence is
   removed, and numbers that aren't in the evidence are flagged.
 - **Dr. Toby's model** was generated with Tripo; **his voice** is Piper.
@@ -76,7 +79,7 @@ and to their own real experiment, without anyone needing a lab.
 ## What's next
 
 - A camera that follows the action in the tall experiments, such as the falling balls.
-- Explainers generated for a student's own question, using the engine's numbers.
+- The student's own numbers in the films made for their questions, straight from the engine.
 - A tutor character built for animation from the start, with a real mouth and expressions.
 - A teacher view that collects a whole class's experiments.
 

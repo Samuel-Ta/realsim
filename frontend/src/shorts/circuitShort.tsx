@@ -515,6 +515,9 @@ export const circuitShort: ShortDef = {
     view: { cam: [2, 33, 40], look: [-0.5, 1.5, 0.5], fov: 24 },
     // shown as the explanation's setup (the engine's numbers are in the lab beside it)
     map: () => ({ switch: 1, glow: 1, flow: 1, cutWire: 1 }),
+    // This scene tells the explainer's story; it can't show the engine's own setups (three launches from the ground /
+    // networks of several resistors and cells), so the live lab uses the engine's figure, which follows every slider.
+    supports: () => false,
   },
   toby: { h: 14, at: [-15, 0, 7], lookAt: [-4, 2, 0] },
   shots: [
