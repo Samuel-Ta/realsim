@@ -697,9 +697,11 @@
 }
 .tutor-progress span {
   display: block;
+  width: 100%;
   height: 100%;
   background: linear-gradient(90deg, var(--violet), var(--accent));
-  transition: width 0.5s var(--ease);
+  transform-origin: left center;
+  transition: transform 0.5s var(--ease);
 }
 .tutor-caption {
   margin: 0;
@@ -1691,16 +1693,20 @@ kbd {
   background: var(--stage);
 }
 
-/* Luna's avatar in the tutor panel (a render of the 3D model) */
+/* Dr. Toby's face in the tutor panel: the live 2D drawing, so he talks there during lessons */
 .tutor-avatar {
   flex: none;
-  width: 30px;
-  height: 30px;
-  margin: -4px 0;
+  width: 42px;
+  height: 42px;
+  margin: -8px 0;
   border-radius: 50%;
-  background: #f1efe9 url('/luna-avatar.png') center 28% / 150% no-repeat;
+  overflow: hidden;
+  background: #efe6d9;
   border: 1.5px solid #fff;
   box-shadow: 0 0 0 1px var(--border), 0 3px 10px rgba(12, 14, 20, 0.12);
+}
+.tutor-avatar .toby2d {
+  filter: none;
 }
 
 /* opens the narrated, cut-open explanation over the stage */

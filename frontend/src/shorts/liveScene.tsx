@@ -8,7 +8,8 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { CutState } from './cutaway'
 import { SHORTS } from './index'
-import { Effects, TobyInScene } from './ShortPlayer'
+import { Effects } from './ShortPlayer'
+import { Toby2D } from '../toby/Toby2D'
 import { ROOM_BACKGROUND, StudioReflections } from './studio'
 import type { ShortDef } from './types'
 
@@ -39,10 +40,12 @@ export function LiveScene({ def, results, params, paused = false }: { def: Short
       >
         <StudioReflections />
         <def.Scene live={live} tags={[]} />
-        <TobyInScene def={def} toCamera={() => false} speaking={false} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.08} target={v.look} minDistance={8} maxDistance={220} maxPolarAngle={Math.PI * 0.49} />
         <Effects focus={focus} />
       </Canvas>
+      <div className="toby-corner lab-toby" aria-hidden>
+        <Toby2D />
+      </div>
     </div>
   )
 }

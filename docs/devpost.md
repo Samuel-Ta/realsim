@@ -38,8 +38,8 @@ and to their own real experiment, without anyone needing a lab.
 - **3D (React, TypeScript, three.js, React Three Fiber):** the labs and explainers share one look: cut-away objects, studio
   lighting, depth of field and glow. An explainer is a list of shots (camera move, caption, cue) played over a scene that reads
   the engine's values; the same scene becomes the live lab when the sliders drive it.
-- **Dr. Toby:** generated with Tripo from our own drawing, simplified for the web, rigged in Blender with Python scripts
-  (skeleton, skin weights smoothed so his lab coat bends cleanly), and animated live from his narration.
+- **Dr. Toby:** a 2D vector drawing (SVG rig: head, ears, eyes, brows, pencil arm, tail) with six drawn mouth shapes. He
+  lip-syncs to his voice (mouth shape from the letter being spoken, opening from its loudness) and is animated live.
 - **Voice:** Piper, a free neural text-to-speech model running locally, with the next line fetched ahead so it never waits.
 - **AI in the product:** one module behind a provider switch: a free local model (Ollama, qwen2.5:3b), Claude, or off.
 
@@ -48,18 +48,18 @@ and to their own real experiment, without anyone needing a lab.
 - **In the app:** the AI chooses and words the explainer film for a student's own "why" question, reads problems into values, writes the tutor's explanations and ranks causes in the investigator. It never
   computes physics, and code checks everything it returns: a value that isn't in the problem is dropped, a cause with no evidence is
   removed, and numbers that aren't in the evidence are flagged.
-- **Dr. Toby's model** was generated with Tripo; **his voice** is Piper.
+- **Dr. Toby** is a 2D drawing made with Claude as our coding assistant (an earlier 3D version came from Tripo); **his voice** is Piper.
 - **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and refactored
   large parts of the code under our direction (the 3D labs and explainer system, the restyled physics lab, the voice endpoint, Dr. Toby's
-  rig scripts, tests and documentation). We set the goals and the physics rules, chose the designs, and reviewed and tested the results.
+  2D drawing and lip sync, tests and documentation). We set the goals and the physics rules, chose the designs, and reviewed and tested the results.
 
 ## Challenges we ran into
 
 - **Making it look real without faking the physics.** The explainers had to look like a polished science video, but every motion
   in the live labs still has to come from the engine. We split the work: the engine owns the numbers, the scenes only draw them.
-- **Animating a character that was never built to move.** Dr. Toby came out of an image-to-3D tool as one solid sculpt, coat fused
-  to body. An auto-rigger crashed on him, so we rigged him ourselves with Blender scripts. We tried twice to give him a moving mouth
-  and learned why it can't work on a sculpt (no mouth, jaw or lip geometry underneath), so he talks with his head, hands and ears.
+- **Making Dr. Toby talk.** He started as a 3D model from an image-to-3D tool: one solid sculpt, coat fused to body. An auto-rigger
+  crashed on him, so we rigged him ourselves in Blender, but two attempts at a moving mouth failed (a sculpt has no mouth, jaw or lip
+  geometry underneath). So we redrew him in 2D, where talking is swapping six drawn mouth shapes in time with the voice, as cartoons do.
 - **Honest error bars in the video lab.** We tested the uncertainty itself: over 300 noisy repeats the truth falls within 1σ about
   68% of the time, as it should. That test caught a real bug where floor frames were fitted as flight.
 - **A small local model reasons poorly.** Rather than trust it, we moved the decisions into code and let the model explain.
@@ -74,7 +74,7 @@ and to their own real experiment, without anyone needing a lab.
 
 - Explaining the idea first, and the calculation second, makes physics far easier to follow.
 - An AI is most useful when code does the deciding and the model does the explaining.
-- In 3D, the tool has to match the asset: an AI-generated sculpt can be given a body rig, but not a face rig.
+- Match the medium to the job: an AI-generated 3D sculpt can take a body rig but not a face rig, so a character who must talk is better drawn in 2D.
 
 ## What's next
 
@@ -85,4 +85,4 @@ and to their own real experiment, without anyone needing a lab.
 
 ## Built with
 
-python, fastapi, numpy, scipy, opencv, react, typescript, vite, three.js, react-three-fiber, blender, piper, ollama, claude, pytest
+python, fastapi, numpy, scipy, opencv, react, typescript, vite, three.js, react-three-fiber, gsap, svg, piper, ollama, claude, pytest

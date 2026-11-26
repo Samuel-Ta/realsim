@@ -166,10 +166,12 @@
     transform 0.2s var(--ease),
     background 0.2s;
 }
-.explorer .ex-card:hover {
-  border-color: rgba(43, 89, 255, 0.45);
-  background: rgba(17, 24, 35, 0.9);
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .explorer .ex-card:hover {
+    border-color: rgba(43, 89, 255, 0.45);
+    background: rgba(17, 24, 35, 0.9);
+    transform: translateY(-2px);
+  }
 }
 .ex-card-title {
   font-weight: 600;
@@ -786,9 +788,11 @@
     border-color 0.2s,
     transform 0.2s var(--ease);
 }
-.explorer .ex-sim:hover {
-  border-color: rgba(106, 76, 255, 0.7);
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .explorer .ex-sim:hover {
+    border-color: rgba(106, 76, 255, 0.7);
+    transform: translateY(-2px);
+  }
 }
 .ex-sim b {
   font-size: 0.88rem;

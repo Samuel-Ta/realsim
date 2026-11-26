@@ -25,6 +25,7 @@ import './Lab.css'
 // the narrated, cut-open explanation, played over the stage
 const Explainer = lazy(() => import('../shorts/ShortPlayer'))
 import './Workspace.css'
+import { Toby2D } from '../toby/Toby2D'
 
 type Params = Record<string, number | string>
 
@@ -54,8 +55,7 @@ export default function Lab({
 }) {
   const [families, setFamilies] = useState<FamilyInfo[]>([])
   const [family, setFamily] = useState('incline')
-  // which lab's explainer is playing: it shows only in that lab, and only while the lab is on screen
-  const [explaining, setExplaining] = useState<string | null>(null)
+  const [explaining, setExplaining] = useState(false)
   const explainer = shortForLab(family)
   const [params, setParams] = useState<Params | null>(null)
   const [scene, setScene] = useState<SceneGraph | null>(null)
@@ -307,9 +307,9 @@ export default function Lab({
             {error ?? 'Preparing the lab…'}
           </div>
         )}
-        {explaining === family && active && explainer && (
+        {explaining && explainer && (
           <Suspense fallback={null}>
-            <Explainer inline startId={explainer.id} onClose={() => setExplaining(null)} onTry={() => setExplaining(null)} />
+            <Explainer inline startId={explainer.id} onClose={() => setExplaining(false)} onTry={() => setExplaining(false)} />
           </Suspense>
         )}
       </div>
@@ -335,7 +335,7 @@ export default function Lab({
             )}
           </span>
           {explainer && active && !formula && (
-            <button type="button" className="ws-explain" onClick={() => setExplaining(family)} disabled={explaining === family} title={explainer.title}>
+            <button type="button" className="ws-explain" onClick={() => setExplaining(true)} disabled={explaining} title={explainer.title}>
               <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden>
                 <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
               </svg>
@@ -467,7 +467,11 @@ export default function Lab({
           <FloatPanel
             side="left"
             title={TUTOR.name}
-            icon={<span className="tutor-avatar" aria-hidden />}
+            icon={
+              <span className="tutor-avatar" aria-hidden>
+                <Toby2D crop="head" />
+              </span>
+            }
             open={tutorOpen}
             onToggle={() => openTutor(!tutorOpen)}
             className="tutor-panel"

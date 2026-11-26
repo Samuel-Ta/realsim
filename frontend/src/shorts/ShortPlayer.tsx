@@ -9,7 +9,7 @@ import { ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { askToby, type TobyPlan } from '../api'
-import { LunaModel } from '../three/luna'
+import { Toby2D } from '../toby/Toby2D'
 import { hush, prefetchSpeech, readingMs, speak } from '../teaching/speech'
 import { TUTOR } from '../tutor'
 import type { CutState } from './cutaway'
@@ -152,49 +152,6 @@ function rate(key: string) {
   return 2.2
 }
 
-const TOBY_H = 30 // cm by default: a figurine-sized scientist beside the equipment
-const tobyH = (def: ShortDef) => def.toby.h ?? TOBY_H
-
-/** Where the camera goes for a line Dr. Toby says to camera: a medium shot, the equipment behind him. */
-function tobyShot(def: ShortDef, s: Shot): Shot {
-  const at = v(def.toby.at)
-  const to = v(def.toby.lookAt)
-  const side = new THREE.Vector3(to.x - at.x, 0, to.z - at.z).normalize()
-  const h = tobyH(def)
-  const headY = at.y + h * 0.78
-  // in front of him and a little to the side away from the equipment, so it shows behind him;
-  // the focus is on him
-  const cam0 = new THREE.Vector3(at.x - side.x * h * 0.45, headY + h * 0.12, at.z + h * 1.75)
-  const cam1 = new THREE.Vector3(at.x - side.x * h * 0.32, headY + h * 0.06, at.z + h * 1.48)
-  const look = new THREE.Vector3(at.x + side.x * h * 0.42, headY - h * 0.12, at.z + side.z * h * 0.42)
-  return { ...s, cam: [cam0.toArray() as V3, cam1.toArray() as V3], look: look.toArray() as V3, fov: 26, focus: h * 0.9 }
-}
-
-export function TobyInScene({ def, toCamera, speaking }: { def: ShortDef; toCamera: () => boolean; speaking: boolean }) {
-  const g = useRef<THREE.Group>(null)
-  const pose = useMemo(() => ({ speaking, pointing: false }), [speaking])
-  const yaw = useRef(0)
-  useFrame(({ camera }) => {
-    if (!g.current) return
-    const at = def.toby.at
-    // to camera when he is the one talking in shot, otherwise towards what is being explained
-    const target = toCamera() ? camera.position : v(def.toby.lookAt)
-    const want = Math.atan2(target.x - at[0], target.z - at[2])
-    let d = want - yaw.current
-    while (d > Math.PI) d -= Math.PI * 2
-    while (d < -Math.PI) d += Math.PI * 2
-    yaw.current += d * 0.08
-    g.current.rotation.y = yaw.current
-  })
-  return (
-    <group ref={g} position={def.toby.at}>
-      <group scale={tobyH(def) / 1.75} position-y={(tobyH(def) / 1.75) * 0.82}>
-        <LunaModel pose={pose} />
-      </group>
-    </group>
-  )
-}
-
 function Rig({ head, focus }: { head: Head; focus: { target: THREE.Vector3; range: number } }) {
   const pos = useMemo(() => new THREE.Vector3(), [])
   const look = useMemo(() => new THREE.Vector3(), [])
@@ -276,12 +233,11 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   // the student's numbers belong to the Short they came with, not to the others in the feed
   const own = def.id === startId ? numbers : undefined
   const story = useMemo(() => withNumbers(def, own), [def, own])
-  const shots = useMemo(() => story.shots.map((s) => (s.toby ? tobyShot(def, s) : s)), [story, def])
+  const shots = story.shots
   const [shot, setShot] = useState(0)
   const [word, setWord] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [done, setDone] = useState(false)
-  const [speaking, setSpeaking] = useState(false)
   const [muted, setMuted] = useState(false)
   const mutedRef = useRef(false)
   const token = useRef(0)
@@ -317,12 +273,10 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         const timer = s.cue ? setTimeout(cue, s.cue.at * head.dur) : undefined
         // fetch the next line's voice while this one plays
         if (!mutedRef.current && shots[i + 1]) prefetchSpeech(shots[i + 1].say)
-        setSpeaking(true)
         await speak(s.say, mutedRef.current, () => my === token.current, (ci) => my === token.current && setWord(ci))
         clearTimeout(timer)
         if (my !== token.current) return
         cue()
-        setSpeaking(false)
         await sleep(i === shots.length - 1 ? 200 : 420)
       }
       if (my !== token.current) return
@@ -362,7 +316,6 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   const pause = useCallback(() => {
     token.current++
     hush()
-    setSpeaking(false)
     setPlaying(false)
   }, [])
 
@@ -449,10 +402,15 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         >
           <StudioReflections />
           <def.Scene live={head.live} tags={tags} />
-          <TobyInScene def={def} toCamera={() => !!head.shot.toby} speaking={speaking} />
           <Rig head={head} focus={focus} />
           <Effects focus={focus} />
         </Canvas>
+        )}
+
+        {!(thinking || asked?.error) && (
+          <div className={`toby-corner short-toby${shots[shot]?.toby && !done ? ' to-camera' : ''}`} aria-hidden>
+            <Toby2D />
+          </div>
         )}
 
         {caption && (

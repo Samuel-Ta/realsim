@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="58 34 204 204" width="204" height="204" xmlns:c2pa="http://c2pa.org/manifest">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9aa8b9"/>
+      <stop offset="1" stop-color="#7d8c9f"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e3e7ee"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="0.45" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#c8ec8a"/>
+      <stop offset="0.65" stop-color="#7fc25a"/>
+      <stop offset="1" stop-color="#4e8f3c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3d27a"/>
+      <stop offset="0.5" stop-color="#d1a23c"/>
+      <stop offset="1" stop-color="#a87a22"/>
+    </linearGradient>
+    <clipPath id="eyeClipL"><circle cx="122" cy="152" r="22"/></clipPath>
+    <clipPath id="eyeClipR"><circle cx="198" cy="152" r="22"/></clipPath>
+  </defs>
+
+  <!-- tail, behind everything, curling up on the right -->
+  <g id="tail">
+    <path d="M238 398 C 262 360, 300 340, 296 296 C 293 266, 270 252, 262 268 C 256 280, 276 286, 276 304 C 276 334, 246 352, 226 384 Z" fill="url(#fur)"/>
+    <path d="M296 296 C 293 266, 270 252, 262 268 C 258 276, 266 282, 272 288 C 282 280, 292 284, 296 296 Z" fill="#5f6d7f"/>
+  </g>
+
+  <!-- body: the lab coat -->
+  <g id="body">
+    <path d="M60 400 C 58 330, 78 284, 120 268 L 200 268 C 242 284, 262 330, 260 400 Z" fill="url(#coat)" stroke="#c9cfd9" stroke-width="2"/>
+    <!-- shirt and tie in the V of the coat -->
+    <path d="M132 268 L 160 330 L 188 268 Z" fill="#cfe0f3"/>
+    <path d="M154 276 L 166 276 L 170 290 L 163 330 L 157 330 L 150 290 Z" fill="#2f4a7a"/>
+    <path d="M152 270 L 168 270 L 166 280 L 154 280 Z" fill="#26406b"/>
+    <!-- lapels -->
+    <path d="M120 268 L 160 340 L 140 300 L 128 300 Z" fill="#f2f4f8" stroke="#c9cfd9" stroke-width="1.5"/>
+    <path d="M200 268 L 160 340 L 180 300 L 192 300 Z" fill="#f2f4f8" stroke="#c9cfd9" stroke-width="1.5"/>
+    <line x1="160" y1="340" x2="160" y2="400" stroke="#c9cfd9" stroke-width="2"/>
+    <circle cx="168" cy="356" r="3" fill="#c9cfd9"/>
+    <circle cx="168" cy="382" r="3" fill="#c9cfd9"/>
+    <!-- breast pocket with pens (his left, viewer's right) -->
+    <path d="M196 330 L 228 330 L 226 352 L 198 352 Z" fill="#eef1f5" stroke="#c9cfd9" stroke-width="1.5"/>
+    <rect x="203" y="314" width="5" height="22" rx="2" fill="#2f4a7a"/>
+    <rect x="212" y="318" width="5" height="18" rx="2" fill="#c0453a"/>
+    <!-- name badge (his right, viewer's left) -->
+    <rect x="108" y="322" width="44" height="20" rx="4" fill="#ffffff" stroke="#9fb0c4" stroke-width="1.5"/>
+    <rect x="108" y="322" width="44" height="6" rx="3" fill="#3b5fd9"/>
+    <text x="130" y="339" font-family="Arial, sans-serif" font-size="8" font-weight="700" text-anchor="middle" fill="#2a3442">DR. TOBY</text>
+  </g>
+
+  <!-- head: pivots at the neck -->
+  <g id="head">
+    <!-- ears -->
+    <g id="earL">
+      <path d="M86 128 C 74 92, 72 62, 80 40 C 100 52, 122 72, 134 96 Z" fill="url(#fur)"/>
+      <path d="M94 116 C 88 92, 87 72, 90 58 C 102 68, 114 82, 122 98 Z" fill="#d6a9b4"/>
+    </g>
+    <g id="earR">
+      <path d="M234 128 C 246 92, 248 62, 240 40 C 220 52, 198 72, 186 96 Z" fill="url(#fur)"/>
+      <path d="M226 116 C 232 92, 233 72, 230 58 C 218 68, 206 82, 198 98 Z" fill="#d6a9b4"/>
+    </g>
+    <!-- head shape with cheek fluff -->
+    <path d="M160 84 C 214 84, 250 112, 252 160 C 253 184, 246 200, 256 214 C 240 214, 236 222, 226 228 C 206 244, 186 250, 160 250 C 134 250, 114 244, 94 228 C 84 222, 80 214, 64 214 C 74 200, 67 184, 68 160 C 70 112, 106 84, 160 84 Z" fill="url(#fur)"/>
+    <!-- forehead stripes, a Russian Blue's soft tabby ghosting -->
+    <path d="M150 92 C 152 102, 152 110, 150 118" stroke="#7a889a" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.6"/>
+    <path d="M160 90 C 161 102, 161 112, 160 122" stroke="#7a889a" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.6"/>
+    <path d="M170 92 C 168 102, 168 110, 170 118" stroke="#7a889a" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.6"/>
+    <!-- muzzle -->
+    <path d="M160 172 C 186 172, 204 186, 204 204 C 204 226, 184 236, 160 236 C 136 236, 116 226, 116 204 C 116 186, 134 172, 160 172 Z" fill="#d9e0e8"/>
+    <ellipse cx="104" cy="202" rx="12" ry="7" fill="#e7a3b2" opacity="0.35"/>
+    <ellipse cx="216" cy="202" rx="12" ry="7" fill="#e7a3b2" opacity="0.35"/>
+    <!-- eyes -->
+    <g id="eyeL">
+      <circle cx="122" cy="152" r="22" fill="#f8fbf4"/>
+      <g clip-path="url(#eyeClipL)">
+        <g id="irisL">
+          <circle cx="122" cy="152" r="17" fill="url(#iris)"/>
+          <ellipse cx="122" cy="152" rx="6" ry="12" fill="#1d2420"/>
+          <circle cx="116" cy="145" r="4.5" fill="#ffffff"/>
+          <circle cx="127" cy="159" r="2" fill="#ffffff" opacity="0.8"/>
+        </g>
+        <rect id="lidL" x="98" y="128" width="48" height="0" fill="#8b9aad"/>
+      </g>
+    </g>
+    <g id="eyeR">
+      <circle cx="198" cy="152" r="22" fill="#f8fbf4"/>
+      <g clip-path="url(#eyeClipR)">
+        <g id="irisR">
+          <circle cx="198" cy="152" r="17" fill="url(#iris)"/>
+          <ellipse cx="198" cy="152" rx="6" ry="12" fill="#1d2420"/>
+          <circle cx="192" cy="145" r="4.5" fill="#ffffff"/>
+          <circle cx="203" cy="159" r="2" fill="#ffffff" opacity="0.8"/>
+        </g>
+        <rect id="lidR" x="174" y="128" width="48" height="0" fill="#8b9aad"/>
+      </g>
+    </g>
+    <!-- gold glasses -->
+    <g id="glasses">
+      <path d="M90 150 L 70 146" stroke="#b88a2c" stroke-width="5" stroke-linecap="round"/>
+      <path d="M230 150 L 250 146" stroke="#b88a2c" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="122" cy="152" r="30" fill="none" stroke="url(#gold)" stroke-width="7"/>
+      <circle cx="198" cy="152" r="30" fill="none" stroke="url(#gold)" stroke-width="7"/>
+      <path d="M150 146 C 156 140, 164 140, 170 146" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+      <path d="M104 132 C 110 127, 118 125, 126 125" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+      <path d="M180 132 C 186 127, 194 125, 202 125" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+    </g>
+    <!-- brows: soft darker fur tufts above the glasses -->
+    <path id="browL" d="M102 112 C 112 104, 128 104, 138 110" fill="none" stroke="#5f6d7f" stroke-width="6" stroke-linecap="round"/>
+    <path id="browR" d="M182 110 C 192 104, 208 104, 218 112" fill="none" stroke="#5f6d7f" stroke-width="6" stroke-linecap="round"/>
+    <!-- nose -->
+    <path d="M151 186 C 151 182, 169 182, 169 186 C 169 191, 163 195, 160 196 C 157 195, 151 191, 151 186 Z" fill="#c58796"/>
+    <path d="M160 196 L 160 203" stroke="#4a3b46" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- mouths: one shown at a time (Rhubarb's set: X rest, B closed, C ee, D ah, E oh, F oo) -->
+    <g id="mouths" transform="translate(160 205) scale(1.3) translate(-160 -205)" fill="none" stroke="#4a3b46" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <g id="mX"><path d="M146 203 C 150 210, 157 210, 160 204 C 163 210, 170 210, 174 203"/></g>
+      <g id="mB" display="none"><path d="M147 206 C 152 208, 168 208, 173 206"/><path d="M146 203 C 150 210, 157 210, 160 204 C 163 210, 170 210, 174 203" opacity="0.35"/></g>
+      <g id="mC" display="none"><path d="M147 204 C 152 202, 168 202, 173 204 C 170 213, 150 213, 147 204 Z" fill="#5a2f3c"/><path d="M150 204.5 C 156 203.5, 164 203.5, 170 204.5 L 169 207 C 163 206, 157 206, 151 207 Z" fill="#ffffff" stroke="none"/></g>
+      <g id="mD" display="none"><path d="M146 204 C 152 201, 168 201, 174 204 C 174 220, 146 220, 146 204 Z" fill="#5a2f3c"/><path d="M151 214 C 155 209, 165 209, 169 214 C 165 218, 155 218, 151 214 Z" fill="#e0788a" stroke="none"/><path d="M150 204.5 C 156 203, 164 203, 170 204.5 L 169 207 C 163 206, 157 206, 151 207 Z" fill="#ffffff" stroke="none"/></g>
+      <g id="mE" display="none"><ellipse cx="160" cy="210" rx="9" ry="10" fill="#5a2f3c"/><ellipse cx="160" cy="215" rx="5.5" ry="3.5" fill="#e0788a" stroke="none"/></g>
+      <g id="mF" display="none"><ellipse cx="160" cy="208" rx="5" ry="5.5" fill="#5a2f3c"/></g>
+    </g>
+    <!-- whiskers -->
+    <g stroke="#f4f6f9" stroke-width="1.6" stroke-linecap="round" opacity="0.9">
+      <path d="M120 198 L 82 190"/><path d="M120 205 L 80 206"/><path d="M122 212 L 86 222"/>
+      <path d="M200 198 L 238 190"/><path d="M200 205 L 240 206"/><path d="M198 212 L 234 222"/>
+    </g>
+  </g>
+
+  <!-- collar over the neck -->
+  <path d="M116 262 C 130 256, 146 266, 160 280 C 174 266, 190 256, 204 262 L 206 274 C 190 270, 176 278, 160 296 C 144 278, 130 270, 114 274 Z" fill="#ffffff" stroke="#c9cfd9" stroke-width="1.5"/>
+
+  <!-- arm with the pencil (his right, viewer's left): hangs at his side, lifts for gestures (pivot 96,292) -->
+  <g id="arm">
+    <g id="pencil">
+      <rect x="77" y="372" width="7" height="46" rx="2" transform="rotate(-8 80 395)" fill="#f2c14e" stroke="#c99a2e" stroke-width="1"/>
+      <path d="M78 418 L 88 418 L 83 430 Z" transform="rotate(-8 80 395)" fill="#f3dcb0"/>
+      <path d="M81.5 425 L 84.5 425 L 83 430 Z" transform="rotate(-8 80 395)" fill="#333"/>
+    </g>
+    <path d="M100 280 C 80 290, 64 320, 62 356 L 64 388 L 98 388 C 98 360, 106 330, 114 304 C 118 292, 112 280, 100 280 Z" fill="url(#coat)" stroke="#c9cfd9" stroke-width="2"/>
+    <circle cx="98" cy="296" r="15" fill="#f6f7fa"/>
+    <path d="M63 380 L 99 380" stroke="#c9cfd9" stroke-width="2"/>
+    <ellipse cx="81" cy="394" rx="17" ry="13" fill="url(#fur)"/>
+    <path d="M70 398 C 72 403, 76 404, 78 400 M 80 401 C 82 406, 86 406, 88 401" stroke="#6f7f92" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  </g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3MmU1NmYxYy03YWI1LTRkOWUtOTVkNS1kMWEzZGZiMzM1YjQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLIrErVWqaIOn5jcW083hiwAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkYTZhNWMzZS01Y2YwLTQwYTYtYTBlNi0zM2JkZTJkN2Y4ZWZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoi4DZjqDpr3Lv5Z4BcvqJXwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggYFe/EueDUIoIhRCrqR+sSRvC+G/iTTIsMK7tZ9ALbMakZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaPUrOM5Nbq9tlZPPzXzQHHAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIGlvuih9oGzZpoOipCosXYhfCqxOT5iOJbOhwtPdDtTrZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSflZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjcyZTU2ZjFjLTdhYjUtNGQ5ZS05NWQ1LWQxYTNkZmIzMzViNC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjJiYzdhZDJkLTY1MzEtNGYwOS1iMGM0LTBiZjJiZDM3OTZjM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBgV78S54NQigiFEKupH6xJG8L4b+JNMiwwru1n0AtsxqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggqFoG4wmuPvodn8ZFZFFY9pjg8beUtc1a/T201dRg8/6iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggBj4AfvJ6lqee4brR9QaywP4iwcY1kW8DfcinlzItr050Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGYoXeLE7jTAMuCY4pHGOjRTE4aH1LIsJM2CBiFdenA/4e1Gxe6VfqPu23o0RwS2xnfbEZmdd4aIEb9TY0qi1/U=</c2pa:manifest></metadata></svg>

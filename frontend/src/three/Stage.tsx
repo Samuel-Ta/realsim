@@ -12,7 +12,6 @@ import type { SceneGraph } from '../scene/SceneGraph'
 import { stateAt } from '../scene/timeline'
 import { EquationPanels, PhysicalAnnotations, SceneAnnotations } from './annotations'
 import { computeBlend, type ViewBlend } from './blend'
-import { LunaTutor } from './luna'
 import { CameraDirector, sceneSize, type EventCue } from './camera'
 import type { Clock } from './clock'
 import { DimensionalReveal } from './decomposition'
@@ -183,7 +182,6 @@ function Content({ scene, ghost, view, blend, mode, poses, ghostPoses, quality, 
       {slope && <PhysicalAnnotations scene={scene} poses={poses} size={size} alpha={0.55 + 0.45 * blend.labelVisibility} />}
       <SceneAnnotations scene={scene} poses={poses} size={size} alpha={0.55 + 0.45 * blend.labelVisibility} />
       <EquationPanels scene={scene} view={view} poses={poses} size={size} analytical={blend.equationVisibility} />
-      <LunaTutor scene={scene} poses={poses} buddy={view.buddy} size={size} />
       {ENVIRONMENTS[envId].axes && <FloatingAxes size={size} alpha={0.4 + 0.6 * blend.gridVisibility} />}
     </>
   )

@@ -1,198 +1,192 @@
-// The homepage's lab universe: every engine's lab standing in one dark gallery world, running live.
-// Scroll flies the camera from station to station; the tutor floats beside the viewer as a guide.
-// Presentation only: each station draws its engine's own figure; nothing here computes physics.
+// The homepage showreel: each stop is the same live scene the student gets when they open that lab
+// (the Infinite Desk room and the real kit), driven by the engine's own run; Dr. Toby presents from the corner.
+// Scroll moves from stop to stop; a short fade covers each change of scene.
+// Presentation only: every scene value comes from the engine's results; nothing here computes physics.
 
-import { PerformanceMonitor } from '@react-three/drei'
-import { Canvas, createPortal, useFrame, useThree } from '@react-three/fiber'
-import { Bloom, DepthOfField, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { LightingRig, SkyDome } from '../three/environment'
-import { createLabelRegistry, LabelContext } from '../three/labels'
-import { LunaModel, type LunaPose } from '../three/luna'
-import { antialias, occlusion } from '../three/postfx'
-import { ENVIRONMENTS, POST, QUALITY, type QualitySettings, type QualityTier } from '../three/visualConfig'
-import { FigureContent, figureFrame } from './Figure3D'
-import { HAZE, LabRoom, transition, WALL } from './labroom'
+import type { CutState } from '../shorts/cutaway'
+import { liveDefFor } from '../shorts/liveScene'
+import { Effects } from '../shorts/ShortPlayer'
+import { Toby2D } from '../toby/Toby2D'
+import { ROOM_BACKGROUND, StudioReflections } from '../shorts/studio'
+import type { ShortDef } from '../shorts/types'
 import type { Figure } from './figure'
 
 export interface Station {
   name: string
   figure: Figure | null
+  params?: Record<string, number | string> // the engine's inputs for this run (its defaults)
 }
 
-export const STATION_GAP = 17
-// The homepage world: a modern physics lab in igloo.inc's cool greys (see labroom.tsx). Soft, even indoor light, so the
-// experiments read like real equipment on a bench. Lighting values are decoration only.
-const ENV = {
-  ...ENVIRONMENTS.observatory,
-  background: [WALL, '#ffffff'] as [string, string],
-  fog: HAZE,
-  glow: '#ffffff',
-  platform: { ...ENVIRONMENTS.observatory.platform, color: '#d9dde3' },
-  keyLight: 1.5,
-  fill: 0.55,
-  rim: { color: '#ffffff', intensity: 0.7 },
-  envIntensity: 0.8,
-}
-const FOG_NEAR = 18
-const FOG_FAR = 60
+type V3 = [number, number, number]
 
-interface Shot {
-  anchor: THREE.Vector3 // where the station stands
-  offset: THREE.Vector3 // how its figure is shifted so its centre sits over the anchor
-  target: THREE.Vector3 // what the camera looks at
-  eye: THREE.Vector3 // where the camera stands
-  size: number
+/** Where the caption leaves room for the experiment: right of it on wide screens, above it on tall ones. */
+function region(aspect: number) {
+  return aspect > 1.25 ? { fw: 0.52, fh: 0.78, x: -0.22, y: 0 } : { fw: 0.86, fh: 0.52, x: 0, y: 0.2 }
 }
 
-function shots(stations: Station[], aspect: number): Shot[] {
-  const k = Math.min(1.9, Math.max(1, (1.55 / aspect) ** 0.65))
-  return stations.map((st, i) => {
-    const anchor = new THREE.Vector3(i * STATION_GAP, 0, 0)
-    if (!st.figure) {
-      const target = anchor.clone().add(new THREE.Vector3(0, 1.2, 0))
-      return { anchor, offset: anchor.clone(), target, eye: target.clone().add(new THREE.Vector3(1.2, 1, 6).multiplyScalar(k)), size: 4 }
-    }
-    const { centre, size, layout } = figureFrame(st.figure)
-    const offset = new THREE.Vector3(anchor.x - centre.x, 0, anchor.z - centre.z)
-    const target = new THREE.Vector3(anchor.x, centre.y, anchor.z)
-    const [vx, vy, vz] = layout.view
-    const eye = target.clone().add(new THREE.Vector3(vx, vy, vz).multiplyScalar(size * 1.05 * k))
-    return { anchor, offset, target, eye, size }
+interface Fit {
+  centre: THREE.Vector3
+  dir: THREE.Vector3
+  dist: number
+}
+
+/** Measures what is on the desk (the kit, not the room) and finds the distance that fits it in the free region. */
+function measure(scene: THREE.Scene, view: { cam: V3; look: V3 }, aspect: number, fov: number): Fit | null {
+  const box = new THREE.Box3()
+  const one = new THREE.Box3()
+  scene.updateMatrixWorld(true)
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!(m.isMesh || (o as THREE.Points).isPoints)) return
+    for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible || p.userData.room) return
+    one.setFromObject(o)
+    if (one.isEmpty()) return
+    const s = one.getSize(new THREE.Vector3())
+    if (Math.max(s.x, s.y, s.z) > 110) return // room-sized helpers and stretched glow shapes (the kit is under a metre)
+    const mat = (m.material ?? null) as THREE.Material | THREE.Material[] | null
+    const faint = (x: THREE.Material) => x.transparent && x.opacity < 0.15
+    if (mat && (Array.isArray(mat) ? mat.every(faint) : faint(mat))) return // near-invisible effects
+    box.union(one)
   })
+  if (box.isEmpty()) return null
+  const centre = box.getCenter(new THREE.Vector3())
+  const dir = new THREE.Vector3(...view.cam).sub(new THREE.Vector3(...view.look)).normalize()
+  const right = new THREE.Vector3().crossVectors(THREE.Object3D.DEFAULT_UP, dir).normalize()
+  const up = new THREE.Vector3().crossVectors(dir, right)
+  let hw = 0
+  let hh = 0
+  let hd = 0
+  for (let i = 0; i < 8; i++) {
+    const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(centre)
+    hw = Math.max(hw, Math.abs(c.dot(right)))
+    hh = Math.max(hh, Math.abs(c.dot(up)))
+    hd = Math.max(hd, Math.abs(c.dot(dir)))
+  }
+  const r = region(aspect)
+  const t = Math.tan(((fov / 2) * Math.PI) / 180)
+  const dist = Math.max(hh / (t * r.fh), hw / (t * aspect * r.fw)) + hd
+  return { centre, dir, dist }
 }
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-
-/** Flies between the stations' shots: a smooth ease, and a lift and pull-back between them. */
-function JourneyCamera({ list, progress, onNear }: { list: Shot[]; progress: { current: number }; onNear: (i: number) => void }) {
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  const view = useThree((s) => s.size)
-  const eye = useMemo(() => new THREE.Vector3(), [])
-  const look = useMemo(() => new THREE.Vector3(), [])
-  const lookNow = useRef<THREE.Vector3 | null>(null)
+/** Reads the scroll position each frame: which stop is current, and how far through a change we are. */
+function Watch({ progress, onNear, fade, ready }: { progress: { current: number }; onNear: (i: number) => void; fade: React.RefObject<HTMLDivElement | null>; ready: { current: boolean } }) {
   const near = useRef(-1)
-  useEffect(() => {
-    // wide screens: the subject sits right of the captions (a framing shift, not a camera move)
-    if (view.width / view.height > 1.25) camera.setViewOffset(view.width, view.height, -view.width * 0.14, 0, view.width, view.height)
-    else camera.clearViewOffset()
-    camera.updateProjectionMatrix()
-  }, [camera, view.width, view.height])
-  useFrame(({ clock }, dt) => {
-    if (!list.length) return
-    const u = Math.min(Math.max(progress.current, 0), list.length - 1)
-    const i = Math.min(Math.floor(u), list.length - 2 < 0 ? 0 : list.length - 2)
-    const f = list.length > 1 ? ease(u - i) : 0
-    const a = list[i]
-    const b = list[Math.min(i + 1, list.length - 1)]
-    const arc = Math.sin(Math.PI * f)
-    transition.current = list.length > 1 ? arc : 0
-    eye.lerpVectors(a.eye, b.eye, f).add(new THREE.Vector3(0, arc * 1.6, arc * 3.2))
-    look.lerpVectors(a.target, b.target, f)
-    const t = clock.elapsedTime
-    eye.x += Math.sin(t * 0.21) * 0.25
-    eye.y += Math.sin(t * 0.17) * 0.12
-    const k = 1 - Math.exp(-dt * 5)
-    camera.position.lerp(eye, k)
-    if (!lookNow.current) lookNow.current = look.clone()
-    lookNow.current.lerp(look, k)
-    camera.lookAt(lookNow.current)
+  useFrame(() => {
+    const u = Math.max(0, progress.current)
     const n = Math.round(u)
     if (n !== near.current) {
       near.current = n
       onNear(n)
     }
+    // a soft cover halfway between two stops, so one scene can give way to the next (and while a scene is framed)
+    const d = Math.abs(u - n) // 0 at a stop, 0.5 halfway
+    const o = ready.current ? Math.min(1, Math.max(0, (d - 0.22) / 0.24)) : 1
+    if (fade.current) fade.current.style.opacity = String(o * o * (3 - 2 * o))
   })
   return null
 }
 
-/** The tutor rides along in the corner of the view, as a guide (a portal into the camera). */
-function GuideLuna({ speaking }: { speaking: boolean }) {
-  const camera = useThree((s) => s.camera)
+/** Frames the stop once its scene has loaded, then sways slowly around it; the subject sits clear of the caption. */
+function ReelCamera({ view, progress, ready }: { view: { cam: V3; look: V3; fov?: number }; progress: { current: number }; ready: { current: boolean } }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const scene = useThree((s) => s.scene)
-  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
-  const pose = useRef<LunaPose>({ speaking: false, pointing: false }).current
-  const g = useRef<THREE.Group>(null)
+  const size = useThree((s) => s.size)
+  const aspect = size.width / Math.max(1, size.height)
+  const fit = useRef<Fit | null>(null) // where the camera is heading
+  const now = useRef<Fit | null>(null) // where it is (eases towards `fit`)
+  const born = useRef(-1)
+  const passes = useRef(0)
+  const v = useMemo(() => new THREE.Vector3(), [])
   useEffect(() => {
-    scene.add(camera)
-    return () => {
-      scene.remove(camera)
+    fit.current = null
+    now.current = null
+    born.current = -1
+    passes.current = 0
+    ready.current = false
+  }, [view, aspect, ready])
+  useEffect(() => {
+    const r = region(aspect)
+    camera.fov = view.fov ?? 30
+    camera.setViewOffset(size.width, size.height, r.x * size.width, r.y * size.height, size.width, size.height)
+    camera.updateProjectionMatrix()
+  }, [camera, view, aspect, size.width, size.height])
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime
+    if (born.current < 0) born.current = t
+    // measure a moment after the scene appears, and again as its models finish loading
+    const due = [0.25, 1.2, 3][passes.current]
+    if (due !== undefined && t - born.current >= due) {
+      passes.current++
+      const m = measure(scene, view, aspect, camera.fov)
+      if (m) fit.current = m
     }
-  }, [scene, camera])
-  useFrame(({ clock }) => {
-    pose.speaking = speaking
-    if (g.current) {
-      const t = clock.elapsedTime
-      g.current.position.y = (aspect > 1.25 ? 0.62 : 0.78) + Math.sin(t * 1.2) * 0.05
-      g.current.rotation.z = Math.sin(t * 0.8) * 0.04
+    if (!fit.current) {
+      camera.position.set(...view.cam)
+      camera.lookAt(...view.look)
+      return
     }
+    if (!now.current) now.current = { centre: fit.current.centre.clone(), dir: fit.current.dir.clone(), dist: fit.current.dist }
+    const k = 1 - Math.exp(-Math.min(dt, 0.1) * 4)
+    now.current.centre.lerp(fit.current.centre, k)
+    now.current.dist += (fit.current.dist - now.current.dist) * k
+    ready.current = true
+    const f = now.current
+    const d = Math.abs(progress.current - Math.round(progress.current)) // 0 at a stop, 0.5 mid-change
+    v.copy(f.dir).applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(t * 0.15) * 0.14).multiplyScalar(f.dist * (1.04 + d * 0.4))
+    camera.position.copy(f.centre).add(v)
+    camera.position.y += Math.sin(t * 0.17) * f.dist * 0.006
+    camera.lookAt(f.centre)
   })
-  // inside the visible frame (wide screens are shifted right by the framing offset)
-  // top right, in the empty sky above the experiment, so she never covers it
-  const x = aspect > 1.25 ? 1.25 * Math.min(1.5, aspect / 1.6) : 0.42
-  return createPortal(
-    <group ref={g} position={[x, 0.62, -5]} rotation-y={-0.45} scale={aspect > 1.25 ? 0.4 : 0.3}>
-      <LunaModel pose={pose} />
-    </group>,
-    camera,
-  )
+  return null
 }
 
-const TIERS: QualityTier[] = ['low', 'medium', 'high']
+/** One stop: the lab's own scene, set from the engine's run. */
+function Stop({ def, station }: { def: ShortDef; station: Station }) {
+  const live = useMemo<CutState>(() => {
+    const results = Object.fromEntries((station.figure?.readouts ?? []).map((r) => [r.id, r.value]))
+    return { ...def.initial, ...def.live!.map(station.params ?? {}, results), liveMode: 1 }
+  }, [def, station])
+  return <def.Scene live={live} tags={[]} />
+}
 
 export function LabUniverse({ stations, progress, paused, speaking }: { stations: Station[]; progress: { current: number }; paused: boolean; speaking: boolean }) {
-  const [tier, setTier] = useState<QualityTier>('high')
   const [near, setNear] = useState(0)
-  const [aspect, setAspect] = useState(() => (typeof window === 'undefined' ? 1.6 : window.innerWidth / Math.max(1, window.innerHeight)))
-  useEffect(() => {
-    const on = () => setAspect(window.innerWidth / Math.max(1, window.innerHeight))
-    window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
-  }, [])
-  const list = useMemo(() => shots(stations, aspect), [stations, aspect])
-  const registry = useMemo(() => createLabelRegistry(), []) // the stations' labels stay hidden in the film
-  // the film stays cinematic on every tier; glass is the cheaper kind (several labs are drawn at once)
-  const q: QualitySettings = useMemo(() => ({ ...QUALITY[tier], materials: tier === 'high' ? 'standard' : QUALITY[tier].materials }), [tier])
-  const focus = list[Math.min(near, list.length - 1)]
-
-  const fx: ReactElement[] = [...occlusion(q, 5)]
-  // the experiment in focus, the room softly blurred behind it, so the eye goes to the physics
-  if (tier !== 'low' && focus) fx.push(<DepthOfField key="dof" target={focus.target} worldFocusRange={Math.max(3, focus.size) * 0.9} bokehScale={tier === "high" ? 8 : 6} />)
-  if (q.bloom > 0) fx.push(<Bloom key="bloom" mipmapBlur luminanceThreshold={POST.bloomThreshold} luminanceSmoothing={POST.bloomSmoothing} intensity={q.bloom * 1.3} />)
-  fx.push(<Vignette key="vig" offset={0.3} darkness={0.42} />)
-  fx.push(<ToneMapping key="tm" mode={ToneMappingMode.ACES_FILMIC} />)
-  fx.push(...antialias(q))
+  const fade = useRef<HTMLDivElement>(null)
+  const ready = useRef(false)
+  const station = stations[Math.min(near, stations.length - 1)]
+  const def = station?.figure ? liveDefFor(station.name, station.params ?? {}) : null
+  const view = def?.live?.view
+  const focus = useMemo(() => ({ target: new THREE.Vector3(...(view?.look ?? [0, 0, 0])), range: 70 }), [view])
 
   return (
     <div className="stage3d universe3d">
-      <Canvas frameloop={paused ? 'never' : 'always'} shadows dpr={q.dpr} camera={{ fov: 32, near: 0.05, far: 400, position: [0, 3, 10] }} gl={{ antialias: true }}>
-        <LabelContext.Provider value={registry}>
-          <PerformanceMonitor onDecline={() => setTier((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
-          <color attach="background" args={[ENV.fog]} />
-          <fog attach="fog" args={[ENV.fog, FOG_NEAR, FOG_FAR]} />
-          <SkyDome env={ENV} centre={new THREE.Vector3(((stations.length - 1) * STATION_GAP) / 2, 0, 0)} size={9} />
-          {focus && <LightingRig env={ENV} size={Math.max(4, focus.size)} centre={focus.target} quality={q} envIntensity={1} />}
-
-          {/* the lab: room, benches, whiteboards, windows, glassware */}
-          <LabRoom stations={list.map((sh, i) => ({ name: stations[i].name, anchor: sh.anchor, size: sh.size }))} gap={STATION_GAP} near={near} glass={tier === 'high'} reflect={tier !== 'low'} />
-
-          {stations.map((st, i) =>
-            st.figure && Math.abs(i - near) <= 1 ? (
-              <group key={st.name} position={list[i].offset}>
-                <FigureContent figure={st.figure} quality={q} />
-              </group>
-            ) : null,
-          )}
-
-          <JourneyCamera list={list} progress={progress} onNear={setNear} />
-          <GuideLuna speaking={speaking} />
-          <EffectComposer key={tier} multisampling={q.multisampling}>
-            {fx}
-          </EffectComposer>
-        </LabelContext.Provider>
+      <Canvas
+        frameloop={paused ? 'never' : 'always'}
+        shadows="soft"
+        dpr={[1, 1.75]}
+        gl={{ antialias: false, powerPreference: 'high-performance' }}
+        camera={{ fov: 30, near: 0.05, far: 600, position: [0, 40, 120] }}
+        onCreated={({ scene }) => {
+          scene.background = new THREE.Color(ROOM_BACKGROUND)
+        }}
+      >
+        <Watch progress={progress} onNear={setNear} fade={fade} ready={ready} />
+        <StudioReflections />
+        {def && view && (
+          <>
+            <Stop key={station.name} def={def} station={station} />
+            <ReelCamera key={`camera-${station.name}`} view={view} progress={progress} ready={ready} />
+          </>
+        )}
+        <Effects focus={focus} />
       </Canvas>
+      <div className="toby-corner reel-toby" aria-hidden>
+        <Toby2D chatter={speaking} />
+      </div>
+      <div ref={fade} className="universe-fade" style={{ position: 'absolute', inset: 0, background: ROOM_BACKGROUND, opacity: 1, pointerEvents: 'none' }} aria-hidden />
     </div>
   )
 }

@@ -165,7 +165,7 @@ function wordStarts(text: string) {
   return out
 }
 
-/** Play a clip: lips follow the sound's loudness, captions follow the words (spread by length). */
+/** Play a clip: lips follow the letters and the sound's loudness, captions follow the words (spread by length). */
 function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?: (charIndex: number) => void): Promise<boolean> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(blob)
@@ -184,6 +184,7 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
       analyser = null
     }
     const buf = new Float32Array(512)
+    const spoken = text.replace(/[^a-z\s]/gi, '').replace(/\s+/g, ' ').trim() || ' '
     const words = wordStarts(text)
     let w = -1
     let raf = 0
@@ -193,9 +194,14 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
         let sum = 0
         for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
         lipLevel.rms = Math.sqrt(sum / buf.length)
-        const open = Math.min(1, lipLevel.rms * 7)
-        mouth.open += (open - mouth.open) * 0.5
-        mouth.round = 0.15 + 0.25 * Math.sin(performance.now() / 160)
+        // the shape comes from the letter being spoken now (its place in the line), the opening from the
+        // loudness: silence closes the mouth, a loud vowel opens it fully
+        const gate = Math.min(1, Math.max(0, (lipLevel.rms - 0.008) * 12))
+        const f = a.duration && Number.isFinite(a.duration) ? a.currentTime / a.duration : 0
+        const [o, r] = shapeOf(spoken[Math.min(spoken.length - 1, Math.floor(f * spoken.length))] ?? ' ')
+        const open = gate < 0.12 ? 0 : Math.max(0.12, o) * (0.55 + 0.45 * gate)
+        mouth.open += (open - mouth.open) * 0.55
+        mouth.round += (r - mouth.round) * 0.45
       }
       if (a.duration && Number.isFinite(a.duration)) {
         const f = a.currentTime / a.duration

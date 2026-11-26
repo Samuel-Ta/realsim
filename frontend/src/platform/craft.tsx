@@ -86,7 +86,7 @@ export const Curtain = forwardRef<CurtainHandle>(function Curtain(_, ref) {
         .to(panel.current, { clipPath: 'inset(0% 0 0 0)', duration: 0.6, ease: 'power4.inOut' })
         .to(text.current, { yPercent: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, '-=0.2')
         .add(atCover)
-        .to(text.current, { yPercent: -120, opacity: 0, duration: 0.45, ease: 'power3.in' }, '+=0.35')
+        .to(text.current, { yPercent: -120, opacity: 0, duration: 0.4, ease: 'power3.out' }, '+=0.35')
         .to(panel.current, { clipPath: 'inset(0 0 100% 0)', duration: 0.7, ease: 'power4.inOut' }, '-=0.15')
         .set(panel.current, { display: 'none' })
     },

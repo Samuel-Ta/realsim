@@ -23,7 +23,7 @@ script touches each one.
 | 2:20 | The reader's values, then the 3D ramp lab and lesson steps | "An AI reads the numbers out of the question, and code checks every one against the text. Then the physics engine solves it, and the lesson walks through why." |
 | 2:50 | Toggle the forces / step through 2–3 lesson steps | "The arrows are drawn to scale from the engine's forces. The AI chooses what to say; it never computes the physics." |
 | 3:10 | Video lab: a sample video, tracked, with the comparison table | "And when a student has a phone, they can measure the real thing. RealSim tracks the ball and measures gravity with honest error bars. On a real lab video, it agreed with the author's own analysis within 2%." |
-| 3:40 | Back to an explainer close-up of Dr. Toby | "How we used AI: a local model reads problems and explains; Piper gives Dr. Toby his voice; Tripo made his 3D model, which we rigged ourselves in Blender. We built RealSim with Claude as a coding assistant, and we kept one rule: physics is code, never the AI." |
+| 3:40 | Back to an explainer with Dr. Toby talking | "How we used AI: a local model reads problems and explains; Piper gives Dr. Toby his voice, and he lip-syncs to it as a 2D drawing. We built RealSim with Claude as a coding assistant, and we kept one rule: physics is code, never the AI." |
 | 4:05 | Home page | "What we learned: explain the idea first, and the calculation second. Next: explainers for any question a student asks. RealSim: where textbook physics meets the real world." |
 
 **Be accurate on camera:** say the measurement result is on a third-party video if you show it, and credit it on screen

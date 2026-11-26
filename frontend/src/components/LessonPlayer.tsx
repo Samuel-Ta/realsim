@@ -333,7 +333,7 @@ export function LessonPlayer({ ref, scene, family, params, clock, setView, setCa
       </div>
       {running && progress[1] > 0 && (
         <div className="tutor-progress" aria-label={`Step ${progress[0]} of ${progress[1]}`}>
-          <span style={{ width: `${(progress[0] / progress[1]) * 100}%` }} />
+          <span style={{ transform: `scaleX(${progress[0] / progress[1]})` }} />
         </div>
       )}
 

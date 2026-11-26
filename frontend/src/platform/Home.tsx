@@ -35,7 +35,7 @@ const REEL: { name: string; title: string; line: string }[] = [
   { name: 'fields', title: 'Fields flow.', line: 'The field of two charges, checked with Gauss’s law.' },
   { name: 'waves', title: 'Strings sing.', line: 'Two travelling waves adding up to a standing wave.' },
   { name: 'pendulum', title: 'Time swings.', line: 'The exact period at any amplitude, not just small swings.' },
-  { name: 'circuits', title: 'Current divides.', line: 'Kirchhoff’s laws, satisfied at every junction and loop.' },
+  { name: 'atwood', title: 'Weights race.', line: 'Two masses over one pulley: the acceleration from Newton’s second law.' },
   { name: 'gas', title: 'Heat moves.', line: 'Molecules colliding; pressure measured on the walls.' },
 ]
 
@@ -231,7 +231,7 @@ export function Home({
   ]
   const groups = data ? [...new Set(data.branches.map((b) => b.group))] : []
   const s = data?.summary
-  const stations: Station[] = REEL.map((r) => ({ name: r.name, figure: figures[r.name] ?? null }))
+  const stations: Station[] = REEL.map((r) => ({ name: r.name, figure: figures[r.name] ?? null, params: engines.find((e) => e.name === r.name)?.defaults }))
   const curLine = REEL[Math.min(station, REEL.length - 1)]
 
   return (

@@ -52,16 +52,18 @@ results; code checks everything it produces. The 3D scenes and explainers only d
   video lab's investigator. Code validates every answer.
 - **Dr. Toby's voice:** [Piper](https://github.com/rhasspy/piper), a free neural text-to-speech model that runs locally
   (voice `en_US-ryan-high`), served by `backend/tts.py`. If it is missing, captions play without sound.
-- **Dr. Toby himself:** the 3D model was generated with Tripo from the team's own drawing of the character, then rigged in
-  Blender with scripts (`frontend/_dr_toby/rig/`) and animated live in the browser from the narration (head nods on stressed
-  syllables, pencil gestures at the start of each phrase, ear flicks, breathing, a waving tail).
+- **Dr. Toby himself:** a 2D vector drawing (SVG) of the team's character, drawn with Claude as the coding assistant
+  (`frontend/src/toby/Toby2D.tsx`). He lip-syncs to Piper with six drawn mouth shapes, picked from the letter being spoken
+  and opened by the voice's loudness, and is animated live: blinks, ear flicks, breathing, a waving tail, nods on stressed
+  syllables and pencil gestures at the start of each phrase. An earlier 3D version (generated with Tripo, rigged in Blender)
+  was retired because a sculpted model has no mouth to move.
 
 **In development (disclosure, as the rules ask)**
 
 - **Claude (Anthropic)** was used as an AI coding assistant throughout, in Claude Code and the Claude app. It wrote and refactored
   large parts of the code under the builder's direction: the 3D lab and explainer system (React Three Fiber scenes, camera
-  shots, captions, live scenes driven by the engine), the physics-lab restyle, the Piper voice endpoint, Dr. Toby's rig and
-  animation scripts, tests, and these docs. The builder set the goals and the physics rules above, chose the designs, and
+  shots, captions, live scenes driven by the engine), the physics-lab restyle, the Piper voice endpoint, Dr. Toby's 2D drawing,
+  lip sync and animation, tests, and these docs. The builder set the goals and the physics rules above, chose the designs, and
   reviewed and tested the results in the running app.
 - Physics models, equations and test cases were checked against hand calculations and known answers; no physics result
   comes from an AI.

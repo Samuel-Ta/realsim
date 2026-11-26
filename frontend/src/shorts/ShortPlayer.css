@@ -131,7 +131,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #fff url('/luna-avatar.png') center / cover;
+  background: #efe6d9 url('/toby-avatar.svg') center / cover;
   box-shadow: 0 0 0 1.5px #fff;
 }
 .short-info b {

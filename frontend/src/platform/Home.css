@@ -138,8 +138,10 @@
   background: currentColor;
   transition: transform 0.3s var(--ease);
 }
-.pill:hover .pill-dot {
-  transform: scale(1.6);
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover .pill-dot {
+    transform: scale(1.6);
+  }
 }
 .pill-row {
   display: flex;
@@ -500,20 +502,31 @@
   border: 0;
   border-bottom: 1px solid var(--border-strong);
   border-radius: 0;
-  transition: padding 0.4s var(--ease), color 0.3s;
+  transition: color 0.3s;
+}
+.home .ask-list button > :not(.row-go),
+.home .subject > :not(.row-go) {
+  transition: transform 0.4s var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .ask-list button:hover > :not(.row-go),
+  .home .subject:hover > :not(.row-go) {
+    transform: translateX(14px);
+  }
 }
 .row-text {
   font-size: var(--fs-lead);
   line-height: 1.35;
 }
 .home .ask-list button:hover {
-  padding-left: 14px;
   color: var(--accent);
 }
-.ask-list button:hover .row-go,
-.subject:hover .row-go {
-  opacity: 1;
-  transform: none;
+@media (hover: hover) and (pointer: fine) {
+  .ask-list button:hover .row-go,
+  .subject:hover .row-go {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* the labs: Lusion's "Featured Work" grid */
@@ -555,8 +568,10 @@
   transform: scale(1.02);
   transition: transform 1.2s var(--ease);
 }
-.work-card:hover .work-shot img {
-  transform: scale(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .work-card:hover .work-shot img {
+    transform: scale(1.08);
+  }
 }
 .work-hover {
   position: absolute;
@@ -578,10 +593,15 @@
   transform: translate(-50%, -30%) scale(0.9);
   transition: opacity 0.35s var(--ease), transform 0.5s var(--ease);
 }
-.work-card:hover .work-hover,
 .work-card:focus-visible .work-hover {
   opacity: 1;
   transform: translate(-50%, -50%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .work-card:hover .work-hover {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
 }
 .work-label {
   font-size: var(--fs-label);
@@ -694,7 +714,9 @@
 }
 .luna-portrait {
   position: absolute;
-  inset: 0;
+  inset: 8% 6% 0;
+  display: flex;
+  align-items: flex-end;
 }
 .meet-copy .t-lead {
   margin-top: 28px;
@@ -728,10 +750,9 @@
   border: 0;
   border-bottom: 1px solid var(--border-strong);
   border-radius: 0;
-  transition: padding 0.4s var(--ease), color 0.3s;
+  transition: color 0.3s;
 }
 .home .subject:hover {
-  padding-left: 14px;
   color: var(--accent);
 }
 .subject-name {
@@ -823,8 +844,10 @@
 .cta-arrow {
   transition: transform 0.6s var(--ease);
 }
-.cta-panel:hover .cta-arrow {
-  transform: translateX(0.12em);
+@media (hover: hover) and (pointer: fine) {
+  .cta-panel:hover .cta-arrow {
+    transform: translateX(0.12em);
+  }
 }
 
 .home-foot {

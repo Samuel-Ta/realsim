@@ -2,9 +2,9 @@
 // low sun through window bars, soft fill. Units are centimetres. `extent` is how much of the desk the
 // sun's shadows must cover.
 
-import { Environment, Lightformer } from '@react-three/drei'
-import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { Environment, Html, Lightformer } from '@react-three/drei'
+import { useFrame } from '@react-three/fiber'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { textures } from './cutaway'
 import type { V3 } from './types'
@@ -100,7 +100,7 @@ export function DeskRoom({ scale = 1, at = [0, 0, 0], extent = 26, sun = [-26, 4
     if (light.current && target.current) light.current.target = target.current
   }, [])
   return (
-    <group position={at} scale={scale}>
+    <group position={at} scale={scale} userData={{ room: true }}>
       <object3D ref={target} />
       <hemisphereLight args={['#fff1df', '#a58463', 0.75]} />
       <directionalLight
@@ -159,44 +159,12 @@ export function Tags({ tags, show }: { tags: Record<string, { at: V3; text: stri
   return (
     <>
       {Object.entries(tags).map(([id, t]) => (
-        <Tag key={id} at={t.at} text={t.text} on={show.includes(id)} />
+        <Html key={id} position={t.at} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+          <span className={`short-tag ${show.includes(id) ? 'on' : ''}`}>{t.text}</span>
+        </Html>
       ))}
     </>
   )
-}
-
-/**
- * One label: a plain element over the canvas, placed by projecting its 3D point each frame. (Drei's
- * <Html> made a separate React root per label, whose teardown raced the canvas's on every shot change.)
- */
-function Tag({ at, text, on }: { at: V3; text: string; on: boolean }) {
-  const camera = useThree((s) => s.camera)
-  const gl = useThree((s) => s.gl)
-  const size = useThree((s) => s.size)
-  // an outer box that follows the part, and the styled label inside (its own rise-in animation untouched)
-  const { el, tag } = useMemo(() => {
-    const box = document.createElement('div')
-    Object.assign(box.style, { position: 'absolute', left: '0', top: '0', zIndex: '5', pointerEvents: 'none' })
-    const span = document.createElement('span')
-    span.className = 'short-tag'
-    box.appendChild(span)
-    return { el: box, tag: span }
-  }, [])
-  const p = useMemo(() => new THREE.Vector3(), [])
-  useEffect(() => {
-    gl.domElement.parentElement?.appendChild(el)
-    return () => el.remove() // safe even if the canvas's container has already gone
-  }, [gl, el])
-  useEffect(() => {
-    tag.textContent = text
-    tag.classList.toggle('on', on)
-  }, [tag, text, on])
-  useFrame(() => {
-    p.set(at[0], at[1], at[2]).project(camera)
-    el.style.visibility = p.z > 1 ? 'hidden' : 'visible'
-    el.style.transform = `translate(${((p.x + 1) / 2) * size.width}px, ${((1 - p.y) / 2) * size.height}px) translate(-50%, -50%)`
-  })
-  return null
 }
 
 /** A glowing additive material for light, current, fields and trails (bloom picks it up). */
