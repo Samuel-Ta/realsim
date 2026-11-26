@@ -136,7 +136,7 @@ def _title(question: str) -> str:
 def keywords_plan(req: ExplainRequest, note: str | None = None) -> ExplainResponse:
     score, film = rank(req.question, req.films)[0]
     if score <= 0:
-        raise NotSure("Dr. Toby doesn't have an explainer for that yet. Try a question about one of the labs.")
+        raise NotSure("There’s no film for that one yet.")
     n = len(film.lines)
     return ExplainResponse(
         film=film.id,
@@ -186,7 +186,7 @@ def plan(req: ExplainRequest) -> ExplainResponse:
     ranked = rank(req.question, req.films)
     if ranked[0][0] <= 0:
         # nothing in the question matches any film: decline rather than let the AI force-fit one
-        raise NotSure("Dr. Toby doesn't have an explainer for that yet. Try a question about one of the labs.")
+        raise NotSure("There’s no film for that one yet.")
     if not llm.is_configured():
         return keywords_plan(req)
     # the small local model does best with a short list: the films whose words match the question
@@ -200,3 +200,91 @@ def plan(req: ExplainRequest) -> ExplainResponse:
     except llm.LLMError:
         return keywords_plan(req, "The AI didn't answer, so the film was chosen by its keywords.")
     return check(draft, ExplainRequest(question=req.question, films=shortlist))
+
+
+# ---------- when no film fits: Dr. Toby answers in words, and points to the closest experiment ----------
+
+UNITS = re.compile(
+    r"\b(metres?|meters?|centimetres?|centimeters?|millimetres?|kilometres?|kilometers?|km|cm|mm|seconds?|secs?|minutes?|hours?|"
+    r"kilograms?|grams?|kg|newtons?|joules?|watts?|volts?|amps?|amperes?|ohms?|hertz|hz|kelvin|degrees?|percent|mph|kph)\b",
+    re.I,
+)
+MAX_ANSWER_WORDS = 80
+
+
+class AnswerRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+    films: list[Film] = Field(min_length=1)
+
+
+class AnswerDraft(BaseModel):
+    """What the AI writes."""
+
+    answer: str
+    closest: str
+    on_topic: bool
+
+
+class WordAnswer(BaseModel):
+    title: str
+    answer: str
+    film: str | None  # the closest film (whose lab the student can try), if any
+    on_topic: bool
+    source: Literal["ai", "none"]
+
+
+ANSWER_SYSTEM = """You are Dr. Toby, the physics tutor of RealSim, a friendly cat scientist. A student asked a "why" or
+"how" question that none of your films covers. Answer it in plain words a 14-year-old understands: two to four short
+sentences, under 70 words, explaining why or how, with an everyday picture if it helps.
+
+Rules:
+- no numbers, no digits, no formulas, no units, no measurements of any kind;
+- say only what is well established; if it is not settled, say so simply;
+- if the question is not about physics or science, say kindly that you answer physics questions, and set on_topic to false.
+
+closest: the id of the film in the list whose experiment is most related to the question, or "none".
+Reply with JSON only."""
+
+NO_AI = (
+    "There's no film for that one yet, and the AI is offline, so I can't answer it right now. "
+    "Try one of the films below."
+)
+NO_ANSWER = "I couldn't answer that just now. Try asking it another way, or pick a film below."
+
+
+def plain(text: str) -> str:
+    """Keep only sentences with no numbers or units, at most MAX_ANSWER_WORDS words."""
+    sentences = re.split(r"(?<=[.!?])\s+", _clean(text))
+    kept, words = [], 0
+    for s in sentences:
+        if not s or re.search(r"\d|=|%|https?://|[{}<>^]", s) or UNITS.search(s):
+            continue
+        n = len(s.split())
+        if words + n > MAX_ANSWER_WORDS:
+            break
+        kept.append(s if s[-1] in ".!?" else s + ".")
+        words += n
+    return " ".join(kept)
+
+
+def answer_in_words(req: AnswerRequest) -> WordAnswer:
+    """A short answer in words for a question with no film; numbers are never allowed in it."""
+    ranked = rank(req.question, req.films)
+    best = ranked[0][1].id if ranked[0][0] > 0 else None
+    title = _title(req.question)
+    if not llm.is_configured():
+        return WordAnswer(title=title, answer=NO_AI, film=best, on_topic=True, source="none")
+    import json
+
+    films = [{"id": f.id, "title": f.title} for f in req.films]
+    messages = [{"role": "user", "content": json.dumps({"question": _clean(req.question), "films": films}, ensure_ascii=False)}]
+    try:
+        draft = llm._structured(ANSWER_SYSTEM, "", messages, AnswerDraft, "tutor", max_tokens=300, timeout_s=60)
+    except llm.LLMError:
+        return WordAnswer(title=title, answer=NO_ANSWER, film=best, on_topic=True, source="none")
+    text = plain(draft.answer)
+    if not text:
+        return WordAnswer(title=title, answer=NO_ANSWER, film=best, on_topic=draft.on_topic, source="none")
+    ids = {f.id for f in req.films}
+    film = draft.closest if draft.closest in ids else best
+    return WordAnswer(title=title, answer=text, film=film if draft.on_topic else None, on_topic=draft.on_topic, source="ai")

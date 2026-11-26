@@ -1,7 +1,8 @@
 /* The homepage, Lusion-style: a cool lavender-grey canvas, black sans-serif type at very large sizes
    (weights 400/500 only), pill buttons, and every 3D scene inside a rounded dark frame.
    Type scale and colours live in index.css (--fs-*, --accent, --btn-dark).
-   The previous design is kept in frontend/_backup_pre_lusion/. */
+   The page answers "why" and "how": it opens on the question box, with Dr. Toby listening beside it.
+   Labels and buttons are set in sentence case. */
 
 .home {
   --pad: clamp(16px, 5vw, 72px); /* page gutter, Lusion's 72px at 1440 */
@@ -52,10 +53,10 @@
 }
 .t-label {
   margin: 0;
-  font-size: var(--fs-label);
+  font-size: var(--fs-lead);
   line-height: 1.4;
   font-weight: 400;
-  text-transform: uppercase;
+  color: var(--muted);
 }
 /* kept for other screens that borrow these classes */
 .display {
@@ -85,10 +86,9 @@
   height: 45px;
   padding: 0 22px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.15;
   font-weight: 500;
-  text-transform: uppercase;
   white-space: nowrap;
   transition: background 0.3s var(--ease), color 0.3s, transform 0.3s var(--ease);
 }
@@ -184,7 +184,106 @@
   gap: 8px;
 }
 
-/* --- the film, framed */
+/* --- the question box: the student's question is the headline, and Dr. Toby listens beside it */
+.hero-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(190px, 25vw, 400px);
+  align-items: center;
+  gap: clamp(24px, 4vw, 72px);
+  min-height: 100svh;
+  padding: clamp(112px, 16vh, 176px) var(--pad) clamp(40px, 8vh, 96px);
+}
+.hero-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.2vw, 30px);
+  min-width: 0;
+}
+.hero-label {
+  font-size: var(--fs-lead);
+  color: var(--muted);
+}
+.hero-input {
+  display: block;
+  width: 100%;
+  min-height: calc(2 * 1.04em + 0.14em);
+  max-height: calc(4 * 1.04em + 0.14em);
+  margin: 0;
+  padding: 0 0 0.14em;
+  border: 0;
+  border-bottom: 2px solid #000;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.8vw, 88px);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: var(--ls-display);
+  color: #000;
+  resize: none;
+  field-sizing: content;
+  caret-color: var(--accent);
+  transition: border-color 0.25s var(--ease);
+}
+.hero-input::placeholder {
+  color: rgba(0, 0, 0, 0.22);
+}
+.hero-input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent); /* a 4px line in the accent: the focus ring for this field */
+}
+.hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+}
+.hero-sub {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.hero-starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.hero-starters span {
+  margin-right: 4px;
+  color: var(--faint);
+}
+.home .hero-starters button {
+  padding: 8px 14px;
+  border-color: var(--border-strong);
+  border-radius: 999px;
+  text-align: left;
+  transition: background 0.25s var(--ease), border-color 0.25s var(--ease);
+}
+.home .hero-starters button:focus-visible,
+.home .q-list button:focus-visible,
+.home .more-tool:focus-visible,
+.home .more-examples button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .hero-starters button:hover {
+    background: #fff;
+    border-color: transparent;
+  }
+}
+.hero-toby {
+  align-self: end;
+  justify-self: end;
+  width: 100%;
+}
+
+/* --- the showreel of questions, framed */
 .cine {
   position: relative;
 }
@@ -322,7 +421,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-  max-width: min(520px, 80%);
+  max-width: min(580px, 80%);
   padding: 22px 26px 24px;
   border-radius: 16px;
   background: rgba(232, 235, 240, 0.62);
@@ -356,8 +455,27 @@
   font-size: var(--fs-label);
   color: rgba(0, 0, 0, 0.5);
 }
-.cine-caption .pill {
+.cine-caption .cine-q {
+  max-width: 17ch;
+  font-size: clamp(28px, 3.1vw, 56px);
+  line-height: 1.02;
+}
+.cine-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 6px;
+}
+.home .pill-ghost {
+  border-color: rgba(0, 0, 0, 0.3);
+  color: #000;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .pill-ghost:hover {
+    background: #000;
+    border-color: #000;
+    color: #fff;
+  }
 }
 .home .cine-caption .pill-light {
   background: var(--btn-dark);
@@ -401,28 +519,6 @@
 .cine-cue {
   font-size: 14px;
   font-weight: 500;
-  text-transform: uppercase;
-}
-
-/* --- the statement (Lusion's "Bold Ideas, Brought to Life") */
-.statement {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  row-gap: clamp(40px, 6vw, 96px);
-  padding: clamp(120px, 18vh, 220px) var(--pad) clamp(80px, 12vh, 160px);
-}
-.statement h1 {
-  grid-column: 1 / -1;
-}
-.statement h1 .indent {
-  padding-left: 1.05em;
-}
-.statement-side {
-  grid-column: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  max-width: 30em;
 }
 
 /* --- sections */
@@ -440,20 +536,12 @@
   padding-bottom: 0.6em;
 }
 
-/* rows with a number, text and an arrow: examples, steps, subjects */
+/* the step numbers in "How an answer works" */
 .row-n {
   font-family: var(--font-mono);
   font-size: var(--fs-label);
   color: var(--faint);
 }
-.row-go {
-  font-size: 1.4rem;
-  justify-self: end;
-  transform: translateX(-10px);
-  opacity: 0;
-  transition: opacity 0.3s, transform 0.4s var(--ease);
-}
-
 /* ask */
 .ask-bar {
   display: flex;
@@ -482,53 +570,6 @@
   font-size: 0.86rem;
   color: var(--warn-text);
 }
-.ask-list {
-  margin-top: clamp(48px, 6vw, 88px);
-}
-.ask-list ol {
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--border-strong);
-}
-.home .ask-list button {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 40px;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  padding: 22px 0;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid var(--border-strong);
-  border-radius: 0;
-  transition: color 0.3s;
-}
-.home .ask-list button > :not(.row-go),
-.home .subject > :not(.row-go) {
-  transition: transform 0.4s var(--ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .home .ask-list button:hover > :not(.row-go),
-  .home .subject:hover > :not(.row-go) {
-    transform: translateX(14px);
-  }
-}
-.row-text {
-  font-size: var(--fs-lead);
-  line-height: 1.35;
-}
-.home .ask-list button:hover {
-  color: var(--accent);
-}
-@media (hover: hover) and (pointer: fine) {
-  .ask-list button:hover .row-go,
-  .subject:hover .row-go {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* the labs: Lusion's "Featured Work" grid */
 .work-grid {
   display: grid;
@@ -585,9 +626,8 @@
   border-radius: 999px;
   background: #fff;
   color: #000;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  text-transform: uppercase;
   white-space: nowrap;
   opacity: 0;
   transform: translate(-50%, -30%) scale(0.9);
@@ -602,11 +642,6 @@
     opacity: 1;
     transform: translate(-50%, -50%);
   }
-}
-.work-label {
-  font-size: var(--fs-label);
-  line-height: 1.15;
-  text-transform: uppercase;
 }
 .work-title {
   font-family: var(--font-display);
@@ -624,44 +659,6 @@
   color: var(--muted);
 }
 
-/* the textbooks: a horizontal row of the same cards */
-.tb-tabs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 32px;
-}
-.tb-count {
-  margin-left: auto;
-  font-size: var(--fs-label);
-  text-transform: uppercase;
-}
-.tb-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: clamp(260px, 26vw, 420px);
-  gap: clamp(16px, 2vw, 32px);
-  margin: 0 calc(-1 * var(--pad));
-  padding: 0 var(--pad) 18px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: var(--pad);
-  scrollbar-width: thin;
-}
-.home .tb-card {
-  grid-column: auto;
-  scroll-snap-align: start;
-}
-.tb-card .work-title {
-  font-size: clamp(20px, 1.6vw, 28px);
-}
-.tb-credit {
-  margin: 24px 0 0;
-  font-size: 0.8rem;
-  color: var(--faint);
-}
-
-/* how it works: three wide rows */
 .how-rows {
   margin: 0;
   padding: 0;
@@ -691,97 +688,126 @@
   color: var(--muted);
 }
 
-/* meet the tutor */
-.meet {
+/* every question with a film: one row each, two columns on wide screens */
+.q-list {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(32px, 5vw, 96px);
-}
-.meet-art {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  border-radius: 16px;
-  background: radial-gradient(70% 60% at 50% 45%, #ffffff 0%, #e2e5f6 100%);
-  overflow: hidden;
-}
-.meet-tag {
-  position: absolute;
-  left: 20px;
-  top: 20px;
-  font-size: var(--fs-label);
-  text-transform: uppercase;
-}
-.luna-portrait {
-  position: absolute;
-  inset: 8% 6% 0;
-  display: flex;
-  align-items: flex-end;
-}
-.meet-copy .t-lead {
-  margin-top: 28px;
-  max-width: 30em;
-}
-.meet-points {
-  margin: 28px 0 36px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 72px);
+  margin: 0;
   padding: 0;
   list-style: none;
+  border-bottom: 1px solid var(--border-strong);
+}
+.q-list li {
   border-top: 1px solid var(--border-strong);
 }
-.meet-points li {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border-strong);
-  font-size: 16px;
-  line-height: 1.45;
-}
-
-/* subjects: an editorial index */
-.subjects {
-  border-top: 1px solid #000;
-}
-.home .subject {
+.home .q-list button {
   display: grid;
-  grid-template-columns: 56px minmax(160px, 1.1fr) minmax(0, 2fr) 140px 64px 40px;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 18px;
   width: 100%;
-  padding: 26px 0;
+  height: 100%;
+  padding: clamp(16px, 1.8vw, 26px) 0;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid var(--border-strong);
   border-radius: 0;
-  transition: color 0.3s;
 }
-.home .subject:hover {
-  color: var(--accent);
+.q-play {
+  box-sizing: content-box;
+  padding: 11px;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  transition: background 0.3s var(--ease), transform 0.3s var(--ease);
 }
-.subject-name {
+.q-text {
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.5vw, 40px);
-  line-height: 1.05;
+  font-size: clamp(20px, 1.9vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .q-list button:hover .q-play {
+    background: var(--accent);
+    transform: scale(1.1);
+  }
+}
+.lesson-cta {
+  margin-top: clamp(48px, 5vw, 80px);
+}
+
+/* more tools: the problem solver takes the wide column */
+.more-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2vw, 28px);
+}
+.home .more-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(22px, 2.4vw, 36px);
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: left;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease);
+}
+.more-tool b {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2vw, 34px);
+  font-weight: 400;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
-.subject-branches {
-  font-size: 14px;
+.more-tool p {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 16px;
   line-height: 1.45;
   color: var(--muted);
+  transition: color 0.3s var(--ease);
 }
-.subject-meter {
-  display: block;
-  height: 2px;
-  background: rgba(0, 0, 0, 0.1);
-  overflow: hidden;
+@media (hover: hover) and (pointer: fine) {
+  .home button.more-tool:hover {
+    background: #000;
+    color: #fff;
+  }
+  .home button.more-tool:hover p {
+    color: rgba(255, 255, 255, 0.72);
+  }
 }
-.subject-meter i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
+.more-solve .ask-bar {
+  align-self: stretch;
+  margin-top: 8px;
 }
-.subject-count {
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  text-align: right;
+.more-solve .ask-bar input {
+  font-size: clamp(18px, 1.5vw, 24px);
+}
+.more-examples {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+.home .more-examples button {
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
   color: var(--muted);
+  transition: color 0.25s var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .more-examples button:hover {
+    color: #000;
+  }
 }
 
 /* numbers */
@@ -807,10 +833,10 @@
   color: var(--accent);
 }
 .numbers span {
-  max-width: 24ch;
-  font-size: var(--fs-label);
+  max-width: 26ch;
+  font-size: 16px;
   line-height: 1.4;
-  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* the closing panel */
@@ -841,13 +867,10 @@
   line-height: 1;
   letter-spacing: var(--ls-display);
 }
-.cta-arrow {
-  transition: transform 0.6s var(--ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .cta-panel:hover .cta-arrow {
-    transform: translateX(0.12em);
-  }
+.cta-kicker {
+  font-size: var(--fs-lead);
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .home-foot {
@@ -879,12 +902,6 @@
   .cine-screen {
     --frame-top: calc(104px + 3 * 1.1 * var(--fs-intro));
   }
-  .statement {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .statement-side {
-    grid-column: 1;
-  }
   .sec-head {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -898,15 +915,14 @@
   .how-rows p {
     grid-column: 2;
   }
-  .home .subject {
-    grid-template-columns: 40px minmax(0, 1fr) 90px 52px;
-  }
-  .subject-branches,
-  .subject .row-go {
-    display: none;
-  }
   .numbers > div {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .more-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .more-solve {
+    grid-column: 1 / -1;
   }
 }
 /* --- phones */
@@ -920,6 +936,23 @@
   .home .pill-dark {
     height: 40px;
     font-size: 12px;
+  }
+  .hero-ask {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    padding-top: 84px;
+  }
+  .hero-toby {
+    order: -1;
+    width: 132px;
+  }
+  .hero-input {
+    font-size: clamp(32px, 9vw, 44px);
+  }
+  .q-list,
+  .more-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
   .cine-intro {
     top: 72px;
@@ -944,18 +977,9 @@
   .cine-marks span:not(.cine-cue):nth-child(4) {
     display: none;
   }
-  .statement h1 .indent {
-    padding-left: 0.6em;
-  }
   .ask-bar {
     flex-direction: column;
     align-items: stretch;
-  }
-  .home .ask-list button {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-  .ask-list .row-go {
-    display: none;
   }
   .work-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -963,16 +987,6 @@
   .home .work-card,
   .home .work-card.big {
     grid-column: span 1;
-  }
-  .meet {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .home .subject {
-    grid-template-columns: 30px minmax(0, 1fr) 52px;
-    gap: 12px;
-  }
-  .subject-meter {
-    display: none;
   }
   .numbers > div {
     grid-template-columns: minmax(0, 1fr);
@@ -991,35 +1005,4 @@
     animation: none !important;
     transition: none !important;
   }
-}
-
-/* ask Dr. Toby a "why": answered with an explainer film cut for the question */
-.toby-ask {
-  display: grid;
-  gap: 0.55rem;
-  margin: 1.4rem 0 1rem;
-  max-width: 560px;
-}
-.toby-ask > div {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-.toby-ask input {
-  flex: 1 1 260px;
-  min-width: 0;
-  padding: 0.85rem 1.1rem;
-  border-radius: 999px;
-  border: 1px solid rgba(0, 0, 0, 0.16);
-  background: rgba(255, 255, 255, 0.7);
-  font: inherit;
-  color: inherit;
-}
-.toby-ask input:focus {
-  outline: 2px solid rgba(0, 0, 0, 0.35);
-  outline-offset: 2px;
-}
-.toby-ask button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }

@@ -8,12 +8,14 @@ import type { DepthOfFieldEffect } from 'postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { askToby, type TobyPlan } from '../api'
+import { answerInWords, ApiError, askToby, buildFilm, type BuiltFilm, type TobyPlan, type WordAnswer } from '../api'
+import { makeWorldsFilm } from './worldsShort'
 import { Toby2D } from '../toby/Toby2D'
 import { hush, prefetchSpeech, readingMs, speak } from '../teaching/speech'
 import { TUTOR } from '../tutor'
 import type { CutState } from './cutaway'
 import { ROOM_BACKGROUND, StudioReflections } from './studio'
+import { SHORT_LIST, shortById } from './catalog'
 import { SHORTS } from './index'
 import { films, personalise } from './personal'
 import type { ShortDef, Shot, V3, YourNumber } from './types'
@@ -226,10 +228,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 export default function ShortPlayer({ startId, from = 0, numbers, inline = false, question, onClose, onTry }: { startId?: string; from?: number; numbers?: YourNumber[]; inline?: boolean; question?: string; onClose: () => void; onTry: (lab: string) => void }) {
   const [index, setIndex] = useState(() => Math.max(0, SHORTS.findIndex((s) => s.id === startId)))
   // a student's own "why" question: the backend picks the film and words it for them (checked there)
-  const [asked, setAsked] = useState<{ q: string; plan: TobyPlan | null; error: string | null } | null>(() => (question ? { q: question, plan: null, error: null } : null))
-  const thinking = !!asked && !asked.plan && !asked.error
+  // first the film builder tries to make a new film for it; if no template fits, the closest ready-made film is cut for it
+  const [asked, setAsked] = useState<{ q: string; plan: TobyPlan | null; error: string | null; built?: BuiltFilm; tried?: boolean } | null>(() => (question ? { q: question, plan: null, error: null } : null))
+  const thinking = !!asked && !asked.plan && !asked.error && !asked.built
+  // no film fits the question: Dr. Toby answers in a few plain words instead (checked by the backend)
+  const [words, setWords] = useState<{ q: string; loading: boolean; a: WordAnswer | null } | null>(null)
   const base = SHORTS[index]
-  const def = useMemo(() => (asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base), [asked, base])
+  const def = useMemo(() => (asked?.built ? makeWorldsFilm(asked.built) : asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base), [asked, base])
   // the student's numbers belong to the Short they came with, not to the others in the feed
   const own = def.id === startId ? numbers : undefined
   const story = useMemo(() => withNumbers(def, own), [def, own])
@@ -287,7 +292,24 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   )
 
   useEffect(() => {
-    if (!asked || asked.plan || asked.error) return
+    if (!asked || asked.plan || asked.error || asked.built || asked.tried) return
+    const ctrl = new AbortController()
+    const q = asked.q
+    buildFilm(q, ctrl.signal)
+      .then((built) => {
+        first.current = 0
+        setShot(0)
+        setAsked({ q, plan: null, error: null, built })
+      })
+      .catch((e: Error) => {
+        if (e.name === 'AbortError') return
+        // no template fits (or the builder is unavailable): cut one of the ready-made films for it instead
+        setAsked({ q, plan: null, error: null, tried: true })
+      })
+    return () => ctrl.abort()
+  }, [asked])
+  useEffect(() => {
+    if (!asked || !asked.tried || asked.plan || asked.error) return
     const ctrl = new AbortController()
     const q = asked.q
     askToby(q, films(), ctrl.signal)
@@ -297,20 +319,55 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         first.current = 0
         setShot(0)
         setIndex(i)
-        setAsked({ q, plan, error: null })
+        setAsked({ q, plan, error: null, tried: true })
       })
       .catch((e: Error) => {
-        if (e.name !== 'AbortError') setAsked({ q, plan: null, error: e.message })
+        if (e.name === 'AbortError') return
+        setAsked({ q, plan: null, error: e.message, tried: true })
+        // "no film for that": answer in words (any other failure is shown as it is)
+        if (e instanceof ApiError && e.status === 422) setWords({ q, loading: true, a: null })
       })
     return () => ctrl.abort()
   }, [asked])
+  useEffect(() => {
+    if (!words?.loading) return
+    const ctrl = new AbortController()
+    const q = words.q
+    answerInWords(q, films(), ctrl.signal)
+      .then((a) => setWords({ q, loading: false, a }))
+      .catch((e: Error) => e.name !== 'AbortError' && setWords({ q, loading: false, a: null }))
+    return () => ctrl.abort()
+  }, [words])
+  // he says the answer out loud (his mouth follows the voice)
+  useEffect(() => {
+    const a = words?.a
+    if (!a) return
+    const my = ++token.current
+    void speak(a.answer, mutedRef.current, () => my === token.current)
+    return () => {
+      token.current++
+      hush()
+    }
+  }, [words?.a])
   const ask = (q: string) => {
     if (q.trim().length < 3) return
     token.current++
     hush()
     setPlaying(false)
     setDone(false)
+    setWords(null)
     setAsked({ q: q.trim(), plan: null, error: null })
+  }
+  // open one of the films (from the answer in words)
+  const watch = (id: string) => {
+    const i = SHORTS.findIndex((x) => x.id === id)
+    if (i < 0) return
+    token.current++
+    hush()
+    setShot(0)
+    setWords(null)
+    setAsked(null)
+    setIndex(i)
   }
 
   const pause = useCallback(() => {
@@ -343,6 +400,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     token.current++
     hush()
     setShot(0)
+    setWords(null)
     setAsked(null)
     setIndex(n)
   }
@@ -384,6 +442,10 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     if (c.start <= word) ci = k
   })
   const caption = done || thinking || asked?.error ? null : chunks[ci]
+  // every film is titled by the question it answers; the end card gives the answer in brief
+  const info = shortById(def.id)
+  const shown = asked?.plan || asked?.built ? def.title : (info?.question ?? def.title)
+  const brief = asked?.built ? asked.built.answer : asked?.plan ? asked.plan.outro : info?.answer
   const tags = playing ? (shots[shot]?.tags ?? []) : []
 
   return (
@@ -422,7 +484,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
 
         {story.lines.length > 0 && shot >= story.first && !done && (
           <aside className="short-nums" aria-label="Your numbers">
-            <span>Your numbers · from the physics engine</span>
+            <span>Your numbers, from the physics engine</span>
             {story.lines.map(({ r, shot: at }) => (
               <div key={r.id} className={at === shot ? 'on' : at < shot ? 'said' : ''}>
                 <em>{r.label}</em>
@@ -455,12 +517,61 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </button>
         </div>
 
-        {(thinking || asked?.error) && (
+        {asked?.error && words && (
+          <div className="short-think short-words" onClick={(e) => e.stopPropagation()}>
+            <div className="short-words-toby" aria-hidden>
+              <Toby2D />
+            </div>
+            <div className="short-words-body">
+              <b>{words.a?.title ?? `“${asked.q}”`}</b>
+              {words.loading ? (
+                <p className="short-words-text">
+                  <span className="short-dots" aria-hidden /> {TUTOR.name} is thinking
+                </p>
+              ) : (
+                <p className="short-words-text">{words.a?.answer ?? asked.error}</p>
+              )}
+              {words.a?.source === 'ai' && <small className="short-made">No film for this one yet, so here’s the short answer.</small>}
+              {(() => {
+                const near = words.a?.film ? shortById(words.a.film) : undefined
+                return (
+                  near && (
+                    <div className="short-words-acts">
+                      <button type="button" className="short-try" onClick={() => onTry(near.lab)}>
+                        Open the closest lab
+                      </button>
+                      <button type="button" className="short-again" onClick={() => watch(near.id)}>
+                        Watch {near.question}
+                      </button>
+                    </div>
+                  )
+                )
+              })()}
+              {!words.loading && (
+                <div className="short-words-more">
+                  <span>Or watch one of these</span>
+                  <div>
+                    {SHORT_LIST.filter((x) => x.id !== words.a?.film)
+                      .slice(0, 3)
+                      .map((x) => (
+                        <button key={x.id} type="button" onClick={() => watch(x.id)}>
+                          {x.question}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+              <AskBox onAsk={ask} />
+            </div>
+          </div>
+        )}
+
+        {(thinking || (asked?.error && !words)) && (
           <div className="short-think" onClick={(e) => e.stopPropagation()}>
             {thinking ? (
               <>
                 <span className="short-dots" aria-hidden />
-                <span>{TUTOR.name} is choosing an experiment for</span>
+                <span>{TUTOR.name} is picking an experiment for</span>
               </>
             ) : (
               <span>{asked!.error}</span>
@@ -474,13 +585,14 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           {!inline && (
             <span className="short-chan">
               <i className="short-avatar" aria-hidden />
-              RealSim · with {TUTOR.name}
+              RealSim, with {TUTOR.name}
             </span>
           )}
-          <b>{def.title}</b>
+          <b>{shown}</b>
+          {asked?.built && <small className="short-made">Made for your question, with NASA’s data for each world</small>}
           {asked?.plan && (
             <small className="short-made">
-              {asked.plan.source === 'ai' ? `Cut for your question by the AI, checked by RealSim · ${base.title}` : `The closest explainer: ${base.title}`}
+              {asked.plan.source === 'ai' ? 'Made for your question' : `The closest film: ${base.title}`}
             </small>
           )}
         </div>
@@ -492,9 +604,15 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
 
         {done && (
           <div className="short-end" onClick={(e) => e.stopPropagation()}>
-            <b>{def.title}</b>
+            <b>{shown}</b>
+            {brief && (
+              <p className="short-brief">
+                <span>In short</span>
+                {brief}
+              </p>
+            )}
             <button type="button" className="short-try" onClick={() => (inline ? onClose() : onTry(def.lab))}>
-              {inline ? 'Back to the live lab' : def.tryLabel} →
+              {inline ? 'Back to the live lab' : 'Open the lab'}
             </button>
             <button type="button" className="short-again" onClick={() => play(0)}>
               Watch again
@@ -525,11 +643,11 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </svg>
           <small>Replay</small>
         </button>
-        <button type="button" className="short-act" aria-label={def.tryLabel} onClick={() => onTry(def.lab)}>
+        <button type="button" className="short-act" aria-label="Open the lab" onClick={() => onTry(def.lab)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" />
           </svg>
-          <small>Try it</small>
+          <small>Lab</small>
         </button>
         <button type="button" className="short-act" aria-label="Close" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
@@ -554,7 +672,7 @@ function AskBox({ onAsk }: { onAsk: (q: string) => void }) {
         onAsk(ref.current?.value ?? '')
       }}
     >
-      <input ref={ref} aria-label={`Ask ${TUTOR.name} a why question`} placeholder={`Ask ${TUTOR.name} a “why”…`} maxLength={300} />
+      <input ref={ref} aria-label={`Ask ${TUTOR.name} a question`} placeholder="Ask another question" maxLength={300} />
       <button type="submit">Ask</button>
     </form>
   )

@@ -1,34 +1,42 @@
 # RealSim
 
-**Where textbook physics meets the real world.**
+**Ask why. See it happen.**
 
 **Track: Education** · STEM2Connect AI Hackathon 2026
 
-RealSim is a physics lab for students who don't have one. A student asks a physics question the way they'd ask a teacher,
-or opens one of a dozen experiments, and RealSim builds it as a live 3D lab they can change with sliders. Dr. Toby, a cat
-scientist in a lab coat, explains what is going on in short, narrated explainer films, and the student can then measure a
-real experiment on their own phone and compare it with the theory, honestly, with uncertainties.
+RealSim answers students' why and how questions in physics with experiments. A student types a question in their own words;
+Dr. Toby, a cat scientist in a lab coat, answers with a short narrated 3D film, then hands them the experiment as a live lab to
+change. Every number in a film or a lab comes from RealSim's physics engine, never from the AI.
 
 ## What a student can do
 
+- **Ask why, or how.** The home page is one question box. RealSim answers in one of three ways:
+  - **A ready-made film, cut for the question.** Twelve narrated films cover the common questions (*Why does a pendulum keep
+    perfect time?*, *Why don't satellites fall down?*, *Why does a balloon shrink in the freezer?* …). The AI picks the film and
+    the scenes that answer the question and rewrites Dr. Toby's lines around it; code checks every line (story order, short, no
+    numbers) and keeps the film's own line wherever a rule is broken (`backend/explain.py`).
+  - **A new film, built for the question.** Questions about doing something on other worlds ("How high could I jump on the
+    Moon?", "Why is my weight different on other planets?", "Would a pendulum clock work on Mars?") get a film made for them:
+    four stations on a desk, each topped by its world, running the same experiment side by side (weigh a block, drop a ball,
+    swing a pendulum, or jump). Code reads the question, the worlds engine computes every number from NASA's data, and the
+    lines are fixed templates filled with those numbers; the AI writes none of them (`backend/builder.py`,
+    `backend/engines/worlds.py`, `frontend/src/shorts/worldsShort.tsx`).
+  - **A plain answer.** When nothing fits, Dr. Toby answers in a few plain sentences (any sentence with a number or a unit is
+    removed) and points to the closest lab.
 - **Ask it like you'd ask a teacher.** Type a problem in plain English ("A 2 kg block sits on a 30° ramp…"). A two-stage reader
   picks the kind of problem and reads its values, checked against the text; the physics engine solves it; a 3D lab shows it,
   with the forces drawn to scale, and a step-by-step lesson walks through the solution.
 - **Open a lab.** Pendulum, lenses and mirrors, electric fields, standing waves on a string, orbits, a gas in a cylinder,
-  projectiles, an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube.
-  Move a slider and the experiment changes in front of you, driven by the engine's numbers: the explainer's own scene where it
-  can show the setup (the pendulum, lens, gas, fields, waves, orbits, Atwood and ballistic labs), and otherwise the engine's own
+  projectiles, an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, the coin and feather in a vacuum tube, and
+  the same experiment on ten worlds. Move a slider and the experiment changes in front of you, driven by the engine's numbers:
+  the film's own scene where it can show the setup (the pendulum, lens, gas, fields, waves, orbits, Atwood, ballistic and worlds
+  labs), and otherwise the engine's own
   3D figure (projectiles and circuits).
 - **Press "Explain it".** Each lab has a short explainer film in the style of a science channel: real-looking objects cut open
   on a desk, glowing physics drawn on top, a moving camera with close-ups, big captions a few words at a time, and Dr. Toby
   narrating with a natural voice. The explainers teach the idea first and keep the numbers out of the narration. Titles include
   *Why a pendulum keeps perfect time*, *Why a lens turns the world upside down*, *How a bulb lights up instantly*, *Why a balloon
   shrinks in the freezer*, *Why a block suddenly slides* and *The coin and the feather*.
-- **Ask Dr. Toby "why".** Type a question such as "Why does a longer pendulum swing slower?" on the home page, or at the end of
-  any explainer. The AI picks the explainer that answers it, chooses the scenes that matter and rewrites Dr. Toby's lines around
-  the question; code checks every line (story order, short, no numbers) and keeps the film's own line wherever a rule is broken.
-  Without an AI the explainer is chosen by its keywords, and a question no explainer covers is politely declined
-  (`backend/explain.py`, tested in `backend/tests/test_explain.py`).
 - **Explore the curriculum.** Sections with formulas, a calculator, the simulation, questions and practice problems.
 - **Measure a real experiment (the video lab).** Film a ball rolling off a table on a phone; RealSim tracks it, measures g and the
   launch speed with honest uncertainties, compares them with the prediction, and an AI investigator, limited to the evidence,
@@ -45,7 +53,10 @@ results; code checks everything it produces. The 3D scenes and explainers only d
 **In the product**
 
 - **"Why" questions answered with a film** (`backend/explain.py`): the AI chooses the explainer and scenes and words Dr. Toby's
-  lines for the student's question; code enforces the rules and reports every change.
+  lines for the student's question; code enforces the rules and reports every change. When no film fits, it answers in plain
+  words, and code removes any sentence with a number or a unit.
+- **Built films** (`backend/builder.py`): the AI only chooses which of four experiments to run when the question doesn't say;
+  code reads everything else, the engine computes, and the lines are templates. With the AI off, the film weighs a block.
 - **Problem reader and tutor** (`backend/llm.py`, one module behind a provider switch): a free local model through
   [Ollama](https://ollama.com) (qwen2.5:3b) by default, or Claude through the Anthropic API, or AI off. It reads problems into
   structured values (each checked against the text by code), writes the tutor's explanations, and ranks candidate causes in the
@@ -173,6 +184,9 @@ backend/    Python 3.11+, FastAPI
   camera.py       virtual side-on view of a badly placed phone
   analysis.py     flight segmentation, curve fitting, error budgets, trial combination
   comparison.py   prediction vs measurement, checks, candidate causes
+  explain.py      "why" questions: a ready-made film cut for the question, or a plain answer
+  builder.py      the film builder: new films for questions about other worlds
+  engines/        the specialised engines (optics, circuits, fields, pendulum, waves, orbits, gas, worlds …)
   buddy.py        spoken and drawn scripts: the walk-through, and the rules for AI-written ones
   llm.py          the only module that talks to an LLM: problem reader, investigator, Buddy
   synthetic.py    synthetic experiment videos with known motion

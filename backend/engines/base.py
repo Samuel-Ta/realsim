@@ -29,6 +29,7 @@ class Engine:
     sliders: tuple[Slider, ...] = ()
     choices: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)  # choice parameters: id -> (value, label)
     presets: tuple[tuple[str, dict], ...] = ()  # (label, params) starting points
+    choice_labels: dict[str, str] = field(default_factory=dict)  # a heading for a choice parameter
 
     def controls(self, p: BaseModel) -> list[Control]:
         return [Control(id=s.id, label=s.label, unit=s.unit, min=s.min, max=s.max, step=s.step, value=float(getattr(p, s.id))) for s in self.sliders]

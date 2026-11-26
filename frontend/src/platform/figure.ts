@@ -121,5 +121,7 @@ export interface EngineInfo {
   defaults: Record<string, number | string>
   sliders: { id: string; label: string; unit: string; min: number; max: number; step: number }[]
   choices: Record<string, [string, string][]>
+  /** a heading for a choice parameter, when the engine gives one */
+  choice_labels?: Record<string, string>
   presets: { label: string; params: Record<string, number | string> }[]
 }

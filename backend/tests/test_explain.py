@@ -81,3 +81,81 @@ def test_ai_inventing_a_film_falls_back(monkeypatch):
     monkeypatch.setattr(llm, "_structured", lambda *a, **k: ExplainDraft(film="rockets", intro="x", lines=[], outro="y"))
     r = explain.plan(req("why does a pendulum keep time"))
     assert r.film == "pendulum" and r.source == "keywords"
+
+
+# ---------- answers in words, for questions no film covers ----------
+
+def areq(q):
+    return explain.AnswerRequest(question=q, films=FILMS)
+
+
+def test_word_answer_drops_numbers_and_units(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: True)
+    monkeypatch.setattr(llm, "_structured", lambda *a, **k: explain.AnswerDraft(
+        answer="Sunlight is a mix of colours. Air scatters blue light the most. It travels 300000 km each second. "
+               "So blue reaches your eyes from every part of the sky. The waves are about four hundred nanometres, roughly 0.4 microns",
+        closest="pendulum", on_topic=True))
+    r = explain.answer_in_words(areq("why is the sky blue"))
+    assert r.source == "ai" and r.title == "Why is the sky blue?"
+    assert "300000" not in r.answer and "0.4" not in r.answer and "km" not in r.answer
+    assert r.answer.startswith("Sunlight is a mix of colours.") and "every part of the sky" in r.answer
+    assert r.film == "pendulum"
+
+
+def test_word_answer_rejects_unknown_film_and_off_topic(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: True)
+    monkeypatch.setattr(llm, "_structured", lambda *a, **k: explain.AnswerDraft(answer="Ice floats because it is less dense than water.", closest="volcano", on_topic=True))
+    r = explain.answer_in_words(areq("why does ice float"))
+    assert r.film is None  # 'volcano' is not one of the films, and no keyword matches
+    monkeypatch.setattr(llm, "_structured", lambda *a, **k: explain.AnswerDraft(answer="I answer physics questions. Ask me why or how something in the world works.", closest="ramp", on_topic=False))
+    r = explain.answer_in_words(areq("what is the capital of france"))
+    assert r.on_topic is False and r.film is None
+
+
+def test_word_answer_without_ai(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: False)
+    r = explain.answer_in_words(areq("why does a block slide down a slope"))
+    assert r.source == "none" and r.film == "ramp" and "offline" in r.answer
+
+
+# ---------- the film builder: same experiment, different worlds ----------
+import builder  # noqa: E402
+from engines import worlds  # noqa: E402
+
+
+def test_worlds_engine_matches_nasa_for_every_world():
+    keys = worlds.ORDER
+    for i in range(0, len(keys), 4):
+        four = (keys[i : i + 4] + ["earth"] * 4)[:4]
+        fig = worlds.solve_worlds(worlds.WorldsParams(w1=four[0], w2=four[1], w3=four[2], w4=four[3]))
+        assert all(c.ok for c in fig.checks), [c.name for c in fig.checks if not c.ok]
+    assert abs(worlds.surface_g("earth") - 9.798) < 0.002 and abs(worlds.surface_g("jupiter") - 24.79) < 0.01
+
+
+def test_builder_reads_questions_about_other_worlds():
+    assert builder.read("why the weight is different at different planets") == ("weight", [])
+    assert builder.read("How high could I jump on the Moon?") == ("jump", ["moon"])
+    assert builder.read("Would a pendulum clock work on Mars?") == ("pendulum", ["mars"])
+    # about orbits, or not about other worlds: not this template
+    assert builder.read("Why doesn't the moon fall down?") is None
+    assert builder.read("Why don't satellites orbit forever?") is None
+    assert builder.read("Why is the sky blue?") is None
+    assert builder.four(["mars"]) == ["earth", "mars", "moon", "jupiter"]
+
+
+def test_built_film_numbers_come_from_the_engine(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: False)
+    film = builder.build(builder.BuildRequest(question="How much would I weigh on Mars?"))
+    assert film.params["experiment"] == "weight" and film.checks_passed == film.checks_total
+    said = " ".join(s.say for s in film.shots)
+    weights = {r["id"]: r["value"] for r in film.readouts}
+    for i in range(1, 5):
+        assert f"{weights[f'r{i}']:.0f} newtons" in said  # every weight in the script is the engine's
+    assert film.shots[0].toby and film.shots[1].kind == "run"
+
+
+def test_builder_declines_other_questions():
+    import pytest
+
+    with pytest.raises(builder.NoTemplate):
+        builder.build(builder.BuildRequest(question="Why does a lens flip the picture?"))

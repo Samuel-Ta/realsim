@@ -428,3 +428,100 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* the end card's answer in brief */
+.short-brief {
+  max-width: 46ch;
+  margin: 0;
+  font: 400 clamp(15px, 2.4cqh, 20px) / 1.45 'Satoshi', system-ui, sans-serif;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+}
+.short-brief span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.78em;
+  opacity: 0.75;
+}
+
+/* no film covers the question: Dr. Toby answers in words, beside himself */
+.short-words {
+  display: grid;
+  grid-template-columns: minmax(120px, 26%) minmax(0, 1fr);
+  align-items: end;
+  justify-content: stretch;
+  gap: clamp(12px, 3cqw, 40px);
+  padding: clamp(16px, 4cqh, 40px) clamp(16px, 5cqw, 64px) 0;
+  text-align: left;
+  overflow-y: auto;
+}
+.short-words-toby {
+  align-self: end;
+}
+.short-words-toby .toby2d {
+  margin-bottom: -2px;
+}
+.short-words-body {
+  display: grid;
+  gap: 12px;
+  align-self: center;
+  padding-bottom: clamp(16px, 4cqh, 40px);
+}
+.short-words-body b {
+  max-width: none;
+}
+.short-words-text {
+  margin: 0;
+  max-width: 52ch;
+  font-size: clamp(16px, 2.6cqh, 22px);
+  line-height: 1.5;
+}
+.short-words-text .short-dots {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.short-words-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.short-words-more {
+  display: grid;
+  gap: 8px;
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+.short-words-more div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.short-words-more button {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.short-words-more button:focus-visible,
+.short-words .short-try:focus-visible,
+.short-words .short-again:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .short-words-more button:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+}
+@media (max-width: 640px) {
+  .short-words {
+    grid-template-columns: 1fr;
+  }
+  .short-words-toby {
+    display: none;
+  }
+}

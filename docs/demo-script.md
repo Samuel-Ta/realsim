@@ -4,27 +4,26 @@
 Or use OBS. Record at 1920×1080 if you can, the browser full screen (F11). Speak over it with a headset mic, or record your
 voice-over afterwards. **Upload:** YouTube → Upload → Visibility **Unlisted** (or Public), then paste the link into Devpost.
 
-**Before recording:** backend and frontend running, voice working (press "Explain it" once to warm it up), Ollama running if you
-show a typed question. Close other tabs and notifications.
+**Before recording:** run `start-realsim.bat`, wait for the home page, and play one film once to warm up the voice. Start Ollama
+if you show a ready-made film cut for a question (it takes up to a minute on a laptop; the built films don't need it). Close
+other tabs and notifications.
 
 The judges score five things equally: the problem, the use of AI, whether it works, what you learned, and the presentation. The
 script touches each one.
 
 | Time | Screen | You say |
 | ---- | ------ | ------- |
-| 0:00 | Home page, slow scroll | "Most students learn physics from equations on a page. Many schools have no lab. RealSim is a physics lab for students who don't have one." |
-| 0:15 | Click into the pendulum lab; the live 3D pendulum swinging | "Every experiment is a live 3D lab." |
-| 0:22 | Drag the length slider: the pendulum gets longer and slower | "Make the string longer, and it swings slower. Every motion here comes from our physics engine, not from an animation." |
-| 0:40 | Press **Explain it**; let Dr. Toby's explainer play for about 40 s, no talking over it | (stay quiet: let the explainer speak) |
-| 1:20 | Back to the live lab | "That's Dr. Toby. Each lab has a short explainer like this. It teaches the idea first and leaves the numbers out of the story." |
-| 1:30 | Open "The numbers" drawer | "When you want the numbers, they're here, straight from the engine." |
-| 1:40 | Two more labs, 10 s each: lens (image flips), Atwood or gas | "There are twelve: lenses, fields, waves, orbits, gas, projectiles, circuits and more." |
-| 2:05 | Home → type a problem, e.g. "A 2 kg block rests on a 30 degree ramp with a friction coefficient of 0.4. Does it slide?" | "You can also just ask, like you'd ask a teacher." |
-| 2:20 | The reader's values, then the 3D ramp lab and lesson steps | "An AI reads the numbers out of the question, and code checks every one against the text. Then the physics engine solves it, and the lesson walks through why." |
-| 2:50 | Toggle the forces / step through 2–3 lesson steps | "The arrows are drawn to scale from the engine's forces. The AI chooses what to say; it never computes the physics." |
-| 3:10 | Video lab: a sample video, tracked, with the comparison table | "And when a student has a phone, they can measure the real thing. RealSim tracks the ball and measures gravity with honest error bars. On a real lab video, it agreed with the author's own analysis within 2%." |
-| 3:40 | Back to an explainer with Dr. Toby talking | "How we used AI: a local model reads problems and explains; Piper gives Dr. Toby his voice, and he lip-syncs to it as a 2D drawing. We built RealSim with Claude as a coding assistant, and we kept one rule: physics is code, never the AI." |
-| 4:05 | Home page | "What we learned: explain the idea first, and the calculation second. Next: explainers for any question a student asks. RealSim: where textbook physics meets the real world." |
+| 0:00 | Home page: the question box, Dr. Toby beside it | "Students ask why all the time. A textbook answers with an equation, and many schools have no lab. RealSim answers with an experiment." |
+| 0:12 | Type "How high could I jump on the Moon?" (Dr. Toby listens while you type), press Enter | "Ask Dr. Toby anything, in your own words." |
+| 0:20 | The built film plays: four worlds, four jumpers. Let it run about 45 s | (stay quiet: let Dr. Toby answer) |
+| 1:05 | Pause on the wide shot with all four numbers | "No film for this question existed. RealSim built one. Code read the question, the physics engine computed every number from NASA's data, and checked itself against NASA's measured gravity. The AI didn't write a single number." |
+| 1:30 | End card → **Open the lab**; switch the experiment to "Weigh a block", pick Saturn | "Then you try it yourself. Same scene, now a live lab. Change the world, and the engine recomputes everything." |
+| 2:00 | Home → **Popular questions** → "Why does a feather fall as fast as a coin without air?"; play 30 s | "For common questions there are twelve ready-made films. Real objects on a desk, the physics drawn on top, a camera that moves in close." |
+| 2:35 | Ask "Why does a longer pendulum swing slower?" (Ollama on) | "Ask about something a film covers, and the AI picks the scenes that answer it and rewrites Dr. Toby's lines around your question. Code checks every line: short, in order, and no numbers." |
+| 3:05 | Ask "Why is the sky blue?" → the plain answer, "Open the closest lab" | "And when there's no film at all, he answers in plain words and points you to the closest experiment." |
+| 3:25 | More ways to learn → Solve a problem: "A 2 kg block rests on a 30 degree ramp with a friction coefficient of 0.4. Does it slide?" | "Homework works too. The AI reads the numbers, code checks each one against the text, and the engine solves it and builds it in 3D." |
+| 3:50 | Video lab, briefly (sample video, tracked) | "And with a phone, students can measure gravity from a real video, with honest error bars." |
+| 4:05 | Back to the home page | "How we used AI: the AI chooses and explains; physics is code. We built RealSim with Claude as a coding assistant. What we learned: start from the student's question. RealSim: ask why, and see it." |
 
 **Be accurate on camera:** say the measurement result is on a third-party video if you show it, and credit it on screen
 ("Video: Shabtai Shpigler, ComPADRE, CC BY-NC-SA 3.0").

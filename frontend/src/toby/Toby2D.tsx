@@ -34,14 +34,16 @@ interface Pose {
 
 /**
  * Dr. Toby. He talks whenever his voice is playing (speech.ts); `chatter` makes him talk without audio
- * (a muted showreel caption, say). `crop="head"` frames just his face, for avatars.
+ * (a muted showreel caption, say); `listening` turns his eyes to a question being typed beside him. `crop="head"` frames just his face, for avatars.
  */
-export function Toby2D({ chatter = false, crop = 'full', className, title = 'Dr. Toby' }: { chatter?: boolean; crop?: 'full' | 'head'; className?: string; title?: string }) {
+export function Toby2D({ chatter = false, listening = false, crop = 'full', className, title = 'Dr. Toby' }: { chatter?: boolean; listening?: boolean; crop?: 'full' | 'head'; className?: string; title?: string }) {
   const uid = useId().replace(/:/g, '')
   const id = (s: string) => `${s}-${uid}`
   const root = useRef<SVGSVGElement>(null)
   const chatterRef = useRef(chatter)
   chatterRef.current = chatter
+  const listeningRef = useRef(listening)
+  listeningRef.current = listening
 
   useEffect(() => {
     const svg = root.current
@@ -113,6 +115,7 @@ export function Toby2D({ chatter = false, crop = 'full', className, title = 'Dr.
     let quietFor = 1 // seconds since he last made a sound
     let lastGesture = 0
     let fake = 0 // the stand-in voice's phase (chatter without audio)
+    let listen = 0 // eases to 1 while he listens
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
@@ -165,9 +168,16 @@ export function Toby2D({ chatter = false, crop = 'full', className, title = 'Dr.
       const sway = reduced ? 0 : Math.sin(t * 0.6) * 1.6 + (talking ? Math.sin(t * 2.3) * 2 : 0)
       pose.nod += ((talking ? loud * 4 : 0) - pose.nod) * Math.min(1, dt * 10)
       pose.head = sway
+      // listening (a student typing a question beside him): eyes on the box, brows up a little
+      const lx = listeningRef.current ? -4 : 0
+      const ly = listeningRef.current ? 2.5 : 0
+      listen += ((listeningRef.current ? 1 : 0) - listen) * Math.min(1, dt * 6)
       if (!reduced) {
-        pose.gazeX = Math.sin(t * 0.37) * 2.2 + Math.sin(t * 1.3) * 0.8
-        pose.gazeY = Math.sin(t * 0.29) * 1.2
+        pose.gazeX += (lx + Math.sin(t * 0.37) * (2.2 - 1.6 * listen) + Math.sin(t * 1.3) * 0.8 - pose.gazeX) * Math.min(1, dt * 8)
+        pose.gazeY += (ly + Math.sin(t * 0.29) * 1.2 * (1 - listen) - pose.gazeY) * Math.min(1, dt * 8)
+      } else {
+        pose.gazeX = lx
+        pose.gazeY = ly
       }
 
       applyMoves(t)
@@ -183,7 +193,7 @@ export function Toby2D({ chatter = false, crop = 'full', className, title = 'Dr.
       const lidH = String(48 * pose.lid)
       parts.lidL.setAttribute('height', lidH)
       parts.lidR.setAttribute('height', lidH)
-      const b = `translate(0 ${-pose.brow - (talking ? loud * 2 : 0)})`
+      const b = `translate(0 ${-pose.brow - (talking ? loud * 2 : 0) - listen * 2.5})`
       parts.browL.setAttribute('transform', b)
       parts.browR.setAttribute('transform', b)
       raf = requestAnimationFrame(tick)

@@ -8,13 +8,15 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import type { CutState } from './cutaway'
 import { SHORTS } from './index'
+import { worldsLive } from './worldsShort'
 import { Effects } from './ShortPlayer'
 import { Toby2D } from '../toby/Toby2D'
 import { ROOM_BACKGROUND, StudioReflections } from './studio'
 import type { ShortDef } from './types'
 
 export function liveDefFor(engine: string, params: Record<string, number | string>): ShortDef | null {
-  const def = SHORTS.find((s) => s.lab === `engine:${engine}`)
+  // the built films' scenes have no feed film of their own, but their labs are live too
+  const def = [...SHORTS, worldsLive].find((s) => s.lab === `engine:${engine}`)
   if (!def?.live) return null
   if (def.live.supports && !def.live.supports(params)) return null
   return def

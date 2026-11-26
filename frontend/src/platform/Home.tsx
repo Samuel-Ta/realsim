@@ -1,5 +1,6 @@
-// The front door, in a Lusion-style layout: a light canvas, a live 3D showreel of the real simulations
-// set inside a rounded dark frame, oversized sans-serif headlines, and editorial sections below.
+// The front door. RealSim answers "why" and "how" questions in physics: the page opens on the question box,
+// with Dr. Toby beside it, then a live showreel of questions he answers with films, how an answer works,
+// every question he has a film for, the labs to try it yourself, and the other tools.
 // Every number on this page comes from the backend (computed statuses and the engines' own runs).
 // The previous design is kept in frontend/_backup_pre_lusion/.
 
@@ -9,12 +10,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { SplitText } from 'gsap/SplitText'
 import { useEffect, useRef, useState } from 'react'
 import { getCurriculum, getEngines, runEngine, type TextbookFigure } from '../api'
-import { Video } from '../components/ui/icons'
 import { TUTOR } from '../tutor'
 import { Cursor } from './craft'
 import { useMagnetic, useSmoothScroll } from './craftHooks'
 import { LabUniverse, type Station } from './LabUniverse'
-import { LunaPortrait } from './LunaPortrait'
+import { SHORT_LIST, shortForEngine, shortForLab } from '../shorts/catalog'
+import { Toby2D } from '../toby/Toby2D'
 import type { EngineInfo, Figure } from './figure'
 import type { CurriculumResponse } from './types'
 import './Home.css'
@@ -28,16 +29,21 @@ export interface SimCard {
   kind: '3D lab' | '3D simulation'
 }
 
-// the showreel: which engines, and one line each about what the scene shows (no numbers: those are the engine's)
-const REEL: { name: string; title: string; line: string }[] = [
-  { name: 'optics', title: 'Light bends.', line: 'Rays traced through a lens, checked against the lens equation.' },
-  { name: 'orbits', title: 'Gravity curves.', line: 'An orbit integrated step by step, checked with Kepler’s laws.' },
-  { name: 'fields', title: 'Fields flow.', line: 'The field of two charges, checked with Gauss’s law.' },
-  { name: 'waves', title: 'Strings sing.', line: 'Two travelling waves adding up to a standing wave.' },
-  { name: 'pendulum', title: 'Time swings.', line: 'The exact period at any amplitude, not just small swings.' },
-  { name: 'atwood', title: 'Weights race.', line: 'Two masses over one pulley: the acceleration from Newton’s second law.' },
-  { name: 'gas', title: 'Heat moves.', line: 'Molecules colliding; pressure measured on the walls.' },
+// the showreel: each stop is a question Dr. Toby answers with a film, and a hint of the answer
+// (no numbers: those are the engine's)
+const REEL: { name: string; line: string }[] = [
+  { name: 'optics', line: 'A lens bends light toward its thick middle, so the rays cross and the picture flips.' },
+  { name: 'orbits', line: 'It’s falling the whole time. The Earth just curves away underneath it.' },
+  { name: 'fields', line: 'Every charge fills the space around it with a field, and the field does the pushing.' },
+  { name: 'waves', line: 'Only whole loops fit on the string, so it rings at clear notes.' },
+  { name: 'pendulum', line: 'Only the length sets the beat. The weight makes no difference.' },
+  { name: 'atwood', line: 'Only the difference in weight pulls, but it has to move both.' },
+  { name: 'gas', line: 'Cold molecules move slower and hit the walls more gently.' },
 ]
+const reelFilm = (name: string) => shortForEngine(name)
+
+// questions to start from, shown under the question box
+const STARTERS = ['How high could I jump on the Moon?', 'Why does a feather fall as fast as a coin without air?', 'Why don’t satellites fall down?']
 
 const EXAMPLES = [
   'Why doesn’t a heavier object fall faster than a lighter one?',
@@ -48,9 +54,9 @@ const EXAMPLES = [
 ]
 
 const STEPS = [
-  { n: '01', title: 'Read', text: 'Type a question in your own words. RealSim finds the physics in it and every number you gave, with its unit.' },
-  { n: '02', title: 'Solve', text: 'Validated equations and simulation engines compute the answer, then check it themselves: units, conservation laws, known results.' },
-  { n: '03', title: 'See', text: `A 3D lab shows it happening. ${TUTOR.name}, the tutor, explains why, using only the numbers the physics produced.` },
+  { n: '01', title: 'Ask', text: 'Type any why or how question, in your own words.' },
+  { n: '02', title: 'Watch', text: `${TUTOR.name} answers with a short 3D film. Every number in it comes from the physics engine.` },
+  { n: '03', title: 'Experiment', text: 'The film turns into a live lab. Change the setup and see if the answer still holds.' },
 ]
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen']
@@ -94,6 +100,7 @@ export function Home({
   onOpenSim,
   onVideo,
   onAskToby,
+  onWatch,
   covered = false,
 }: {
   covered?: boolean // an overlay (a lab, the curriculum, the video check) is open on top: the showreel rests
@@ -103,7 +110,8 @@ export function Home({
   onOpenSim: (id: string, label?: string) => void
   onOpenFigure?: (f: TextbookFigure, label: string) => void
   onVideo: () => void
-  onAskToby?: (question: string) => void
+  onAskToby: (question: string) => void
+  onWatch: (film: string) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   useSmoothScroll(root)
@@ -111,6 +119,7 @@ export function Home({
   const cine = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
   const [why, setWhy] = useState('')
+  const [listening, setListening] = useState(false)
   const [data, setData] = useState<CurriculumResponse | null>(null)
   const [engines, setEngines] = useState<EngineInfo[]>([])
   const [figures, setFigures] = useState<Record<string, Figure>>({})
@@ -156,17 +165,23 @@ export function Home({
     return () => io.disconnect()
   }, [])
 
-  // choreography, part 1 (once): the intro statement and the frame opening, then the scroll-driven tour
+  // choreography, part 1 (once): the one page-load moment is the question box arriving, with Dr. Toby;
+  // the showreel's frame opens as it scrolls in, then scrolling drives the tour
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        const intro = SplitText.create('.cine-intro', { type: 'lines', mask: 'lines' })
+        const scroller = root.current!
         gsap
           .timeline({ defaults: { ease: 'power4.out' } })
+          .from('.hero-label, .hero-input, .hero-row, .hero-starters', { y: 28, opacity: 0, duration: 1.1, stagger: 0.08 }, 0.1)
+          .from('.hero-toby', { y: 60, opacity: 0, duration: 1.3 }, 0.25)
+          .from('.home-top > *', { y: -16, opacity: 0, duration: 0.9, stagger: 0.06 }, 0.5)
+        const intro = SplitText.create('.cine-intro', { type: 'lines', mask: 'lines' })
+        gsap
+          .timeline({ defaults: { ease: 'power4.out' }, scrollTrigger: { trigger: '.cine', scroller, start: 'top 70%' } })
           .from('.cine-screen', { clipPath: 'inset(8% 6% 8% 6% round 16px)', duration: 1.6, ease: 'power4.inOut' }, 0)
           .from(intro.lines, { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.35)
-          .from('.home-top > *', { y: -16, opacity: 0, duration: 0.9, stagger: 0.06 }, 0.5)
           .from('.cine-progress, .cine-marks', { opacity: 0, y: 14, duration: 1 }, 0.9) // the caption has its own CSS entrance
       })
       // the journey: scroll position -> station, lingering at each one (works with reduced motion too)
@@ -197,7 +212,7 @@ export function Home({
     },
     { scope: root },
   )
-  // part 2: headlines rise line by line, blocks fade up (rebuilt when the curriculum and engines arrive)
+  // part 2: section headlines rise line by line, and lab pictures open up (rebuilt when the curriculum and engines arrive)
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
@@ -206,13 +221,6 @@ export function Home({
         gsap.utils.toArray<HTMLElement>('.split').forEach((el) => {
           const split = SplitText.create(el, { type: 'lines', mask: 'lines' })
           gsap.from(split.lines, { yPercent: 105, duration: 1.2, ease: 'power4.out', stagger: 0.09, scrollTrigger: { trigger: el, scroller, start: 'top 88%' } })
-        })
-        gsap.utils.toArray<HTMLElement>('.reveal').forEach((el) => {
-          gsap.from(el, { y: 40, opacity: 0, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: el, scroller, start: 'top 90%' } })
-        })
-        gsap.utils.toArray<HTMLElement>('.stagger').forEach((group) => {
-          if (!group.children.length) return
-          gsap.from(group.children, { y: 40, opacity: 0, duration: 1, ease: 'power3.out', stagger: 0.08, scrollTrigger: { trigger: group, scroller, start: 'top 88%' } })
         })
         // work images open up from a smaller rounded mask as they enter, like Lusion's project grid
         gsap.utils.toArray<HTMLElement>('.work-shot').forEach((el) => {
@@ -229,10 +237,12 @@ export function Home({
     { id: 'falling', title: 'Falling objects', description: 'A vacuum tube against air: does a heavier object fall faster?', kind: '3D lab' },
     ...engines.map((e) => ({ id: `engine:${e.name}`, title: e.title, description: e.description, kind: '3D simulation' as const })),
   ]
-  const groups = data ? [...new Set(data.branches.map((b) => b.group))] : []
   const s = data?.summary
   const stations: Station[] = REEL.map((r) => ({ name: r.name, figure: figures[r.name] ?? null, params: engines.find((e) => e.name === r.name)?.defaults }))
   const curLine = REEL[Math.min(station, REEL.length - 1)]
+  const curFilm = reelFilm(curLine.name)
+  // "Ask why" and the closing panel scroll up to the question box and put the cursor in it
+  const focusAsk = () => document.getElementById('toby-why')?.focus({ preventScroll: true })
 
   return (
     <div className="home" ref={root}>
@@ -242,25 +252,74 @@ export function Home({
           <span className="brand-name">RealSim</span>
         </a>
         <nav>
+          <a className="pill pill-light magnetic wide-only" href="#questions">
+            Films
+          </a>
           <a className="pill pill-light magnetic wide-only" href="#sims">
             Labs
           </a>
-          <button type="button" className="pill pill-light magnetic wide-only" onClick={() => onExplore()}>
-            Curriculum
-          </button>
-          <button type="button" className="pill pill-round magnetic" onClick={onVideo} aria-label="Real experiment" title="Check a real experiment">
-            <Video size={15} />
-          </button>
-          <a className="pill pill-dark magnetic" href="#ask">
+          <a className="pill pill-light magnetic wide-only" href="#more">
+            Tools
+          </a>
+          <a className="pill pill-dark magnetic" href="#top" onClick={focusAsk}>
             Ask a question <Dot />
           </a>
         </nav>
       </header>
 
-      {/* the film: a live tour of the labs inside a rounded frame */}
-      <section className="cine" ref={cine} id="top" style={{ height: `${(REEL.length + 1.5) * 100}vh` }}>
+      {/* the question box: the student's question is the headline, and Dr. Toby listens */}
+      <section className="hero-ask" id="top">
+        <form
+          className="hero-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (why.trim().length > 2) onAskToby(why.trim())
+          }}
+        >
+          <label htmlFor="toby-why" className="hero-label">
+            What do you want to understand?
+          </label>
+          <textarea
+            id="toby-why"
+            className="hero-input"
+            rows={2}
+            value={why}
+            maxLength={300}
+            placeholder="Why does a pendulum keep perfect time?"
+            onChange={(e) => setWhy(e.target.value)}
+            onFocus={() => setListening(true)}
+            onBlur={() => setListening(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                e.currentTarget.form?.requestSubmit()
+              }
+            }}
+          />
+          <div className="hero-row">
+            <button type="submit" className="pill pill-dark magnetic" disabled={why.trim().length < 3}>
+              Ask {TUTOR.name} <Dot />
+            </button>
+            <p className="hero-sub">He answers with a short 3D film, then hands you the experiment to try.</p>
+          </div>
+          <div className="hero-starters">
+            <span>Try</span>
+            {STARTERS.map((q) => (
+              <button key={q} type="button" onClick={() => onAskToby(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        </form>
+        <div className="hero-toby" aria-hidden>
+          <Toby2D listening={listening || why.length > 0} />
+        </div>
+      </section>
+
+      {/* the showreel: questions Dr. Toby answers with a film, live inside a rounded frame */}
+      <section className="cine" ref={cine} style={{ height: `${(REEL.length + 1.5) * 100}vh` }}>
         <div className="cine-sticky">
-          <p className="cine-intro">We turn physics questions into live 3D experiments that solve, check and show every answer.</p>
+          <p className="cine-intro">Every answer is a real experiment, running live.</p>
           <div className="cine-screen">
             <LabUniverse stations={stations} progress={progress} paused={!heroVisible || covered} speaking={speaking} />
             <div className="cine-shade" aria-hidden />
@@ -284,12 +343,18 @@ export function Home({
               <span className="cine-index">
                 {String(station + 1).padStart(2, '0')} / {String(REEL.length).padStart(2, '0')}
               </span>
-              <b>{curLine.title}</b>
+              <b className="cine-q">{curFilm?.question}</b>
               <span className="cine-line">{curLine.line}</span>
-              <button type="button" className="pill pill-light magnetic" onClick={() => onOpenSim(`engine:${curLine.name}`, engines.find((e) => e.name === curLine.name)?.title)}>
-                Open this lab <Dot />
-              </button>
-
+              <div className="cine-acts">
+                {curFilm && (
+                  <button type="button" className="pill pill-light magnetic" onClick={() => onWatch(curFilm.id)}>
+                    Watch the film <Dot />
+                  </button>
+                )}
+                <button type="button" className="pill pill-ghost magnetic" onClick={() => onOpenSim(`engine:${curLine.name}`, engines.find((e) => e.name === curLine.name)?.title)}>
+                  Open the lab
+                </button>
+              </div>
             </div>
             <div className="cine-progress" ref={bar} aria-hidden>
               {REEL.map((r, i) => (
@@ -307,97 +372,13 @@ export function Home({
         </div>
       </section>
 
-      {/* the statement */}
-      <section className="statement">
-        <h1 className="t-xl split">
-          <span className="indent">Physics,</span>
-          <br />
-          made visible
-        </h1>
-        <div className="statement-side reveal">
-          <p className="t-lead">Ask any question. RealSim solves it with real equations, checks its own answer, and shows it happening in 3D, right in your browser.</p>
-          <div className="pill-row">
-            <a className="pill pill-dark magnetic" href="#ask">
-              Ask a question <Dot />
-            </a>
-            <a className="pill pill-outline magnetic" href="#sims">
-              Explore the labs
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ask */}
-      <section className="home-section home-ask" id="ask">
-        <div className="sec-head">
-          <h2 className="t-l split">Ask it like you’d ask a teacher</h2>
-          <p className="t-label reveal">Get the physics, not a guess. Every number in the answer comes from the equations.</p>
-        </div>
-        <form
-          className="ask-bar reveal"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (question.trim()) onAsk(question.trim())
-          }}
-        >
-          <input aria-label="Ask a physics question" placeholder="Why doesn’t a heavier object fall faster?" value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <button type="submit" className="pill pill-dark magnetic" disabled={!question.trim()}>
-            Solve it <Dot />
-          </button>
-        </form>
-        {llmStatus && !llmStatus.startsWith('Checking') && <p className="ask-note">{llmStatus} Numerical problems still work without it.</p>}
-        <div className="ask-list">
-          <span className="t-label">Or try one of these</span>
-          <ol className="stagger">
-            {EXAMPLES.map((ex, i) => (
-              <li key={ex}>
-                <button type="button" onClick={() => onAsk(ex)}>
-                  <span className="row-n">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="row-text">{ex}</span>
-                  <span className="row-go" aria-hidden>
-                    →
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* the labs */}
-      <section className="home-section" id="sims">
-        <div className="sec-head">
-          <h2 className="t-l split">The labs</h2>
-          <p className="t-label reveal">
-            {cap(count(sims.length))} experiments. Change anything and watch what happens: each one tests its own physics as it runs.
-          </p>
-        </div>
-        <div className="work-grid">
-          {sims.map((c, i) => (
-            <button key={c.id} type="button" className={`work-card ${i < 4 ? 'big' : ''}`} onClick={() => onOpenSim(c.id, c.title)}>
-              <span className="work-shot">
-                <img src={thumb(c.id)} alt="" decoding="async" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
-                <span className="work-hover" aria-hidden>
-                  Open the lab <Dot />
-                </span>
-              </span>
-              <span className="work-label">
-                {c.kind} • {c.id.startsWith('engine:') ? 'Live engine' : 'Guided lesson'}
-              </span>
-              <span className="work-title">{c.title}</span>
-              <span className="work-desc">{c.description}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* how */}
+      {/* how an answer works: a real sequence, so the steps are numbered */}
       <section className="home-section how">
         <div className="sec-head">
           <h2 className="t-l split">How it works</h2>
-          <p className="t-label reveal">The AI reads and explains. The physics is code.</p>
+          <p className="t-label">The AI picks the experiment and tells the story. The numbers come from real physics code.</p>
         </div>
-        <ol className="how-rows stagger">
+        <ol className="how-rows">
           {STEPS.map((st) => (
             <li key={st.n}>
               <span className="row-n">{st.n}</span>
@@ -408,107 +389,125 @@ export function Home({
         </ol>
       </section>
 
-      {/* the tutor */}
-      <section className="home-section meet">
-        <div className="meet-art reveal">
-          <LunaPortrait paused={covered} />
-          <span className="meet-tag">Your tutor</span>
+      {/* every question with a film */}
+      <section className="home-section" id="questions">
+        <div className="sec-head">
+          <h2 className="t-l split">Popular questions</h2>
+          <p className="t-label">Short films, ready to watch. Got a different question? Ask it at the top.</p>
         </div>
-        <div className="meet-copy">
-          <h2 className="t-l split">Meet {TUTOR.name.replace(/ /g, "\u00a0")}</h2>
-          <p className="t-lead reveal">He explains. The physics decides. {TUTOR.intro}</p>
-          <ul className="meet-points stagger">
-            <li>Walks you through each lab step by step, and points at the force or the moment he’s talking about.</li>
-            <li>Answers your questions out loud, in plain words, using only the numbers the engine computed.</li>
-            <li>Asks you to predict first, then shows you what really happens.</li>
-          </ul>
-          {onAskToby && (
-            <form
-              className="toby-ask"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (why.trim().length > 2) onAskToby(why.trim())
-              }}
-            >
-              <label htmlFor="toby-why" className="t-label">
-                Ask {TUTOR.name} a “why” question. He answers with a short film.
-              </label>
-              <div>
-                <input id="toby-why" value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} placeholder="Why does a longer pendulum swing slower?" />
-                <button type="submit" className="pill pill-dark magnetic" disabled={why.trim().length < 3}>
-                  Ask {TUTOR.name} <Dot />
-                </button>
-              </div>
-            </form>
-          )}
-          <button type="button" className="pill magnetic" onClick={() => onOpenSim('incline', 'Incline lab')}>
-            Take a lesson with {TUTOR.name} <Dot />
-          </button>
-        </div>
+        <ul className="q-list">
+          {SHORT_LIST.map((f) => (
+            <li key={f.id}>
+              <button type="button" onClick={() => onWatch(f.id)}>
+                <svg className="q-play" viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                  <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+                </svg>
+                <span className="q-text">{f.question}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* subjects */}
-      <section className="home-section">
+      {/* the labs */}
+      <section className="home-section" id="sims">
         <div className="sec-head">
-          <h2 className="t-l split">The curriculum</h2>
-          <p className="t-label reveal">{s ? `${cap(count(s.branches))} branches of physics, from school to university.` : 'Loading the curriculum…'}</p>
+          <h2 className="t-l split">Live labs</h2>
+          <p className="t-label">{cap(count(sims.length))} experiments you can change. Every result is computed and checked as it runs.</p>
         </div>
-        <div className="subjects stagger">
-          {groups.map((g, i) => {
-            const bs = data!.branches.filter((b) => b.group === g)
-            const total = bs.reduce((k, b) => k + b.counts.total, 0)
-            const ready = bs.reduce((k, b) => k + b.counts.solvable, 0)
+        <div className="work-grid">
+          {sims.map((c, i) => {
+            const q = shortForLab(c.id)?.question
             return (
-              <button key={g} type="button" className="subject" onClick={() => onExplore(g)}>
-                <span className="row-n">{String(i + 1).padStart(2, '0')}</span>
-                <span className="subject-name">{g}</span>
-                <span className="subject-branches">{bs.map((b) => b.title).join(' · ')}</span>
-                <span className="subject-meter" aria-label={`${ready} of ${total} sections ready`}>
-                  <i style={{ width: `${total ? (100 * ready) / total : 0}%` }} />
+              <button key={c.id} type="button" className={`work-card ${i < 4 ? 'big' : ''}`} onClick={() => onOpenSim(c.id, c.title)}>
+                <span className="work-shot">
+                  <img src={thumb(c.id)} alt="" decoding="async" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+                  <span className="work-hover" aria-hidden>
+                    Open the lab <Dot />
+                  </span>
                 </span>
-                <span className="subject-count">
-                  {ready}/{total}
-                </span>
-                <span className="row-go" aria-hidden>
-                  →
-                </span>
+                <span className="work-title">{c.title}</span>
+                <span className="work-desc">{q ?? c.description}</span>
               </button>
             )
           })}
+        </div>
+        <button type="button" className="pill pill-outline magnetic lesson-cta" onClick={() => onOpenSim('incline', 'Incline lab')}>
+          Take a guided lesson <Dot />
+        </button>
+      </section>
+
+      {/* everything else RealSim can do */}
+      <section className="home-section more" id="more">
+        <div className="sec-head">
+          <h2 className="t-l split">More ways to learn</h2>
+          <p className="t-label">Solve homework, test a real experiment, or follow the syllabus.</p>
+        </div>
+        <div className="more-grid">
+          <form
+            className="more-tool more-solve"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (question.trim()) onAsk(question.trim())
+            }}
+          >
+            <b>Solve a problem</b>
+            <p>Paste a homework problem. RealSim reads the numbers and units, solves it step by step, and builds it in 3D.</p>
+            <div className="ask-bar">
+              <input aria-label="A homework problem" placeholder="A 12 V battery is connected across a 4 Ω resistor. What current flows?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+              <button type="submit" className="pill pill-dark magnetic" disabled={!question.trim()}>
+                Solve it <Dot />
+              </button>
+            </div>
+            {llmStatus && !llmStatus.startsWith('Checking') && <p className="ask-note">The AI is offline right now. Problems with numbers still work.</p>}
+            <div className="more-examples">
+              {EXAMPLES.slice(1, 4).map((ex) => (
+                <button key={ex} type="button" onClick={() => onAsk(ex)}>
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </form>
+          <button type="button" className="more-tool" onClick={onVideo}>
+            <b>Test a real experiment</b>
+            <p>Film a ball rolling off a table. RealSim tracks it and measures gravity from your video.</p>
+          </button>
+          <button type="button" className="more-tool" onClick={() => onExplore()}>
+            <b>Follow the syllabus</b>
+            <p>{s ? `${cap(count(s.branches))} topics` : 'Every topic'}, from school to university, with explanations, worked examples and practice.</p>
+          </button>
         </div>
       </section>
 
       {/* numbers */}
       {s && (
         <section className="home-section numbers">
-          <div className="stagger">
+          <div>
+            <div>
+              <b>{SHORT_LIST.length}</b>
+              <span>short films</span>
+            </div>
+            <div>
+              <b>{sims.length}</b>
+              <span>live labs</span>
+            </div>
             <div>
               <b>{s.formulas_verified}</b>
-              <span>equations, each checked for units and against worked answers</span>
-            </div>
-            <div>
-              <b>{s.counts.solvable}</b>
-              <span>of {s.sections} curriculum sections solvable today</span>
-            </div>
-            <div>
-              <b>{s.counts['fully integrated']}</b>
-              <span>sections with everything: explanation, solver, simulation, worked solutions and practice</span>
+              <span>equations, all checked</span>
             </div>
             <div>
               <b>0</b>
-              <span>numbers made up by the AI</span>
+              <span>numbers made up by AI</span>
             </div>
           </div>
         </section>
       )}
 
-      {/* the closing call, like Lusion's "Let's work together" panel */}
+      {/* the closing call */}
       <section className="cta">
-        <a className="cta-panel" href="#ask">
-          <span className="t-label">Got a physics question?</span>
-          <span className="cta-title">
-            Let’s work it out <span className="cta-arrow">→</span>
-          </span>
+        <a className="cta-panel" href="#top" onClick={focusAsk}>
+          <span className="cta-kicker">Curious about something?</span>
+          <span className="cta-title">Ask {TUTOR.name}</span>
         </a>
       </section>
 
@@ -518,8 +517,8 @@ export function Home({
           <span className="brand-mark" aria-hidden />
           <span className="brand-name">RealSim</span>
         </span>
-        <span>Physics is computed and checked by code; the AI only reads your question and explains.</span>
-        <span className="credits">Studio lighting: Poly Haven (CC0). Dr. Toby 3D model made with Tripo AI (CC BY 4.0).</span>
+        <span>Every number is computed by physics code, never by AI.</span>
+        <span className="credits">Studio lighting: Poly Haven (CC0). Voice: Piper (MIT).</span>
       </footer>
     </div>
   )

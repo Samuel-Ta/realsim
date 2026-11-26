@@ -1,87 +1,94 @@
 # RealSim: Devpost submission text
 
 **Project name:** RealSim
-**Tagline:** A physics lab for students who don't have one: live 3D experiments, narrated explainers, and real measurements with honest error bars.
+**Tagline:** Ask why. Dr. Toby answers with a short 3D film, and every number in it comes from real physics code.
 **Track:** Education
 
 ## Inspiration
 
-Most students meet physics as equations on a page. Schools in many places have little or no lab
-equipment, so "a block slides when the ramp is steep enough" or "a lens turns the image upside down" stays an abstract sentence.
-Science channels on YouTube show how much a good visual explanation helps: a real object cut open on a desk, the invisible physics
-glowing on top, a camera that moves in close. We wanted that kind of explanation, joined to a lab the student can actually change,
-and to their own real experiment, without anyone needing a lab.
+Students ask "why?" all the time. Why does a feather fall as fast as a coin without air? Why don't satellites fall down? Why would
+I weigh less on the Moon? A textbook answers with an equation, and many schools have no lab to show the real thing. Science channels
+on YouTube show how much a good visual answer helps: a real object on a desk, the invisible physics glowing on top, a camera that
+moves in close. We wanted that kind of answer for any student's own question, joined to a lab they can change, without anyone
+needing a lab, and without an AI making up the physics.
 
 ## What it does
 
-- **Ask it like you'd ask a teacher.** A student types a physics problem in plain English. RealSim works out what kind of problem
-  it is, reads its values (checking each one against the text), solves it with a physics engine, and builds it as a 3D lab with
-  the forces drawn to scale and a step-by-step lesson.
-- **A dozen live labs.** Pendulum, lenses and mirrors, electric fields, standing waves, orbits, a gas in a cylinder, projectiles,
-  an Atwood machine, a ballistic pendulum, circuits, a block on a ramp, and the coin and feather in a vacuum tube. Move a
-  slider and the experiment changes in front of you, with every timing and distance from the physics engine.
-- **"Explain it."** Every lab has a short explainer film: real-looking objects cut open on a desk, glowing physics, a moving camera
-  with macro close-ups, big captions a few words at a time, and Dr. Toby, our cat-scientist tutor, narrating with a natural voice.
-  The explainers teach the idea, not the arithmetic.
-- **Ask Dr. Toby "why".** A student types a question ("Why does a longer pendulum swing slower?") and gets a film cut for it: the
-  AI picks the explainer and the scenes that answer it and rewrites Dr. Toby's lines around the question, while code checks every
-  line (no numbers, short, in story order) and declines questions no experiment covers.
-- **Measure the real thing.** Film a ball rolling off a table with a phone. RealSim tracks the ball, measures g and the launch
-  speed with honest uncertainties, compares them with the prediction, and an AI investigator, limited to the evidence, suggests
-  what explains any gap. On a real lab video filmed at 400 fps it measured g = 9.71 ± 0.35 m/s², and the launch speed agreed
-  within 2% with the video author's own analysis.
+- **Ask why, or how.** The home page is one question box. A student types a question in their own words and Dr. Toby, our
+  cat-scientist tutor, answers with a short narrated 3D film, then hands them the experiment to try.
+- **Twelve ready-made films.** A pendulum, a lens, a circuit, a balloon in the freezer, a guitar string, charges, satellites,
+  projectiles, the coin and the feather, a pulley, a ballistic pendulum, a block on a ramp. When one of them answers the question,
+  the AI chooses the scenes that matter and rewrites Dr. Toby's lines around the student's question.
+- **New films, built for the question.** Some questions no ready-made film covers. Ask "How high could I jump on the Moon?" or
+  "Why is my weight different on other planets?" and RealSim builds a new film: four stations on a desk, each topped by a globe
+  of its world, running the same experiment side by side (weigh a block, drop a ball, swing a pendulum, or jump) on any of ten
+  worlds. The physics engine computes every number from NASA's data for each world, and checks itself against NASA's measured
+  gravity, before a single line is written.
+- **Plain answers for everything else.** When no film fits, Dr. Toby answers in a few plain sentences and points to the closest
+  lab.
+- **Try it yourself.** Every film turns into a live 3D lab with the same scene. Change the length, the angle, the gas or the
+  world, and every timing and distance comes from the engine.
+- **More ways to learn.** Solve a homework problem (an AI reads the values, code checks each one against the text, the engine
+  solves it and builds it in 3D), follow the syllabus, or film a real ball rolling off a table and measure gravity from the
+  video, with honest error bars.
 
 ## How we built it
 
-- **Physics engine (Python, FastAPI, NumPy, SciPy):** each experiment is a model that turns inputs into results and a timeline;
-  every number on screen comes from here. The video lab uses OpenCV tracking, `curve_fit` and full error budgets.
-- **3D (React, TypeScript, three.js, React Three Fiber):** the labs and explainers share one look: cut-away objects, studio
-  lighting, depth of field and glow. An explainer is a list of shots (camera move, caption, cue) played over a scene that reads
-  the engine's values; the same scene becomes the live lab when the sliders drive it.
-- **Dr. Toby:** a 2D vector drawing (SVG rig: head, ears, eyes, brows, pencil arm, tail) with six drawn mouth shapes. He
-  lip-syncs to his voice (mouth shape from the letter being spoken, opening from its loudness) and is animated live.
-- **Voice:** Piper, a free neural text-to-speech model running locally, with the next line fetched ahead so it never waits.
-- **AI in the product:** one module behind a provider switch: a free local model (Ollama, qwen2.5:3b), Claude, or off.
+- **Physics engine (Python, FastAPI, NumPy, SciPy):** each experiment is a model that turns inputs into results; every model
+  checks itself (energy conserved, the integrated motion matches the formula, the result matches a known value). The new worlds
+  engine computes g = GM/R² from NASA's fact sheets, then checks that g·(1 + 3/2·J₂) − ω²R, the gravity a scale would feel at
+  the equator once the world's bulge and spin are counted, matches NASA's measured gravity for all ten worlds.
+- **Films (React, TypeScript, three.js, React Three Fiber):** a film is a list of shots (camera move, line, cue) played over a
+  scene that reads the engine's values. The same scene becomes the live lab when sliders drive it.
+- **The film builder:** code reads the question (which experiment, which worlds); the engine runs it; fixed sentence templates
+  are filled with the engine's numbers; the frontend picks a camera for each shot. The AI writes no line of a built film.
+- **Dr. Toby:** a 2D vector drawing (SVG rig) with six mouth shapes. He lip-syncs to his voice and listens while you type.
+- **Voice:** Piper, a free neural text-to-speech model running locally.
+- **AI:** one module behind a switch: a free local model (Ollama, qwen2.5:3b), Claude, or off. Everything still works with
+  the AI off, chosen by keywords instead.
 
 ## How we used AI
 
-- **In the app:** the AI chooses and words the explainer film for a student's own "why" question, reads problems into values, writes the tutor's explanations and ranks causes in the investigator. It never
-  computes physics, and code checks everything it returns: a value that isn't in the problem is dropped, a cause with no evidence is
-  removed, and numbers that aren't in the evidence are flagged.
-- **Dr. Toby** is a 2D drawing made with Claude as our coding assistant (an earlier 3D version came from Tripo); **his voice** is Piper.
-- **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and refactored
-  large parts of the code under our direction (the 3D labs and explainer system, the restyled physics lab, the voice endpoint, Dr. Toby's
-  2D drawing and lip sync, tests and documentation). We set the goals and the physics rules, chose the designs, and reviewed and tested the results.
+- **In the app:** the AI picks the ready-made film for a question and rewrites its lines, chooses which experiment a built film
+  runs when the question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
+  never computes physics, and code checks everything it returns: a line with a number in it is replaced, a value that isn't in
+  the problem is dropped, and a plain answer loses any sentence with a digit or a unit.
+- **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and
+  refactored large parts of the code under our direction: the 3D films and labs, the film builder and worlds engine, Dr. Toby's
+  2D drawing and lip sync, the homepage, tests and documentation. We set the goals and the physics rules, chose the designs, and
+  reviewed and tested the results in the running app.
 
 ## Challenges we ran into
 
-- **Making it look real without faking the physics.** The explainers had to look like a polished science video, but every motion
-  in the live labs still has to come from the engine. We split the work: the engine owns the numbers, the scenes only draw them.
-- **Making Dr. Toby talk.** He started as a 3D model from an image-to-3D tool: one solid sculpt, coat fused to body. An auto-rigger
-  crashed on him, so we rigged him ourselves in Blender, but two attempts at a moving mouth failed (a sculpt has no mouth, jaw or lip
-  geometry underneath). So we redrew him in 2D, where talking is swapping six drawn mouth shapes in time with the voice, as cartoons do.
-- **Honest error bars in the video lab.** We tested the uncertainty itself: over 300 noisy repeats the truth falls within 1σ about
-  68% of the time, as it should. That test caught a real bug where floor frames were fitted as flight.
+- **New films without letting the AI make things up.** A small local model can't write a believable 3D scene, and if it wrote
+  the lines it could slip in wrong numbers. So the builder splits the job: code reads the question, the engine computes, fixed
+  templates speak, and the camera is ours. The AI only picks among four experiments when the question is unclear.
+- **Getting planetary gravity right.** NASA lists Jupiter's gravity as 23.1 m/s², while GM/R² gives 24.8. Both are right: the
+  first counts Jupiter's fast spin and its bulge. Our check now models both and matches NASA within the table's rounding for
+  every world.
+- **Making Dr. Toby talk.** He started as a 3D sculpt with no mouth to move, so we redrew him in 2D, where talking is swapping
+  six drawn mouth shapes in time with the voice, as cartoons do.
 - **A small local model reasons poorly.** Rather than trust it, we moved the decisions into code and let the model explain.
 
 ## Accomplishments that we're proud of
 
-- Twelve experiments, each with a narrated explainer and a 3D lab backed by the physics engine's numbers.
-- Explainers that teach a concept clearly in about a minute, with no numbers in the narration.
-- A measurement pipeline that agrees with an independent analysis of real footage, with error bars that are tested, not assumed.
+- Any why or how question gets an answer: a ready-made film cut for it, a new film built for it, or a plain answer with the
+  closest lab.
+- Thirteen live labs, each driven by the engine's numbers, and twelve narrated films.
+- A worlds engine that matches NASA's measured gravity for all ten worlds, spin included.
+- A video lab whose error bars are tested, not assumed, and agree with an independent analysis of real footage.
 
 ## What we learned
 
-- Explaining the idea first, and the calculation second, makes physics far easier to follow.
+- Start from the student's question, not from the topic list.
 - An AI is most useful when code does the deciding and the model does the explaining.
-- Match the medium to the job: an AI-generated 3D sculpt can take a body rig but not a face rig, so a character who must talk is better drawn in 2D.
+- A template plus an engine goes further than a free-form generator: the films look designed, and every number is right.
 
 ## What's next
 
-- A camera that follows the action in the tall experiments, such as the falling balls.
-- The student's own numbers in the films made for their questions, straight from the engine.
-- A tutor character built for animation from the start, with a real mouth and expressions.
-- A teacher view that collects a whole class's experiments.
+- More film templates: collisions, springs, circuits with different parts.
+- Built films for questions that compare two setups, not only worlds.
+- A teacher view that collects a class's questions and experiments.
 
 ## Built with
 

@@ -17,6 +17,7 @@ from pydantic import Field as PydField
 import analysis
 import buddy
 import comparison
+import builder
 import explain
 import llm
 import mystery
@@ -141,6 +142,24 @@ def explain_question(req: explain.ExplainRequest) -> explain.ExplainResponse:
     try:
         return explain.plan(req)
     except explain.NotSure as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.post("/api/answer")
+def answer_question(req: explain.AnswerRequest) -> explain.WordAnswer:
+    """A "why" or "how" question no film covers: Dr. Toby answers in a few plain sentences, with no numbers in
+    them (code removes any sentence with a digit or a unit), and names the closest experiment to try."""
+    return explain.answer_in_words(req)
+
+
+@app.post("/api/build")
+def build_film(req: builder.BuildRequest) -> builder.BuiltFilm:
+    """A question no ready-made film answers, built into a new film from a template ("same experiment, different
+    worlds"). Code reads the question; the AI may only choose which of four experiments, when the question doesn't say.
+    The worlds engine computes and checks every number, and the lines are fixed templates filled with them."""
+    try:
+        return builder.build(req)
+    except builder.NoTemplate as e:
         raise HTTPException(status_code=422, detail=str(e))
 
 

@@ -25,7 +25,8 @@ export default function App() {
   const go = (label: string, then: () => void) => (curtain.current ? curtain.current.play(label, then) : then())
   const [engine, setEngine] = useState<{ name: string; params?: Record<string, number | string>; source?: string } | null>(null)
   // a "why" question for Dr. Toby: answered with an explainer film cut for it
-  const [toby, setToby] = useState<{ q: string; n: number } | null>(null)
+  // or one of his films, opened directly
+  const [toby, setToby] = useState<{ q?: string; film?: string; n: number } | null>(null)
 
   useEffect(() => {
     getHealth()
@@ -49,7 +50,13 @@ export default function App() {
   const open = (id: string) => {
     setExplore(null)
     if (id === 'video') setVideo(true)
-    else if (id.startsWith('engine:')) setEngine({ name: id.slice(7) })
+    else if (id.startsWith('engine:')) {
+      // a built film's lab carries its setup: 'engine:worlds?experiment=jump&w1=earth…'
+      const [name, query] = id.slice(7).split('?')
+      const params: Record<string, number | string> = {}
+      if (query) new URLSearchParams(query).forEach((v, k) => (params[k] = v !== '' && !isNaN(Number(v)) ? Number(v) : v))
+      setEngine({ name, params: query ? params : undefined })
+    }
     else {
       setView('lab')
       lab.current?.openFamily(id)
@@ -67,7 +74,7 @@ export default function App() {
         onExplore={(section) => setExplore({ section: section ?? null, group: null })}
       />
 
-      {view === 'home' && <Home covered={!!(explore || engine || video || toby)} onAskToby={(q) => setToby({ q, n: Date.now() })} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))}
+      {view === 'home' && <Home covered={!!(explore || engine || video || toby)} onAskToby={(q) => setToby({ q, n: Date.now() })} onWatch={(film) => setToby({ film, n: Date.now() })} llmStatus={llmStatus} onAsk={(t) => go('Let’s find out.', () => ask(t))} onExplore={(group) => setExplore({ section: null, group: group ?? null })} onOpenSim={(id, label) => go(label ?? 'RealSim', () => open(id))}
           onOpenFigure={(f, label) =>
             go(`Figure ${f.figure}`, () => {
               if (f.lab.startsWith('engine:')) setEngine({ name: f.lab.slice(7), params: f.params, source: label })
@@ -86,6 +93,7 @@ export default function App() {
           <Explainer
             key={toby.n}
             question={toby.q}
+            startId={toby.film}
             onClose={() => setToby(null)}
             onTry={(lab) => {
               setToby(null)

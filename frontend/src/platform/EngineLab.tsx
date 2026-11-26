@@ -123,15 +123,32 @@ export function EngineLab({ name, onClose, onPick, initial, source }: { name: st
           {engine && params && (
             <>
               <p className="elab-desc">{engine.description}</p>
-              {Object.entries(engine.choices).map(([id, options]) => (
-                <div key={id} className="elab-choice" role="radiogroup" aria-label={id.replaceAll('_', ' ')}>
-                  {options.map(([value, label]) => (
-                    <button key={value} type="button" role="radio" aria-checked={params[id] === value} className={params[id] === value ? 'on' : undefined} onClick={() => set(id, value)}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ))}
+              {Object.entries(engine.choices).map(([id, options]) => {
+                const heading = engine.choice_labels?.[id]
+                // a long list (the ten worlds) is a menu; a short one is a row of buttons
+                if (options.length > 6)
+                  return (
+                    <label key={id} className="elab-select">
+                      <span>{heading ?? id.replaceAll('_', ' ')}</span>
+                      <select value={String(params[id])} onChange={(e) => set(id, e.target.value)}>
+                        {options.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )
+                return (
+                  <div key={id} className="elab-choice" role="radiogroup" aria-label={heading ?? id.replaceAll('_', ' ')}>
+                    {options.map(([value, label]) => (
+                      <button key={value} type="button" role="radio" aria-checked={params[id] === value} className={params[id] === value ? 'on' : undefined} onClick={() => set(id, value)}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )
+              })}
               {engine.sliders.map((s) => (
                 <ParamSlider key={s.id} id={`${engine.name}-${s.id}`} label={s.label} unit={s.unit} min={s.min} max={s.max} step={s.step} value={Number(params[s.id])} onChange={(v) => set(s.id, v)} />
               ))}

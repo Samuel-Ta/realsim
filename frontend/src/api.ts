@@ -182,3 +182,29 @@ export interface TobyPlan {
 }
 export const askToby = (question: string, films: { id: string; title: string; lines: string[] }[], signal?: AbortSignal) =>
   request<TobyPlan>('/api/explain', { method: 'POST', body: JSON.stringify({ question, films }), signal })
+
+/** A question no film covers: Dr. Toby's answer in a few plain sentences (no numbers; checked by the backend). */
+export interface WordAnswer {
+  title: string
+  answer: string
+  film: string | null // the closest film, whose lab the student can try
+  on_topic: boolean
+  source: 'ai' | 'none'
+}
+/** A film built for one question by the film builder (template "same experiment, different worlds"). Every number in
+ *  its lines and readouts comes from the worlds engine; the frontend only chooses the camera for each shot. */
+export interface BuiltFilm {
+  template: 'worlds'
+  title: string
+  params: Record<string, number | string>
+  shots: { say: string; kind: 'wide' | 'world' | 'globe' | 'globes' | 'run'; world: number | null; toby: boolean }[]
+  answer: string
+  readouts: { id: string; label: string; value: number | null; unit: string; source: 'input' | 'result' }[]
+  checks_passed: number
+  checks_total: number
+  source: 'keywords' | 'ai'
+  notes: string[]
+}
+export const buildFilm = (question: string, signal?: AbortSignal) => request<BuiltFilm>('/api/build', { method: 'POST', body: JSON.stringify({ question }), signal })
+export const answerInWords = (question: string, films: { id: string; title: string; lines: string[] }[], signal?: AbortSignal) =>
+  request<WordAnswer>('/api/answer', { method: 'POST', body: JSON.stringify({ question, films }), signal })
