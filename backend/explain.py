@@ -92,7 +92,8 @@ SYSTEM = """You are Dr. Toby, the physics tutor of RealSim. A student asked a qu
 explainer films. Each film is a list of shots; each shot's picture is fixed, and its line says what the picture shows.
 
 Choose the ONE film that answers the question. If none of the films really answers it (the question is about
-something the films don't show), reply with film "none" and leave the other fields empty. Otherwise choose the shots whose pictures help answer it (by their
+something the films don't show: a balloon film does not explain a microwave oven, a lens film does not explain a TV),
+reply with film "none" and leave the other fields empty: RealSim will then make a new film for the question. Otherwise choose the shots whose pictures help answer it (by their
 index, in increasing order, between 3 and 8 of them, never index 0 and never the last shot) and rewrite each chosen
 shot's line so the film speaks to the student's question.
 
@@ -198,7 +199,9 @@ def plan(req: ExplainRequest) -> ExplainResponse:
     if ranked[0][0] < MIN_SCORE:
         # nothing in the question really matches a film: decline rather than let the AI force-fit one
         raise NotSure("There’s no film for that one yet.")
-    if not llm.is_configured():
+    import os as _os
+
+    if not llm.is_configured() and not _os.getenv("GEMINI_API_KEY", "").strip():
         return keywords_plan(req)
     # the small local model does best with a short list: the films whose words match the question
     shortlist = [f for s, f in ranked[:SHORTLIST] if s >= MIN_SCORE]
@@ -206,6 +209,22 @@ def plan(req: ExplainRequest) -> ExplainResponse:
     import json
 
     messages = [{"role": "user", "content": json.dumps({"question": _clean(req.question), "films": films}, ensure_ascii=False)}]
+    # Gemini (free tier), when its key is set, chooses faster and better than the small local model
+    import os
+
+    if os.getenv("GEMINI_API_KEY", "").strip():
+        import director
+
+        shape = '\nReply with JSON only, in this shape: {"film": "id or none", "intro": "...", "lines": [{"shot": 1, "say": "..."}], "outro": "..."}'
+        try:
+            draft = ExplainDraft.model_validate(director.gemini_json(SYSTEM + shape, messages[0]["content"]))
+            return check(draft, ExplainRequest(question=req.question, films=shortlist))
+        except NotSure:
+            raise
+        except Exception:  # noqa: BLE001 - Gemini busy or a malformed reply: the local model decides instead
+            pass
+    if not llm.is_configured():
+        return keywords_plan(req)
     try:
         draft = llm._structured(SYSTEM, "", messages, ExplainDraft, "tutor", max_tokens=700, timeout_s=90)
     except llm.LLMError:
@@ -305,7 +324,8 @@ def answer_in_words(req: AnswerRequest) -> WordAnswer:
     if not text:
         return WordAnswer(title=title, answer=NO_ANSWER, film=best, on_topic=draft.on_topic, source="none")
     ids = {f.id for f in req.films}
-    # a closest experiment the AI names is shown even if it thought the question off topic (a small model often
-    # marks everyday technology, such as a TV, as "not physics")
-    film = draft.closest if draft.closest in ids else (best if draft.on_topic else None)
+    # a small model often marks everyday technology (a TV) as "not physics" while still explaining it, so the
+    # closest experiment is hidden only when the answer itself declines the question
+    declined = not draft.on_topic and re.search(r"\banswer (physics|science)\b|\bonly answer\b", text, re.I)
+    film = None if declined else (draft.closest if draft.closest in ids else best)
     return WordAnswer(title=title, answer=text, film=film, on_topic=draft.on_topic, source="ai")

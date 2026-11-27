@@ -18,6 +18,7 @@ import analysis
 import buddy
 import comparison
 import builder
+import director
 import explain
 import llm
 import mystery
@@ -161,6 +162,39 @@ def build_film(req: builder.BuildRequest) -> builder.BuiltFilm:
         return builder.build(req)
     except builder.NoTemplate as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.post("/api/direct")
+def direct_film(req: director.DirectRequest) -> director.DirectedFilm:
+    """Any "why" or "how" question no template fits, made into a 3D film: the topic is looked up on Wikipedia, the AI
+    plans props and shots from RealSim's 3D kit (no code, no numbers), code checks the plan, and free 3D models are
+    fetched for the props when a Poly Pizza key is set."""
+    try:
+        return director.direct(req)
+    except director.CantDirect as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.get("/api/direct/status")
+def direct_status(probe: bool = False, model: str | None = None, wiki: str | None = None) -> dict:
+    """Whether the film director's AI (Gemini, free tier) is set up and answering (probe=true sends a tiny request,
+    to `model` if given); wiki=<question> shows which Wikipedia article the director would use."""
+    if wiki:
+        import time
+
+        t0 = time.monotonic()
+        found = director.wikipedia(wiki)
+        return {"wiki": found[0].model_dump() if found else None, "chars": len(found[1]) if found else 0, "s": round(time.monotonic() - t0, 1), "error": director.WIKI_ERROR[-1:]}
+    return director.gemini_status(probe, model)
+
+
+@app.get("/api/assets/{name}")
+def asset(name: str) -> Response:
+    """A cached 3D model for a directed film's prop."""
+    p = director.asset_path(name)
+    if p is None:
+        raise HTTPException(status_code=404, detail="no such model")
+    return Response(content=p.read_bytes(), media_type="model/gltf-binary", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/api/health")

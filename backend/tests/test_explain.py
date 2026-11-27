@@ -217,3 +217,14 @@ def test_the_ai_may_say_no_film_fits():
 def test_plain_answer_drops_talk_about_films():
     t = explain.plain("A screen is made of tiny lights. I can't find a film in your list for this, but the bulb film helps.")
     assert t == "A screen is made of tiny lights."
+
+
+def test_gemini_can_say_no_film_fits(monkeypatch):
+    import director
+    import pytest
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(director, "gemini_json", lambda system, user: {"film": "none", "intro": "", "lines": [], "outro": ""})
+    films = [Film(id="gas", title="Why does a balloon shrink in the freezer?", lines=["a", "Heat the gas.", "c", "d", "e"])]
+    with pytest.raises(explain.NotSure):
+        explain.plan(ExplainRequest(question="how does a microwave heat food", films=films))

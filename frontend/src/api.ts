@@ -210,5 +210,18 @@ export interface BuiltFilm {
   notes: string[]
 }
 export const buildFilm = (question: string, signal?: AbortSignal) => request<BuiltFilm>('/api/build', { method: 'POST', body: JSON.stringify({ question }), signal })
+/** A film made for any question by the director (backend director.py): props and shots from RealSim's 3D kit, planned by
+ *  the AI from a Wikipedia article and checked by code. Its lines have no numbers. */
+export interface DirectedFilm {
+  title: string
+  props: { id: string; name: string; look: string; color: string; size: 'small' | 'medium' | 'large'; model_url: string | null; credit: string | null }[]
+  shots: { say: string; visual: { kind: 'show' | 'cutaway' | 'flow' | 'wave' | 'beam' | 'zoom' | 'pulse' | 'spin'; target: string; to: string | null; parts: string[]; color: string | null; label: string | null } }[]
+  answer: string
+  lab: string | null
+  source: { title: string; url: string } | null
+  ai: 'gemini' | 'ollama' | 'anthropic'
+  notes: string[]
+}
+export const directFilm = (question: string, signal?: AbortSignal) => request<DirectedFilm>('/api/direct', { method: 'POST', body: JSON.stringify({ question }), signal })
 export const answerInWords = (question: string, films: { id: string; title: string; lines: string[] }[], signal?: AbortSignal) =>
   request<WordAnswer>('/api/answer', { method: 'POST', body: JSON.stringify({ question, films }), signal })

@@ -479,7 +479,7 @@ function label(exp: number, v: number): string {
 }
 
 /** A rounded card with text, painted into a texture: lines of [text, size px, weight, colour]. */
-function card(lines: [string, number, number, string][], w: number, h: number, bg: string) {
+export function card(lines: [string, number, number, string][], w: number, h: number, bg: string) {
   const k = 2
   const c = document.createElement('canvas')
   c.width = w * k

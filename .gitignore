@@ -44,3 +44,6 @@ frontend/_dr_toby/*.glb
 # Claude skills bundle (installer input; some skills come from an AGPL repo)
 claude-skills.zip
 install-claude-skills.bat
+
+# Cached 3D models for directed films
+backend/cache/

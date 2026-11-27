@@ -525,3 +525,16 @@
     display: none;
   }
 }
+
+/* a directed film's sources: the Wikipedia article and any 3D model's author */
+.short-credits {
+  max-width: 46ch;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.6);
+  text-align: center;
+}
+.short-credits a {
+  color: inherit;
+  text-decoration: underline;
+}

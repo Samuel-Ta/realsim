@@ -8,7 +8,8 @@ import type { DepthOfFieldEffect } from 'postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { answerInWords, ApiError, askToby, buildFilm, type BuiltFilm, type TobyPlan, type WordAnswer } from '../api'
+import { answerInWords, ApiError, askToby, buildFilm, directFilm, type BuiltFilm, type DirectedFilm, type TobyPlan, type WordAnswer } from '../api'
+import { makeDirectedFilm } from './directed'
 import { makeWhatIfFilm } from './whatIf'
 import { makeWorldsFilm } from './worldsShort'
 import { Toby2D } from '../toby/Toby2D'
@@ -230,12 +231,14 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   const [index, setIndex] = useState(() => Math.max(0, SHORTS.findIndex((s) => s.id === startId)))
   // a student's own "why" question: the backend picks the film and words it for them (checked there)
   // first the film builder tries to make a new film for it; if no template fits, the closest ready-made film is cut for it
-  const [asked, setAsked] = useState<{ q: string; plan: TobyPlan | null; error: string | null; built?: BuiltFilm; tried?: boolean } | null>(() => (question ? { q: question, plan: null, error: null } : null))
-  const thinking = !!asked && !asked.plan && !asked.error && !asked.built
+  // and when no ready-made film fits either, the director makes a new one from Wikipedia and the 3D kit
+  const [asked, setAsked] = useState<{ q: string; plan: TobyPlan | null; error: string | null; built?: BuiltFilm; tried?: boolean; directing?: boolean; directed?: DirectedFilm } | null>(() => (question ? { q: question, plan: null, error: null } : null))
+  const thinking = !!asked && !asked.plan && !asked.error && !asked.built && !asked.directed
   // no film fits the question: Dr. Toby answers in a few plain words instead (checked by the backend)
   const [words, setWords] = useState<{ q: string; loading: boolean; a: WordAnswer | null } | null>(null)
   const base = SHORTS[index]
   const def = useMemo(() => {
+    if (asked?.directed) return makeDirectedFilm(asked.directed)
     const b = asked?.built
     if (b) return (b.template === 'whatif' ? makeWhatIfFilm(b) : makeWorldsFilm(b)) ?? base
     return asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base
@@ -315,7 +318,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     return () => ctrl.abort()
   }, [asked])
   useEffect(() => {
-    if (!asked || !asked.tried || asked.plan || asked.error) return
+    if (!asked || !asked.tried || asked.plan || asked.error || asked.directing || asked.directed) return
     const ctrl = new AbortController()
     const q = asked.q
     askToby(q, films(), ctrl.signal)
@@ -329,9 +332,27 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
       })
       .catch((e: Error) => {
         if (e.name === 'AbortError') return
+        // "no film for that": the director makes one (any other failure is shown as it is)
+        if (e instanceof ApiError && e.status === 422) setAsked({ q, plan: null, error: null, tried: true, directing: true })
+        else setAsked({ q, plan: null, error: e.message, tried: true })
+      })
+    return () => ctrl.abort()
+  }, [asked])
+  useEffect(() => {
+    if (!asked?.directing || asked.directed) return
+    const ctrl = new AbortController()
+    const q = asked.q
+    directFilm(q, ctrl.signal)
+      .then((directed) => {
+        first.current = 0
+        setShot(0)
+        setAsked({ q, plan: null, error: null, tried: true, directed })
+      })
+      .catch((e: Error) => {
+        if (e.name === 'AbortError') return
+        // the director couldn't make one: Dr. Toby answers in a few plain words instead
         setAsked({ q, plan: null, error: e.message, tried: true })
-        // "no film for that": answer in words (any other failure is shown as it is)
-        if (e instanceof ApiError && e.status === 422) setWords({ q, loading: true, a: null })
+        setWords({ q, loading: true, a: null })
       })
     return () => ctrl.abort()
   }, [asked])
@@ -450,8 +471,8 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   const caption = done || thinking || asked?.error ? null : chunks[ci]
   // every film is titled by the question it answers; the end card gives the answer in brief
   const info = shortById(def.id)
-  const shown = asked?.plan || asked?.built ? def.title : (info?.question ?? def.title)
-  const brief = asked?.built ? asked.built.answer : asked?.plan ? asked.plan.outro : info?.answer
+  const shown = asked?.plan || asked?.built || asked?.directed ? def.title : (info?.question ?? def.title)
+  const brief = asked?.directed ? asked.directed.answer : asked?.built ? asked.built.answer : asked?.plan ? asked.plan.outro : info?.answer
   const tags = playing ? (shots[shot]?.tags ?? []) : []
 
   return (
@@ -577,7 +598,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
             {thinking ? (
               <>
                 <span className="short-dots" aria-hidden />
-                <span>{TUTOR.name} is picking an experiment for</span>
+                <span>{asked?.directing ? `${TUTOR.name} is looking it up and making a film for` : `${TUTOR.name} is picking an experiment for`}</span>
               </>
             ) : (
               <span>{asked!.error}</span>
@@ -595,6 +616,11 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
             </span>
           )}
           <b>{shown}</b>
+          {asked?.directed && (
+            <small className="short-made">
+              Made for your question{asked.directed.source ? `, from Wikipedia: ${asked.directed.source.title}` : ''}
+            </small>
+          )}
           {asked?.built && <small className="short-made">{asked.built.template === 'worlds' ? 'Made for your question, with NASA’s data for each world' : 'Made for your question. Every number comes from the physics engine'}</small>}
           {asked?.plan && (
             <small className="short-made">
@@ -617,9 +643,28 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
                 {brief}
               </p>
             )}
-            <button type="button" className="short-try" onClick={() => (inline ? onClose() : onTry(def.lab))}>
-              {inline ? 'Back to the live lab' : 'Open the lab'}
-            </button>
+            {(inline || def.lab) && (
+              <button type="button" className="short-try" onClick={() => (inline ? onClose() : onTry(def.lab))}>
+                {inline ? 'Back to the live lab' : asked?.directed ? 'Open the closest lab' : 'Open the lab'}
+              </button>
+            )}
+            {asked?.directed && (asked.directed.source || asked.directed.props.some((p) => p.credit)) && (
+              <small className="short-credits">
+                {asked.directed.source && (
+                  <>
+                    Facts:{' '}
+                    <a href={asked.directed.source.url} target="_blank" rel="noreferrer">
+                      Wikipedia, {asked.directed.source.title}
+                    </a>{' '}
+                    (CC BY-SA).{' '}
+                  </>
+                )}
+                {asked.directed.props
+                  .map((p) => p.credit)
+                  .filter(Boolean)
+                  .join('. ')}
+              </small>
+            )}
             <button type="button" className="short-again" onClick={() => play(0)}>
               Watch again
             </button>
@@ -649,7 +694,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </svg>
           <small>Replay</small>
         </button>
-        <button type="button" className="short-act" aria-label="Open the lab" onClick={() => onTry(def.lab)}>
+        <button type="button" className="short-act" aria-label="Open the lab" disabled={!def.lab} onClick={() => def.lab && onTry(def.lab)}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" />
           </svg>
