@@ -9,6 +9,7 @@ import { ToneMappingMode } from 'postprocessing'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { answerInWords, ApiError, askToby, buildFilm, type BuiltFilm, type TobyPlan, type WordAnswer } from '../api'
+import { makeWhatIfFilm } from './whatIf'
 import { makeWorldsFilm } from './worldsShort'
 import { Toby2D } from '../toby/Toby2D'
 import { hush, prefetchSpeech, readingMs, speak } from '../teaching/speech'
@@ -234,7 +235,11 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   // no film fits the question: Dr. Toby answers in a few plain words instead (checked by the backend)
   const [words, setWords] = useState<{ q: string; loading: boolean; a: WordAnswer | null } | null>(null)
   const base = SHORTS[index]
-  const def = useMemo(() => (asked?.built ? makeWorldsFilm(asked.built) : asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base), [asked, base])
+  const def = useMemo(() => {
+    const b = asked?.built
+    if (b) return (b.template === 'whatif' ? makeWhatIfFilm(b) : makeWorldsFilm(b)) ?? base
+    return asked?.plan && asked.plan.film === base.id ? personalise(base, asked.plan) : base
+  }, [asked, base])
   // the student's numbers belong to the Short they came with, not to the others in the feed
   const own = def.id === startId ? numbers : undefined
   const story = useMemo(() => withNumbers(def, own), [def, own])
@@ -264,6 +269,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         if (my !== token.current) return
         const s = shots[i]
         Object.assign(head.target, s.set ?? {})
+        if (s.snap) Object.assign(head.live, s.set ?? {})
         head.shot = s
         head.dur = readingMs(s.say) * 1.15 + 500
         head.t0 = performance.now()
@@ -589,7 +595,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
             </span>
           )}
           <b>{shown}</b>
-          {asked?.built && <small className="short-made">Made for your question, with NASA’s data for each world</small>}
+          {asked?.built && <small className="short-made">{asked.built.template === 'worlds' ? 'Made for your question, with NASA’s data for each world' : 'Made for your question. Every number comes from the physics engine'}</small>}
           {asked?.plan && (
             <small className="short-made">
               {asked.plan.source === 'ai' ? 'Made for your question' : `The closest film: ${base.title}`}

@@ -21,6 +21,11 @@ change. Every number in a film or a lab comes from RealSim's physics engine, nev
     swing a pendulum, or jump). Code reads the question, the worlds engine computes every number from NASA's data, and the
     lines are fixed templates filled with those numbers; the AI writes none of them (`backend/builder.py`,
     `backend/engines/worlds.py`, `frontend/src/shorts/worldsShort.tsx`).
+  - **A "what if" film.** Questions about changing one thing in a lab ("What happens to a pendulum if the string is
+    longer?", "What if you heat the gas?", "What if the bullet is faster?") get a film in that lab's own 3D scene, showing
+    three setups one after another. The engine runs each setup and checks itself; the lines are templates filled with its
+    numbers (`backend/builder.py`, `frontend/src/shorts/whatIf.ts`). Seven labs: pendulum, pulley, gas, orbits, lens,
+    ballistic pendulum, string.
   - **A plain answer.** When nothing fits, Dr. Toby answers in a few plain sentences (any sentence with a number or a unit is
     removed) and points to the closest lab.
 - **Ask it like you'd ask a teacher.** Type a problem in plain English ("A 2 kg block sits on a 30° ramp…"). A two-stage reader
@@ -55,8 +60,9 @@ results; code checks everything it produces. The 3D scenes and explainers only d
 - **"Why" questions answered with a film** (`backend/explain.py`): the AI chooses the explainer and scenes and words Dr. Toby's
   lines for the student's question; code enforces the rules and reports every change. When no film fits, it answers in plain
   words, and code removes any sentence with a number or a unit.
-- **Built films** (`backend/builder.py`): the AI only chooses which of four experiments to run when the question doesn't say;
-  code reads everything else, the engine computes, and the lines are templates. With the AI off, the film weighs a block.
+- **Built films** (`backend/builder.py`): the AI only chooses what the film shows when the question doesn't say (which of four
+  experiments on other worlds, or which thing to change in a lab); code reads everything else, the engine computes, and the
+  lines are templates. With the AI off, the builder uses a default.
 - **Problem reader and tutor** (`backend/llm.py`, one module behind a provider switch): a free local model through
   [Ollama](https://ollama.com) (qwen2.5:3b) by default, or Claude through the Anthropic API, or AI off. It reads problems into
   structured values (each checked against the text by code), writes the tutor's explanations, and ranks candidate causes in the

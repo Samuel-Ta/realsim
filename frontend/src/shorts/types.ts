@@ -19,6 +19,8 @@ export interface Shot {
   tags?: string[]
   /** frame Dr. Toby, who says this line to camera (the camera move is worked out from where he stands) */
   toby?: boolean
+  /** apply `set` at once instead of easing towards it (a new setup in a built film) */
+  snap?: boolean
 }
 
 export interface ShortDef {

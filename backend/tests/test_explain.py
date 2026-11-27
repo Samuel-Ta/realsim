@@ -159,3 +159,39 @@ def test_builder_declines_other_questions():
 
     with pytest.raises(builder.NoTemplate):
         builder.build(builder.BuildRequest(question="Why does a lens flip the picture?"))
+
+
+# ---------- the film builder: change one thing in a lab ----------
+
+
+def test_whatif_reads_which_lab_and_what_changes():
+    lab, knob = builder.read_whatif("What happens to a pendulum if the string is longer?")
+    assert lab == "pendulum" and knob.id == "length"
+    lab, knob = builder.read_whatif("What happens to a gas when you heat it?")
+    assert lab == "gas" and knob.id == "temperature"
+    assert builder.read_whatif("What if the bullet is faster?")[0] == "ballistic"
+    # questions a ready-made film answers as they are, with nothing changed
+    assert builder.read_whatif("Why does a balloon shrink in the freezer?") is None
+    assert builder.read_whatif("Why don't satellites fall down?") is None
+    assert builder.read_whatif("How does a guitar string make a note?") is None
+
+
+def test_every_whatif_film_runs_and_its_numbers_are_the_engines(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: False)
+    for lab, knobs in builder.KNOBS.items():
+        for knob in knobs:
+            film = builder.build_whatif(builder.BuildRequest(question=f"what if the {lab} changes?"), lab, knob)
+            assert film.template == "whatif" and film.engine == lab and len(film.variants) == 3
+            assert film.checks_passed == film.checks_total > 0
+            assert [s.kind for s in film.shots] == ["wide", "variant", "variant", "variant", "wide", "close", "wide"]
+            for v, val in zip(film.variants, knob.values):
+                assert v.params[knob.param] == val
+
+
+def test_whatif_pendulum_lines_quote_the_engine(monkeypatch):
+    monkeypatch.setattr(llm, "is_configured", lambda: False)
+    film = builder.build(builder.BuildRequest(question="Why does a longer pendulum swing slower?"))
+    periods = [next(r["value"] for r in v.readouts if r["id"] == "period_exact") for v in film.variants]
+    said = " ".join(s.say for s in film.shots)
+    for t in periods:
+        assert builder.secs(t) in said

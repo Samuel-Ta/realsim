@@ -194,12 +194,16 @@ export interface WordAnswer {
 /** A film built for one question by the film builder (template "same experiment, different worlds"). Every number in
  *  its lines and readouts comes from the worlds engine; the frontend only chooses the camera for each shot. */
 export interface BuiltFilm {
-  template: 'worlds'
+  template: 'worlds' | 'whatif'
+  /** the engine whose lab the film shows ('worlds' for the worlds template) */
+  engine: string
   title: string
   params: Record<string, number | string>
-  shots: { say: string; kind: 'wide' | 'world' | 'globe' | 'globes' | 'run'; world: number | null; toby: boolean }[]
+  shots: { say: string; kind: 'wide' | 'world' | 'globe' | 'globes' | 'run' | 'variant' | 'close'; world: number | null; variant: number | null; toby: boolean }[]
   answer: string
   readouts: { id: string; label: string; value: number | null; unit: string; source: 'input' | 'result' }[]
+  /** "whatif": each setup the film shows, with the engine's numbers */
+  variants: { params: Record<string, number | string>; readouts: { id: string; label: string; value: number | null; unit: string; source: 'input' | 'result' }[] }[]
   checks_passed: number
   checks_total: number
   source: 'keywords' | 'ai'

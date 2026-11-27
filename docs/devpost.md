@@ -24,6 +24,9 @@ needing a lab, and without an AI making up the physics.
   of its world, running the same experiment side by side (weigh a block, drop a ball, swing a pendulum, or jump) on any of ten
   worlds. The physics engine computes every number from NASA's data for each world, and checks itself against NASA's measured
   gravity, before a single line is written.
+- **"What if" films.** Ask "What happens to a pendulum if the string is longer?" or "What if you heat the gas?" and RealSim
+  runs that lab three times, changing just that one thing, and films the three setups one after another in the lab's own
+  3D scene, with Dr. Toby reading out the engine's numbers and explaining why they changed. Seven labs work this way.
 - **Plain answers for everything else.** When no film fits, Dr. Toby answers in a few plain sentences and points to the closest
   lab.
 - **Try it yourself.** Every film turns into a live 3D lab with the same scene. Change the length, the angle, the gas or the
@@ -49,8 +52,8 @@ needing a lab, and without an AI making up the physics.
 
 ## How we used AI
 
-- **In the app:** the AI picks the ready-made film for a question and rewrites its lines, chooses which experiment a built film
-  runs when the question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
+- **In the app:** the AI picks the ready-made film for a question and rewrites its lines, chooses what a built film shows when the
+  question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
   never computes physics, and code checks everything it returns: a line with a number in it is replaced, a value that isn't in
   the problem is dropped, and a plain answer loses any sentence with a digit or a unit.
 - **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and
@@ -87,7 +90,7 @@ needing a lab, and without an AI making up the physics.
 ## What's next
 
 - More film templates: collisions, springs, circuits with different parts.
-- Built films for questions that compare two setups, not only worlds.
+- "What if" films that change two things at once, or that use the student's own numbers.
 - A teacher view that collects a class's questions and experiments.
 
 ## Built with
