@@ -195,3 +195,25 @@ def test_whatif_pendulum_lines_quote_the_engine(monkeypatch):
     said = " ".join(s.say for s in film.shots)
     for t in periods:
         assert builder.secs(t) in said
+
+
+def test_generic_words_alone_do_not_pick_a_film():
+    films = [Film(id="ballistic", title="How can a block of wood measure a ball's speed?", lines=["Then we can work out how fast it was going."])]
+    # "work" is in the film, but it says nothing about TVs: no film, so Dr. Toby answers in words
+    import pytest
+
+    with pytest.raises(explain.NotSure):
+        explain.plan(ExplainRequest(question="how does tv work", films=films))
+
+
+def test_the_ai_may_say_no_film_fits():
+    import pytest
+
+    req = ExplainRequest(question="why does a pendulum swing", films=[Film(id="pendulum", title="Why does a pendulum keep time?", lines=["a", "b", "c", "d", "e"])])
+    with pytest.raises(explain.NotSure):
+        explain.check(ExplainDraft(film="none", intro="", lines=[], outro=""), req)
+
+
+def test_plain_answer_drops_talk_about_films():
+    t = explain.plain("A screen is made of tiny lights. I can't find a film in your list for this, but the bulb film helps.")
+    assert t == "A screen is made of tiny lights."

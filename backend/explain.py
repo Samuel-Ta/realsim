@@ -39,6 +39,14 @@ KEYWORDS: dict[str, list[str]] = {
     "ramp": ["ramp", "slope", "incline", "friction", "slide", "slides", "sliding", "block", "tilt", "angle", "grip", "rough"],
 }
 STOP = set("a an the is are was were do does did why how what when which who it its it's of to in on at for and or but if so as be by with from that this these those i you we they he she my your our their me can could would should will about into than then there here not no yes".split())
+# words in almost any question: on their own they say nothing about which experiment answers it
+GENERIC = set(
+    "work works working worked happen happens happened make makes made thing things get gets got use used uses way ways "
+    "really actually explain tell show know mean means call called keep keeps stay stays go goes going come comes look looks "
+    "see seen something anything everything people time times kind sort lot".split()
+)
+# a match must be at least this strong (one of a film's own keywords counts 2) before a film is cut for the question
+MIN_SCORE = 2.0
 
 
 class Film(BaseModel):
@@ -83,7 +91,8 @@ class NotSure(Exception):
 SYSTEM = """You are Dr. Toby, the physics tutor of RealSim. A student asked a question. You have a few short narrated
 explainer films. Each film is a list of shots; each shot's picture is fixed, and its line says what the picture shows.
 
-Choose the ONE film that best answers the question. Then choose the shots whose pictures help answer it (by their
+Choose the ONE film that answers the question. If none of the films really answers it (the question is about
+something the films don't show), reply with film "none" and leave the other fields empty. Otherwise choose the shots whose pictures help answer it (by their
 index, in increasing order, between 3 and 8 of them, never index 0 and never the last shot) and rewrite each chosen
 shot's line so the film speaks to the student's question.
 
@@ -99,7 +108,7 @@ Reply with JSON only."""
 
 
 def _words(text: str) -> list[str]:
-    return [w for w in re.findall(r"[a-z']+", text.lower()) if w not in STOP and len(w) > 2]
+    return [w for w in re.findall(r"[a-z']+", text.lower()) if w not in STOP and w not in GENERIC and len(w) > 2]
 
 
 def rank(question: str, films: list[Film]) -> list[tuple[float, Film]]:
@@ -135,7 +144,7 @@ def _title(question: str) -> str:
 
 def keywords_plan(req: ExplainRequest, note: str | None = None) -> ExplainResponse:
     score, film = rank(req.question, req.films)[0]
-    if score <= 0:
+    if score < MIN_SCORE:
         raise NotSure("There’s no film for that one yet.")
     n = len(film.lines)
     return ExplainResponse(
@@ -152,6 +161,8 @@ def keywords_plan(req: ExplainRequest, note: str | None = None) -> ExplainRespon
 def check(draft: ExplainDraft, req: ExplainRequest) -> ExplainResponse:
     """Apply the rules to what the AI wrote; every change is reported."""
     films = {f.id: f for f in req.films}
+    if draft.film.strip().lower() == "none":
+        raise NotSure("There’s no film for that one yet.")
     if draft.film not in films:
         return keywords_plan(req, "The AI picked a film RealSim doesn't have, so the film was chosen by its keywords.")
     film = films[draft.film]
@@ -184,13 +195,13 @@ def check(draft: ExplainDraft, req: ExplainRequest) -> ExplainResponse:
 def plan(req: ExplainRequest) -> ExplainResponse:
     """The explainer for this question: written by the AI and checked, or chosen by keywords."""
     ranked = rank(req.question, req.films)
-    if ranked[0][0] <= 0:
-        # nothing in the question matches any film: decline rather than let the AI force-fit one
+    if ranked[0][0] < MIN_SCORE:
+        # nothing in the question really matches a film: decline rather than let the AI force-fit one
         raise NotSure("There’s no film for that one yet.")
     if not llm.is_configured():
         return keywords_plan(req)
     # the small local model does best with a short list: the films whose words match the question
-    shortlist = [f for s, f in ranked[:SHORTLIST] if s > 0]
+    shortlist = [f for s, f in ranked[:SHORTLIST] if s >= MIN_SCORE]
     films = [{"id": f.id, "title": f.title, "shots": [{"index": i, "line": t} for i, t in enumerate(f.lines)]} for f in shortlist]
     import json
 
@@ -240,9 +251,14 @@ sentences, under 70 words, explaining why or how, with an everyday picture if it
 Rules:
 - no numbers, no digits, no formulas, no units, no measurements of any kind;
 - say only what is well established; if it is not settled, say so simply;
-- if the question is not about physics or science, say kindly that you answer physics questions, and set on_topic to false.
+- never mention films, videos, lists or what you can or can't find: just answer the question (the app shows the closest
+  experiment itself);
+- questions about how anything in the physical world works (technology, nature, everyday objects such as TVs, phones or
+  rainbows) are on topic. Only if the question is not about science at all, say kindly that you answer science questions,
+  and set on_topic to false.
 
-closest: the id of the film in the list whose experiment is most related to the question, or "none".
+closest: the id of the film in the list whose experiment is most related to the question (for a TV: the bulb, which shows
+electricity making light), or "none".
 Reply with JSON only."""
 
 NO_AI = (
@@ -258,6 +274,9 @@ def plain(text: str) -> str:
     kept, words = [], 0
     for s in sentences:
         if not s or re.search(r"\d|=|%|https?://|[{}<>^]", s) or UNITS.search(s):
+            continue
+        # talk about the app rather than the question ("I can't find a film in your list…")
+        if re.search(r"\b(films?|videos?|your list|the list|i can't find|i cannot find|i couldn't find)\b", s, re.I):
             continue
         n = len(s.split())
         if words + n > MAX_ANSWER_WORDS:
@@ -286,5 +305,7 @@ def answer_in_words(req: AnswerRequest) -> WordAnswer:
     if not text:
         return WordAnswer(title=title, answer=NO_ANSWER, film=best, on_topic=draft.on_topic, source="none")
     ids = {f.id for f in req.films}
-    film = draft.closest if draft.closest in ids else best
-    return WordAnswer(title=title, answer=text, film=film if draft.on_topic else None, on_topic=draft.on_topic, source="ai")
+    # a closest experiment the AI names is shown even if it thought the question off topic (a small model often
+    # marks everyday technology, such as a TV, as "not physics")
+    film = draft.closest if draft.closest in ids else (best if draft.on_topic else None)
+    return WordAnswer(title=title, answer=text, film=film, on_topic=draft.on_topic, source="ai")
