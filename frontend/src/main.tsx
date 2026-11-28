@@ -14,3 +14,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// ?demo plays the demo video's script in the real app; ?demo=record also records it (see src/demo/autopilot.ts)
+const demo = new URLSearchParams(location.search).get('demo')
+if (demo !== null) void import('./demo/autopilot').then((m) => m.runDemo(demo === 'record'))

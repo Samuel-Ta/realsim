@@ -262,9 +262,10 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
     const a = new Audio(url)
     playing = a
     let analyser: AnalyserNode | null = null
+    let src: MediaElementAudioSourceNode | null = null
     try {
       audioCtx ??= new AudioContext()
-      const src = audioCtx.createMediaElementSource(a)
+      src = audioCtx.createMediaElementSource(a)
       analyser = audioCtx.createAnalyser()
       analyser.fftSize = 512
       src.connect(analyser)
@@ -304,6 +305,16 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
     }
     const done = (ok: boolean) => {
       cancelAnimationFrame(raf)
+      // let the browser free this clip's player: a page may only keep so many alive, and a long session plays hundreds
+      try {
+        src?.disconnect()
+        analyser?.disconnect()
+      } catch {
+        /* already disconnected */
+      }
+      a.onended = a.onerror = a.onpause = null
+      a.removeAttribute('src')
+      a.load()
       URL.revokeObjectURL(url)
       if (playing === a) playing = null
       mouth.active = false
@@ -311,7 +322,10 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
       resolve(ok)
     }
     a.onended = () => done(true)
-    a.onerror = () => done(false)
+    a.onerror = () => {
+      console.warn(`A voice clip couldn't play: ${a.error?.message || a.error?.code || 'unknown error'}`)
+      done(false)
+    }
     a.onpause = () => {
       if (!a.ended) done(true)
     }

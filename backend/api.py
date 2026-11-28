@@ -744,7 +744,19 @@ def solve_family(req: SolveRequest) -> dict:
 
 @app.post("/api/problem")
 def read_and_solve(req: ProblemRequest) -> dict:
-    """The problem reader picks a family and reads its values (checked against the text); the engine solves it."""
+    """The problem reader picks a family and reads its values (checked against the text); the engine solves it. A problem
+    read before is answered from what was saved (the reader is a small local model and takes a while)."""
+    if (kept := remember.get("problem", req.text)) is not None:
+        return kept
+    out = _read_and_solve(req)
+    if out.get("supported"):
+        from fastapi.encoders import jsonable_encoder
+
+        remember.put("problem", req.text, jsonable_encoder(out))
+    return out
+
+
+def _read_and_solve(req: ProblemRequest) -> dict:
     from formulas.reader import read_and_solve as read_numerical
     from teaching.plan import learning_plan
 
