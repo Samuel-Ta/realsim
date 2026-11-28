@@ -72,3 +72,37 @@ def test_gemini_limit_falls_back_to_the_local_model(monkeypatch):
     monkeypatch.setattr(llm, "_structured", lambda *a, **k: director.Storyboard.model_validate(PLAN))
     film = director.direct(director.DirectRequest(question="how does tv work"))
     assert film.ai == "ollama" and len(film.shots) == 5
+
+
+def test_wikipedia_uses_the_article_gemini_names(monkeypatch):
+    calls = []
+
+    class Resp:
+        status_code = 200
+        headers = {"content-type": "application/json"}
+
+        def __init__(self, data):
+            self._d = data
+
+        def json(self):
+            return self._d
+
+    class Client:
+        def __init__(self, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, params=None):
+            calls.append(params)
+            return Resp({"query": {"pages": {"1": {"title": "Refrigerator", "extract": "A refrigerator is a cooling appliance."}}}})
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(director, "gemini_json", lambda system, user, timeout=15: {"title": "Refrigerator"})
+    monkeypatch.setattr(director.httpx, "Client", Client)
+    src, text = director.wikipedia("how does a fridge keep food cold")
+    assert src.title == "Refrigerator" and "cooling" in text and calls[0]["titles"] == "Refrigerator"

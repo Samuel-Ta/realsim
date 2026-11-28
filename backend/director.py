@@ -119,11 +119,34 @@ def topic_query(question: str) -> str:
     return " ".join(words) or question
 
 
+def article_title(question: str) -> str | None:
+    """The English Wikipedia article that best explains the question, named by Gemini (a quick guess; None without it)."""
+    if not os.getenv("GEMINI_API_KEY", "").strip():
+        return None
+    try:
+        got = gemini_json('Name the ONE English Wikipedia article that best explains the physics or science behind the question. Reply with JSON only: {"title": "Exact article title"}', question.strip(), timeout=15)
+        t = str(got.get("title", "")).strip()
+        return t[:120] or None
+    except (CantDirect, httpx.HTTPError, ValueError, KeyError, AttributeError):
+        return None
+
+
 def wikipedia(question: str, timeout: float = 12.0) -> tuple[Source, str] | None:
-    """The best-matching English Wikipedia article for the question, and its introduction as plain text."""
+    """The best English Wikipedia article for the question, and its introduction as plain text."""
     q = topic_query(question)
+    named = article_title(question)
     try:
         with httpx.Client(headers=UA, timeout=timeout, follow_redirects=True) as c:
+            if named:
+                e = c.get(
+                    "https://en.wikipedia.org/w/api.php",
+                    params={"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1, "redirects": 1, "titles": named, "format": "json"},
+                )
+                if e.status_code == 200 and "json" in e.headers.get("content-type", ""):
+                    pages = [p for p in e.json().get("query", {}).get("pages", {}).values() if "missing" not in p]
+                    if pages and (pages[0].get("extract") or "").strip():
+                        title = pages[0].get("title", named)
+                        return Source(title=title, url=f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}"), pages[0]["extract"].strip()[:3000]
             r = c.get("https://en.wikipedia.org/w/api.php", params={"action": "query", "list": "search", "srsearch": q, "srlimit": 3, "format": "json"})
             if r.status_code != 200 or "json" not in r.headers.get("content-type", ""):
                 WIKI_ERROR.append(f"Wikipedia answered {r.status_code}: {r.text[:200]}")

@@ -1,7 +1,7 @@
 # RealSim: Devpost submission text
 
 **Project name:** RealSim
-**Tagline:** Ask why. Dr. Toby answers with a short 3D film, and every number in it comes from real physics code.
+**Tagline:** Ask why or how, about anything. Dr. Toby answers with a short 3D film, and every number in it comes from real physics code.
 **Track:** Education
 
 ## Inspiration
@@ -27,8 +27,11 @@ needing a lab, and without an AI making up the physics.
 - **"What if" films.** Ask "What happens to a pendulum if the string is longer?" or "What if you heat the gas?" and RealSim
   runs that lab three times, changing just that one thing, and films the three setups one after another in the lab's own
   3D scene, with Dr. Toby reading out the engine's numbers and explaining why they changed. Seven labs work this way.
-- **Plain answers for everything else.** When no film fits, Dr. Toby answers in a few plain sentences and points to the closest
-  lab.
+- **A film for any other question.** Ask "How does a TV work?" or "How does a microwave heat food?" and RealSim's film
+  director looks the topic up on Wikipedia, then the AI plans a short film from our 3D kit: the object on the desk, cut open
+  into labelled parts, invisible waves or particles flowing between things, a dive into its tiny parts. The AI writes a
+  plan, never code and never a number; code checks it and builds the 3D scene. About ten to thirty seconds from question
+  to film.
 - **Try it yourself.** Every film turns into a live 3D lab with the same scene. Change the length, the angle, the gas or the
   world, and every timing and distance comes from the engine.
 - **More ways to learn.** Solve a homework problem (an AI reads the values, code checks each one against the text, the engine
@@ -47,13 +50,15 @@ needing a lab, and without an AI making up the physics.
   are filled with the engine's numbers; the frontend picks a camera for each shot. The AI writes no line of a built film.
 - **Dr. Toby:** a 2D vector drawing (SVG rig) with six mouth shapes. He lip-syncs to his voice and listens while you type.
 - **Voice:** Piper, a free neural text-to-speech model running locally.
-- **AI:** one module behind a switch: a free local model (Ollama, qwen2.5:3b), Claude, or off. Everything still works with
-  the AI off, chosen by keywords instead.
+- **The film director:** Wikipedia's free API for the facts; Google's Gemini (free tier, Flash-Lite first for speed) to name
+  the right article and plan the storyboard; Poly Pizza's free low-poly models for real objects; three.js to build it.
+- **AI:** Gemini's free tier for the director, and a free local model (Ollama, qwen2.5:3b) for everything else and as the
+  backup. Everything still works with the AI off, chosen by keywords instead.
 
 ## How we used AI
 
-- **In the app:** the AI picks the ready-made film for a question and rewrites its lines, chooses what a built film shows when the
-  question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
+- **In the app:** the AI plans a new 3D film from a Wikipedia article for any question no film covers, picks the ready-made
+  film for a question and rewrites its lines (or says none fits), chooses what a built film shows when the question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
   never computes physics, and code checks everything it returns: a line with a number in it is replaced, a value that isn't in
   the problem is dropped, and a plain answer loses any sentence with a digit or a unit.
 - **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and
@@ -72,11 +77,15 @@ needing a lab, and without an AI making up the physics.
 - **Making Dr. Toby talk.** He started as a 3D sculpt with no mouth to move, so we redrew him in 2D, where talking is swapping
   six drawn mouth shapes in time with the voice, as cartoons do.
 - **A small local model reasons poorly.** Rather than trust it, we moved the decisions into code and let the model explain.
+- **Films for any question, without AI-written code.** Video generators get physics wrong and need huge GPUs, and AI-written
+  3D code breaks. So the AI writes a storyboard in a small vocabulary (show, cut open, flow, wave, beam, zoom, glow, spin),
+  code repairs it, and our own 3D kit builds it. On the free tier the big models were often busy, so the director starts
+  with the fast Flash-Lite model and steps through others.
 
 ## Accomplishments that we're proud of
 
-- Any why or how question gets an answer: a ready-made film cut for it, a new film built for it, or a plain answer with the
-  closest lab.
+- Any why or how question gets a 3D film: a ready-made one cut for it, one built from a physics template, or one directed
+  from scratch from a Wikipedia article.
 - Thirteen live labs, each driven by the engine's numbers, and twelve narrated films.
 - A worlds engine that matches NASA's measured gravity for all ten worlds, spin included.
 - A video lab whose error bars are tested, not assumed, and agree with an independent analysis of real footage.

@@ -26,8 +26,14 @@ change. Every number in a film or a lab comes from RealSim's physics engine, nev
     three setups one after another. The engine runs each setup and checks itself; the lines are templates filled with its
     numbers (`backend/builder.py`, `frontend/src/shorts/whatIf.ts`). Seven labs: pendulum, pulley, gas, orbits, lens,
     ballistic pendulum, string.
-  - **A plain answer.** When nothing fits, Dr. Toby answers in a few plain sentences (any sentence with a number or a unit is
-    removed) and points to the closest lab.
+  - **A film made from scratch, for any other question** ("How does a TV work?", "How does a microwave heat food?"). The
+    film director (`backend/director.py`, `frontend/src/shorts/directed.tsx`) looks the topic up on Wikipedia, and the AI
+    plans 4 to 7 shots from RealSim's 3D kit: show an object, cut it open into labelled parts, particles flowing, a wave
+    travelling, a beam of light, a dive into its tiny parts, a glow, a spin. The AI writes a plan, never code or numbers;
+    code checks and repairs it, and the 3D scene is built from it, with free low-poly models from Poly Pizza when a key
+    is set. The film credits Wikipedia and links the closest lab.
+  - **A plain answer.** If no film can be made (no AI available), Dr. Toby answers in a few plain sentences (any sentence
+    with a number or a unit is removed) and points to the closest lab.
 - **Ask it like you'd ask a teacher.** Type a problem in plain English ("A 2 kg block sits on a 30° ramp…"). A two-stage reader
   picks the kind of problem and reads its values, checked against the text; the physics engine solves it; a 3D lab shows it,
   with the forces drawn to scale, and a step-by-step lesson walks through the solution.
@@ -192,6 +198,7 @@ backend/    Python 3.11+, FastAPI
   comparison.py   prediction vs measurement, checks, candidate causes
   explain.py      "why" questions: a ready-made film cut for the question, or a plain answer
   builder.py      the film builder: new films for questions about other worlds
+  director.py     the film director: any question, from Wikipedia to a 3D storyboard
   engines/        the specialised engines (optics, circuits, fields, pendulum, waves, orbits, gas, worlds …)
   buddy.py        spoken and drawn scripts: the walk-through, and the rules for AI-written ones
   llm.py          the only module that talks to an LLM: problem reader, investigator, Buddy
@@ -203,6 +210,12 @@ frontend/   Vite + React + TypeScript; the trajectory is drawn as SVG from the b
 ```
 
 ## Setup details (AI providers)
+
+**The film director's AI (free).** Put a Google AI Studio key in `backend/.env` as `GEMINI_API_KEY=...` (free tier, no
+card; aistudio.google.com → Get API key). The director uses Gemini Flash-Lite first (answers in seconds), other Flash
+models when one is busy, and the local model as a last resort. `GET /api/direct/status?probe=true` checks it. Optional:
+`POLYPIZZA_KEY=...` (free account at poly.pizza) lets films show real low-poly models of the objects. Without Gemini, the
+local model plans the films, slowly and more plainly.
 
 Backend (Python 3.11+):
 

@@ -183,7 +183,7 @@ function PropView({ q, live, spinKey }: { q: Placed; live: CutState; spinKey: st
   useFrame((_, dt) => {
     if (g.current && (live[spinKey] ?? 0) > 0.05) g.current.rotation.y += dt * 1.2 * (live[spinKey] ?? 0)
   })
-  const name = useMemo(() => new THREE.MeshBasicMaterial({ map: card([[q.p.name.replace(/^./, (c) => c.toUpperCase()), 28, 500, '#1b1712']], 200, 52, 'rgba(255,255,255,0.92)'), transparent: true, toneMapped: false }), [q.p.name])
+  const name = useMemo(() => new THREE.MeshBasicMaterial({ map: card([[q.p.name.replace(/^./, (c) => c.toUpperCase()), 28, 500, '#1b1712']], 200, 52, 'rgba(255,255,255,0.92)'), transparent: true, toneMapped: false, depthWrite: true }), [q.p.name])
   const shape = <KitShape p={q.p} s={q.s} />
   return (
     <group position={[q.x, 0, 0]}>
@@ -215,7 +215,8 @@ function useFade(live: CutState, key: string, mats: (THREE.Material & { opacity:
 }
 
 function Label({ text, at, live, k }: { text: string; at: V3; live: CutState; k: string }) {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: card([[text, 30, 500, '#ffffff']], 260, 56, 'rgba(20,24,32,0.78)'), transparent: true, toneMapped: false, depthWrite: false, opacity: 0 }), [text])
+  // depthWrite on: the depth-of-field pass reads depth, and a label that writes none is blurred like the wall behind it
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: card([[text, 30, 500, '#ffffff']], 260, 56, 'rgba(20,24,32,0.82)'), transparent: true, toneMapped: false, depthWrite: true, opacity: 0 }), [text])
   useFade(live, k, [mat])
   return (
     <mesh material={mat} position={at}>
@@ -324,31 +325,34 @@ function Pulse({ at, r, color, live, k }: { at: V3; r: number; color: string; li
   )
 }
 
-/** The target's insides: its layers slide out to the side, each named. */
-function Cutaway({ q, parts, color, live, k }: { q: Placed; parts: string[]; color: string; live: CutState; k: string }) {
+/** The target's insides: its parts slide out side by side in front of it, each in its own colour, each named. */
+const PART_COLOURS = ['#9fc4ff', '#ffb36b', '#8be0a4', '#e59ad6', '#f2d36b']
+export const cutawayAt = (q: { x: number; s: number }): V3 => [q.x, q.s * 0.45, q.s * 0.55 + 7]
+const partW = (q: { s: number }) => Math.max(4.2, q.s * 0.34)
+
+function Cutaway({ q, parts, live, k }: { q: Placed; parts: string[]; color: string; live: CutState; k: string }) {
   const g = useRef<THREE.Group>(null)
-  const mats = useMemo(
-    () => parts.map((_, i) => new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color).offsetHSL(i * 0.07, 0, -i * 0.05), transparent: true, opacity: 0, roughness: 0.4, clearcoat: 0.6 })),
-    [parts, color],
-  )
-  useFade(live, k, mats, 0.92)
+  const mats = useMemo(() => parts.map((_, i) => new THREE.MeshPhysicalMaterial({ color: PART_COLOURS[i % PART_COLOURS.length], transparent: true, opacity: 0, roughness: 0.35, clearcoat: 0.7 })), [parts])
+  useFade(live, k, mats, 0.95)
+  const w = partW(q)
+  const n = parts.length
   useFrame(() => {
     const v = Math.min(1, live[k] ?? 0)
     if (!g.current) return
     g.current.visible = v > 0.01
-    g.current.children.forEach((c, i) => {
-      if (c.userData.layer) c.position.z = 2 + (i / 2) * 3.2 * v
+    g.current.children.forEach((c) => {
+      const i = c.userData.i as number
+      c.position.x = (i - (n - 1) / 2) * (w + 1.6) * v
     })
   })
-  const h = q.s * 0.7
   return (
-    <group ref={g} position={[q.x + q.s * 0.75 + 6, q.s * 0.4, 0]} rotation-y={-0.55}>
+    <group ref={g} position={cutawayAt(q)}>
       {parts.map((name, i) => (
-        <group key={name + i}>
-          <mesh userData={{ layer: true }} material={mats[i]} position={[0, 0, 2]}>
-            <boxGeometry args={[h * 0.9, h * 0.62, 0.5]} />
+        <group key={name + i} userData={{ i }}>
+          <mesh material={mats[i]}>
+            <boxGeometry args={[w, w * 0.75, 0.6]} />
           </mesh>
-          <Label text={name} at={[h * 0.45 + 4.5, h * 0.28 - i * 2.1, 2 + i * 3.2]} live={live} k={k} />
+          <Label text={name} at={[0, w * 0.375 + 1.4, 0.4]} live={live} k={k} />
         </group>
       ))}
     </group>
@@ -457,10 +461,13 @@ export function makeDirectedFilm(f: DirectedFilm): ShortDef {
       look = C(mx, hi * 0.6, 0)
       focus = d * 0.8
     } else if (v.kind === 'cutaway') {
-      const cx = t.x + t.s * 0.75 + 4
-      cam = [C(cx + 12, t.s * 0.6 + 10, t.s * 1.6 + 30), C(cx + 9, t.s * 0.55 + 9, t.s * 1.5 + 26)]
-      look = C(cx, t.s * 0.4, 2)
-      focus = 30
+      // straight on to the row of parts, far enough back to see them all
+      const [cx, cy, cz] = cutawayAt(t)
+      const row = v.parts.length * (Math.max(4.2, t.s * 0.34) + 1.6)
+      const d = row * 1.25 + 10
+      cam = [C(cx + 3, cy + 4, cz + d + 3), C(cx + 1.5, cy + 3, cz + d)]
+      look = C(cx, cy - 1.2, cz)
+      focus = d * 0.9
     } else if (v.kind === 'zoom') {
       const z = t.s * 0.35 + 3
       cam = [C(t.x + 2, t.s * 0.5 + 1, z + 16), C(t.x + 1, t.s * 0.5 + 0.5, z + 9)]

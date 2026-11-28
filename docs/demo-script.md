@@ -4,9 +4,9 @@
 Or use OBS. Record at 1920×1080 if you can, the browser full screen (F11). Speak over it with a headset mic, or record your
 voice-over afterwards. **Upload:** YouTube → Upload → Visibility **Unlisted** (or Public), then paste the link into Devpost.
 
-**Before recording:** run `start-realsim.bat`, wait for the home page, and play one film once to warm up the voice. Start Ollama
-if you show a ready-made film cut for a question (it takes up to a minute on a laptop; the built films don't need it). Close
-other tabs and notifications.
+**Before recording:** run `start-realsim.bat` (it starts Ollama too), wait for the home page, and play one film once to warm up
+the voice. Ask the microwave question once before recording, so its Wikipedia article and the AI are warmed up. Close other
+tabs and notifications.
 
 The judges score five things equally: the problem, the use of AI, whether it works, what you learned, and the presentation. The
 script touches each one.
@@ -20,7 +20,7 @@ script touches each one.
 | 1:30 | End card → **Open the lab**; switch the experiment to "Weigh a block", pick Saturn | "Then you try it yourself. Same scene, now a live lab. Change the world, and the engine recomputes everything." |
 | 2:00 | Home → **Popular questions** → "Why does a feather fall as fast as a coin without air?"; play 30 s | "For common questions there are twelve ready-made films. Real objects on a desk, the physics drawn on top, a camera that moves in close." |
 | 2:35 | Ask "What happens to the image if the candle moves closer to the lens?"; let it play about 25 s | "Ask what happens if you change something, and RealSim runs that lab three times and films the difference. The numbers are the engine's, read straight out." |
-| 3:05 | Ask "Why is the sky blue?" → the plain answer, "Open the closest lab" | "And when there's no film at all, he answers in plain words and points you to the closest experiment." |
+| 3:05 | Ask "How does a microwave heat food?"; let it play about 30 s (the cut-open shot and the waves) | "And for anything else, he makes a film from scratch. RealSim looks it up on Wikipedia, the AI plans the shots from our 3D kit, and code builds them. The AI never writes a number." |
 | 3:25 | More ways to learn → Solve a problem: "A 2 kg block rests on a 30 degree ramp with a friction coefficient of 0.4. Does it slide?" | "Homework works too. The AI reads the numbers, code checks each one against the text, and the engine solves it and builds it in 3D." |
 | 3:50 | Video lab, briefly (sample video, tracked) | "And with a phone, students can measure gravity from a real video, with honest error bars." |
 | 4:05 | Back to the home page | "How we used AI: the AI chooses and explains; physics is code. We built RealSim with Claude as a coding assistant. What we learned: start from the student's question. RealSim: ask why, and see it." |
