@@ -225,9 +225,12 @@ def direct_film(req: director.DirectRequest) -> director.DirectedFilm:
 
 
 @app.get("/api/direct/status")
-def direct_status(probe: bool = False, model: str | None = None, wiki: str | None = None) -> dict:
+def direct_status(probe: bool = False, model: str | None = None, wiki: str | None = None, poly: str | None = None) -> dict:
     """Whether the film director's AI (Gemini, free tier) is set up and answering (probe=true sends a tiny request,
     to `model` if given); wiki=<question> shows which Wikipedia article the director would use."""
+    if poly:
+        found = director.find_model(poly)
+        return {"key": bool(os.getenv("POLYPIZZA_KEY", "").strip()), "model": found, "error": director.POLY_ERROR[-1:]}
     if wiki:
         import time
 

@@ -30,7 +30,7 @@ import llm
 UA = {"User-Agent": "RealSimBot/1.0 (https://devpost.com/software/realsim; student project for the STEM2Connect AI Hackathon) python-httpx", "Api-User-Agent": "RealSim/1.0 (student hackathon project)"}
 CACHE = Path(__file__).parent / "cache" / "models"
 GEMINI = "https://generativelanguage.googleapis.com/v1beta"
-POLY = "https://api.poly.pizza/v1"
+POLY = "https://api.poly.pizza/v1.1"
 
 Look = Literal["box", "screen", "sphere", "cylinder", "disc", "ring", "coil", "tube", "cone", "panel", "person", "sun", "cloud", "drop"]
 Kind = Literal["show", "cutaway", "flow", "wave", "beam", "zoom", "pulse", "spin"]
@@ -200,7 +200,8 @@ Write JSON only, in exactly this shape:
   "closest_lab": "one of: {labs}, or none"}}
 
 Rules:
-- 2 to 4 props: the real objects the story needs (name each in one to three plain words, so a 3D model can be found).
+- 2 to 4 props: the real objects the story needs, each named the way a shop would name it, in as few words as possible
+  ("microwave", not "microwave oven"; "magnet", "battery", "light bulb"), so a 3D model of it can be found.
 - 4 to 7 shots, in story order: start with the everyday thing, then go inside it, end with the answer.
 - every "say" is under 25 words, in plain words; NO numbers, digits, formulas or units anywhere;
 - each visual uses props by their id; flow, wave and beam need both "target" and "to";
@@ -394,6 +395,9 @@ def plan(question: str, facts: str) -> tuple[Storyboard, Literal["gemini", "olla
 # ---------- 3. props: free 3D models ----------
 
 
+POLY_ERROR: list[str] = []
+
+
 def find_model(name: str) -> tuple[str, str | None] | None:
     """(served URL, credit) of a cached low-poly model for this object, from Poly Pizza; None without a key or a match."""
     key = os.getenv("POLYPIZZA_KEY", "").strip()
@@ -405,19 +409,23 @@ def find_model(name: str) -> tuple[str, str | None] | None:
     if glb.exists() and meta.exists():
         return f"/api/assets/{slug}.glb", json.loads(meta.read_text()).get("credit")
     try:
-        r = httpx.get(f"{POLY}/search/{quote(name)}", headers={"X-Auth-Token": key, **UA}, params={"limit": 8}, timeout=12)
+        r = httpx.get(f"{POLY}/search/{quote(name)}", headers={"X-Auth-Token": key, **UA}, params={"Limit": 8}, timeout=12)
         r.raise_for_status()
         results = r.json().get("results", [])
         pick = None
         for m in results:
             lic = str(m.get("Licence", m.get("License", "")))
             tri = m.get("TriangleCount") or 0
-            if m.get("Download") and ("CC0" in lic or "CC-BY" in lic or "CC BY" in lic) and tri < 60000 and not m.get("Animated"):
+            # the model's title must name the object (every word of it): a search for "microwave oven" can return an oven
+            title = str(m.get("Title", "")).lower()
+            named = all(w.rstrip("s") in title for w in name.lower().split())
+            if named and m.get("Download") and ("CC0" in lic or "CC-BY" in lic or "CC BY" in lic) and tri < 60000 and not m.get("Animated"):
                 pick = m
                 break
         if not pick:
+            POLY_ERROR.append(f"No free model for {name!r} among {len(results)} results.")
             return None
-        d = httpx.get(pick["Download"], headers=UA, timeout=30, follow_redirects=True)
+        d = httpx.get(pick["Download"], headers={"X-Auth-Token": key, **UA}, timeout=30, follow_redirects=True)
         d.raise_for_status()
         if len(d.content) > 15_000_000:
             return None
@@ -428,7 +436,8 @@ def find_model(name: str) -> tuple[str, str | None] | None:
         credit = None if "CC0" in lic else f"“{pick.get('Title', name)}” by {who} (poly.pizza) {lic}"
         meta.write_text(json.dumps({"credit": credit, "id": pick.get("ID"), "title": pick.get("Title")}))
         return f"/api/assets/{slug}.glb", credit
-    except (httpx.HTTPError, ValueError, KeyError):
+    except (httpx.HTTPError, ValueError, KeyError) as e:
+        POLY_ERROR.append(f"{type(e).__name__}: {str(e)[:200]}")
         return None
 
 

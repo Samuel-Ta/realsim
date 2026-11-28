@@ -8,13 +8,13 @@ import { hush, prepareFilmVoice, speak } from '../teaching/speech'
 const LINES = {
   intro: 'Students ask why all the time. A textbook answers with an equation, and many schools have no lab. RealSim answers with an experiment.',
   ask: 'Ask a question in your own words.',
-  built: 'No film for that question existed, so RealSim built one. The physics engine worked out every number from NASA’s data. The AI didn’t write a single one.',
+  built: 'No film for that question existed, so RealSim built one, and worked out every number with its physics engine.',
   lab: 'Then try it yourself. The same scene is now a live lab. Change the experiment or the world, and the engine works it all out again.',
   scratch: 'For any other question, RealSim makes a film from scratch.',
-  directed: 'It looks the topic up on Wikipedia, the AI plans the shots from our 3D kit, and code builds them and checks every line.',
+  directed: 'RealSim looks the topic up, plans the shots, and builds the film in 3D.',
   whatif: 'Ask what happens if you change something, and RealSim runs the experiment both ways.',
-  homework: 'Homework works too. The AI reads the numbers, code checks each one against the text, and the engine solves it in 3D.',
-  outro: 'The AI chooses and explains. The physics is always code. RealSim was built by Samuel for the STEM2Connect AI Hackathon, with Claude as a coding assistant.',
+  homework: 'Homework works too. RealSim reads the numbers, checks each one against the question, and solves it in 3D.',
+  outro: 'RealSim. Ask why, and see it happen. Built by Samuel for the STEM2Connect AI Hackathon, with Claude as a coding assistant.',
 }
 const QUESTIONS = {
   moon: 'How high could I jump on the Moon?',
@@ -170,8 +170,10 @@ async function startRecording(): Promise<() => Promise<void>> {
     preferCurrentTab: true,
     selfBrowserSurface: 'include',
   } as DisplayMediaStreamOptions)
-  const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t))
-  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 192_000 })
+  // H.264 is encoded by the graphics chip; VP9 in software stole so much time from the 3D that the picture stuttered
+  const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t))
+  note(`recording as ${type}`)
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12_000_000, audioBitsPerSecond: 192_000 })
   const chunks: Blob[] = []
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data)
   rec.start(1000)
@@ -181,7 +183,7 @@ async function startRecording(): Promise<() => Promise<void>> {
     await stopped
     stream.getTracks().forEach((t) => t.stop())
     for (const [name, blob] of [
-      ['realsim-demo.webm', new Blob(chunks, { type: 'video/webm' })],
+      [type?.startsWith('video/mp4') ? 'realsim-demo.mp4' : 'realsim-demo.webm', new Blob(chunks, { type: type?.split(';')[0] ?? 'video/webm' })],
       ['realsim-demo-log.txt', new Blob([notes.join('\n')], { type: 'text/plain' })],
     ] as const) {
       const a = document.createElement('a')

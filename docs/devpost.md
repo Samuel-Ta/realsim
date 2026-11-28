@@ -1,111 +1,61 @@
-# RealSim: Devpost submission text
+# RealSim: Devpost submission
 
 **Project name:** RealSim
-**Tagline:** Ask why or how, about anything. Dr. Toby answers with a short 3D film, and every number in it comes from real physics code.
+**Tagline:** Ask a physics question in your own words. Dr. Toby answers with a 3D film, then hands you the experiment.
 **Track:** Education
 
 ## Inspiration
 
-Students ask "why?" all the time. Why does a feather fall as fast as a coin without air? Why don't satellites fall down? Why would
-I weigh less on the Moon? A textbook answers with an equation, and many schools have no lab to show the real thing. Science channels
-on YouTube show how much a good visual answer helps: a real object on a desk, the invisible physics glowing on top, a camera that
-moves in close. We wanted that kind of answer for any student's own question, joined to a lab they can change, without anyone
-needing a lab, and without an AI making up the physics.
+Students ask "why?" all the time, and a textbook answers with an equation. Many schools have no lab to show the real thing.
+We wanted every student's own question answered with an experiment they can see and change, without an AI making up the physics.
 
 ## What it does
 
-- **Ask why, or how.** The home page is one question box. A student types a question in their own words and Dr. Toby, our
-  tutor, answers with a short narrated 3D film, then hands them the experiment to try.
-- **Twelve ready-made films.** A pendulum, a lens, a circuit, a balloon in the freezer, a guitar string, charges, satellites,
-  projectiles, the coin and the feather, a pulley, a ballistic pendulum, a block on a ramp. When one of them answers the question,
-  the AI chooses the scenes that matter and rewrites Dr. Toby's lines around the student's question.
-- **New films, built for the question.** Some questions no ready-made film covers. Ask "How high could I jump on the Moon?" or
-  "Why is my weight different on other planets?" and RealSim builds a new film: four stations on a desk, each topped by a globe
-  of its world, running the same experiment side by side (weigh a block, drop a ball, swing a pendulum, or jump) on any of ten
-  worlds. The physics engine computes every number from NASA's data for each world, and checks itself against NASA's measured
-  gravity, before a single line is written.
-- **"What if" films.** Ask "What happens to a pendulum if the string is longer?" or "What if you heat the gas?" and RealSim
-  runs that lab three times, changing just that one thing, and films the three setups one after another in the lab's own
-  3D scene, with Dr. Toby reading out the engine's numbers and explaining why they changed. Seven labs work this way.
-- **A film for any other question.** Ask "How does a TV work?" or "How does a microwave heat food?" and RealSim's film
-  director looks the topic up on Wikipedia, then the AI plans a short film from our 3D kit: the object on the desk, cut open
-  into labelled parts, invisible waves or particles flowing between things, a dive into its tiny parts. The AI writes a
-  plan, never code and never a number; code checks it and builds the 3D scene. About ten to thirty seconds from question
-  to film.
-- **Try it yourself.** Every film turns into a live 3D lab with the same scene. Change the length, the angle, the gas or the
-  world, and every timing and distance comes from the engine.
-- **More ways to learn.** Solve a homework problem (an AI reads the values, code checks each one against the text, the engine
-  solves it and builds it in 3D), follow the syllabus, or film a real ball rolling off a table and measure gravity from the
-  video, with honest error bars.
+- **Ask why or how.** Dr. Toby answers with a short narrated 3D film: one of 12 ready-made films cut for the question, a new
+  film built from a physics template ("How high could I jump on the Moon?", "What if the string were longer?"), or a film made
+  from scratch from a Wikipedia article ("How does a microwave heat food?").
+- **Try it yourself.** Every film opens as a live 3D lab. Change the length, angle, gas or world, and the engine recomputes.
+- **Solve homework.** Type a problem; the AI reads the values, code checks them, the engine solves it and builds it in 3D.
+- **Measure real experiments.** Film a ball rolling off a table and measure gravity with honest error bars.
 
 ## How we built it
 
-- **Physics engine (Python, FastAPI, NumPy, SciPy):** each experiment is a model that turns inputs into results; every model
-  checks itself (energy conserved, the integrated motion matches the formula, the result matches a known value). The new worlds
-  engine computes g = GM/R² from NASA's fact sheets, then checks that g·(1 + 3/2·J₂) − ω²R, the gravity a scale would feel at
-  the equator once the world's bulge and spin are counted, matches NASA's measured gravity for all ten worlds.
-- **Films (React, TypeScript, three.js, React Three Fiber):** a film is a list of shots (camera move, line, cue) played over a
-  scene that reads the engine's values. The same scene becomes the live lab when sliders drive it.
-- **The film builder:** code reads the question (which experiment, which worlds); the engine runs it; fixed sentence templates
-  are filled with the engine's numbers; the frontend picks a camera for each shot. The AI writes no line of a built film.
-- **Dr. Toby:** a 2D vector drawing (SVG rig) with six mouth shapes. He lip-syncs to his voice and listens while you type.
-- **Voice:** Google's Gemini text-to-speech (free tier). One request voices a whole film, and code cuts it into lines at the
-  pauses. Piper, a free neural voice running locally, takes over when the day's free requests run out.
-- **The film director:** Wikipedia's free API for the facts; Google's Gemini (free tier, Flash-Lite first for speed) to name
-  the right article and plan the storyboard; Poly Pizza's free low-poly models for real objects; three.js to build it.
-- **AI:** Gemini's free tier for the director, and a free local model (Ollama, qwen2.5:3b) for everything else and as the
-  backup. Everything still works with the AI off, chosen by keywords instead.
+- **Physics engine:** Python, NumPy and SciPy. Every model checks itself; the worlds engine matches the measured gravity of
+  all ten worlds, spin and bulge included.
+- **Films and labs:** React, three.js and React Three Fiber. A film is a list of camera shots over a scene that reads the
+  engine's values; the same scene becomes the live lab.
+- **Film director:** Wikipedia for facts, Gemini (free tier) for a storyboard in a small 3D vocabulary, code to check and build it.
+- **Dr. Toby:** a 2D SVG character who lip-syncs to his voice: Gemini text-to-speech (free tier), with Piper offline as backup.
 
 ## How we used AI
 
-- **In the app:** the AI plans a new 3D film from a Wikipedia article for any question no film covers, picks the ready-made
-  film for a question and rewrites its lines (or says none fits), chooses what a built film shows when the question doesn't say, answers in plain words when no film fits, and reads homework problems into values. It
-  never computes physics, and code checks everything it returns: a line with a number in it is replaced, a value that isn't in
-  the problem is dropped, and a plain answer loses any sentence with a digit or a unit.
-- **While building:** we used Claude (Anthropic) as an AI coding assistant, in Claude Code and the Claude app. It wrote and
-  refactored large parts of the code under our direction: the 3D films and labs, the film builder and worlds engine, Dr. Toby's
-  2D drawing and lip sync, the homepage, tests and documentation. We set the goals and the physics rules, chose the designs, and
-  reviewed and tested the results in the running app.
+- **In the app:** the AI picks or plans films, writes lines and reads homework values. It never computes physics, and code
+  checks everything it returns (a line with a number is replaced, a value not in the problem is dropped).
+- **While building:** Claude (Anthropic) was our coding assistant throughout and wrote large parts of the code under our
+  direction. We set the goals and physics rules, chose the designs, and tested the results.
 
 ## Challenges we ran into
 
-- **New films without letting the AI make things up.** A small local model can't write a believable 3D scene, and if it wrote
-  the lines it could slip in wrong numbers. So the builder splits the job: code reads the question, the engine computes, fixed
-  templates speak, and the camera is ours. The AI only picks among four experiments when the question is unclear.
-- **Getting planetary gravity right.** NASA lists Jupiter's gravity as 23.1 m/s², while GM/R² gives 24.8. Both are right: the
-  first counts Jupiter's fast spin and its bulge. Our check now models both and matches NASA within the table's rounding for
-  every world.
-- **Making Dr. Toby talk.** He started as a 3D sculpt with no mouth to move, so we redrew him in 2D, where talking is swapping
-  six drawn mouth shapes in time with the voice, as cartoons do.
-- **A natural voice on a free tier.** Gemini's voice allows only a few requests a day, so we voice a whole film in one
-  request and cut it into lines where Dr. Toby pauses, checking each piece's length against its words. Clips are saved, so a
-  film costs one request once, and Piper steps in for whole films when the day's requests are used up.
-- **A small local model reasons poorly.** Rather than trust it, we moved the decisions into code and let the model explain.
-- **Films for any question, without AI-written code.** Video generators get physics wrong and need huge GPUs, and AI-written
-  3D code breaks. So the AI writes a storyboard in a small vocabulary (show, cut open, flow, wave, beam, zoom, glow, spin),
-  code repairs it, and our own 3D kit builds it. On the free tier the big models were often busy, so the director starts
-  with the fast Flash-Lite model and steps through others.
+- **Films without made-up physics.** The AI only writes a storyboard; the engine computes and templates speak the numbers.
+- **Planetary gravity.** Jupiter's measured gravity is 23.1 m/s² but GM/R² gives 24.8; the difference is spin and bulge, now modelled.
+- **A natural voice on a free tier.** Gemini allows few voice requests a day, so a whole film is voiced in one request and
+  cut into lines at the pauses, then saved.
 
 ## Accomplishments that we're proud of
 
-- Any why or how question gets a 3D film: a ready-made one cut for it, one built from a physics template, or one directed
-  from scratch from a Wikipedia article.
-- Thirteen live labs, each driven by the engine's numbers, and twelve narrated films.
-- A worlds engine that matches NASA's measured gravity for all ten worlds, spin included.
-- A video lab whose error bars are tested, not assumed, and agree with an independent analysis of real footage.
+- Any why or how question gets a 3D film, and every number in it comes from code.
+- 13 live labs and 12 narrated films.
+- A video lab whose error bars agree with an independent analysis of real footage.
 
 ## What we learned
 
-- Start from the student's question, not from the topic list.
-- An AI is most useful when code does the deciding and the model does the explaining.
-- A template plus an engine goes further than a free-form generator: the films look designed, and every number is right.
+- Start from the student's question, not the topic list.
+- AI is most useful when code decides and the model explains.
 
 ## What's next
 
-- More film templates: collisions, springs, circuits with different parts.
-- "What if" films that change two things at once, or that use the student's own numbers.
-- A teacher view that collects a class's questions and experiments.
+- More film templates (collisions, springs, circuits) and a teacher view for a class's questions.
 
 ## Built with
 
-python, fastapi, numpy, scipy, opencv, react, typescript, vite, three.js, react-three-fiber, gsap, svg, gemini, wikipedia, piper, ollama, claude, pytest
+python, fastapi, numpy, scipy, opencv, react, typescript, three.js, react-three-fiber, gemini, wikipedia, piper, ollama, claude

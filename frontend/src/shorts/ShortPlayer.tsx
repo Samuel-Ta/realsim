@@ -647,7 +647,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
               Made for your question{asked.directed.source ? `, from Wikipedia: ${asked.directed.source.title}` : ''}
             </small>
           )}
-          {asked?.built && <small className="short-made">{asked.built.template === 'worlds' ? 'Made for your question, with NASA’s data for each world' : 'Made for your question. Every number comes from the physics engine'}</small>}
+          {asked?.built && <small className="short-made">Made for your question. Every number comes from the physics engine</small>}
           {asked?.plan && (
             <small className="short-made">
               {asked.plan.source === 'ai' ? 'Made for your question' : `The closest film: ${base.title}`}
