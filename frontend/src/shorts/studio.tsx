@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { textures } from './cutaway'
+import { useReal } from './real'
 import type { V3 } from './types'
 
 // ---------- the room ----------
@@ -24,12 +25,30 @@ export function Room() {
     m.needsUpdate = true
     return m
   }, [t.plaster])
+  // a photographed oak veneer (Poly Haven, CC0) once it has loaded; the painted oak until then
+  const color = useReal('desk/color.jpg')
+  const normal = useReal('desk/normal.jpg', false)
+  const rough = useReal('desk/rough.jpg', false)
+  const real = useMemo(() => {
+    if (!color || !normal || !rough) return null
+    return [color, normal, rough].map((t) => {
+      const c = t.clone()
+      c.wrapS = c.wrapT = THREE.RepeatWrapping
+      c.repeat.set(2.2, 1.4)
+      c.needsUpdate = true
+      return c
+    })
+  }, [color, normal, rough])
   const frame = '#efe6d9'
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} receiveShadow>
         <planeGeometry args={[220, 140]} />
-        <meshPhysicalMaterial map={oak} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.25} />
+        {real ? (
+          <meshPhysicalMaterial key="real" map={real[0]} normalMap={real[1]} normalScale={[0.6, 0.6]} roughnessMap={real[2]} roughness={0.9} clearcoat={0.3} clearcoatRoughness={0.3} />
+        ) : (
+          <meshPhysicalMaterial key="painted" map={oak} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.25} />
+        )}
       </mesh>
       <mesh position={[0, 60, -45]} receiveShadow>
         <planeGeometry args={[320, 160]} />

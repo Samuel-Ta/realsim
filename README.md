@@ -45,5 +45,5 @@ Physics results were checked against hand calculations and known answers.
 
 ## Credits
 
-Planetary data: NASA planetary fact sheets. Directed films: facts from Wikipedia (CC BY-SA), credited in each film; 3D
-models from Poly Pizza, credited in each film. Real lab videos used for testing: see `samples/internet/README.md`.
+Planetary data: NASA planetary fact sheets. Planet maps: Solar System Scope (CC BY 4.0). Desk texture: Poly Haven (CC0).
+Directed films: facts from Wikipedia (CC BY-SA) and 3D models from Poly Pizza, credited in each film. Real lab videos used for testing: see `samples/internet/README.md`.

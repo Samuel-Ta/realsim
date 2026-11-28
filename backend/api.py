@@ -23,6 +23,7 @@ import explain
 import llm
 import mystery
 import physics
+import realism
 import remember
 import tts
 import voice_gemini
@@ -238,6 +239,16 @@ def direct_status(probe: bool = False, model: str | None = None, wiki: str | Non
         found = director.wikipedia(wiki)
         return {"wiki": found[0].model_dump() if found else None, "chars": len(found[1]) if found else 0, "s": round(time.monotonic() - t0, 1), "error": director.WIKI_ERROR[-1:]}
     return director.gemini_status(probe, model)
+
+
+@app.get("/api/real/{group}/{name}")
+def real_surface(group: str, name: str) -> Response:
+    """A photographic texture for the scenes (the oak desk, the planets), downloaded once and kept. 404 when it can't be
+    had: the scene then keeps its painted look."""
+    p = realism.fetch(f"{group}/{name}")
+    if p is None:
+        raise HTTPException(status_code=404, detail="Not available.")
+    return Response(content=p.read_bytes(), media_type="image/jpeg", headers={"Cache-Control": "public, max-age=604800"})
 
 
 @app.get("/api/assets/{name}")

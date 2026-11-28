@@ -674,6 +674,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
                 {inline ? 'Back to the live lab' : asked?.directed ? 'Open the closest lab' : 'Open the lab'}
               </button>
             )}
+            {asked?.built?.template === 'worlds' && <small className="short-credits">Planet maps: Solar System Scope (CC BY 4.0).</small>}
             {asked?.directed && (asked.directed.source || asked.directed.props.some((p) => p.credit)) && (
               <small className="short-credits">
                 {asked.directed.source && (

@@ -10,6 +10,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useReal } from './real'
 import type { BuiltFilm } from '../api'
 import { materials, type CutState } from './cutaway'
 import { Studio } from './studio'
@@ -200,7 +201,9 @@ const texOf = (key: string) => (PAINTED[key] ??= paint(key))
 function Globe({ k, x }: { k: string; x: number }) {
   const m = materials()
   const ref = useRef<THREE.Mesh>(null)
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ map: texOf(k), roughness: k === 'earth' ? 0.55 : 0.8, clearcoat: k === 'earth' ? 0.3 : 0 }), [k])
+  // a photographed map of the world (Solar System Scope, CC BY 4.0) once it has loaded; the painted one until then
+  const real = useReal(`planets/${k}.jpg`)
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ map: real ?? texOf(k), roughness: k === 'earth' ? 0.55 : 0.8, clearcoat: k === 'earth' ? 0.3 : 0 }), [k, real])
   const ringTex = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#d9c48f', roughness: 0.6, transparent: true, opacity: 0.8, side: THREE.DoubleSide }), [])
   useFrame((_, dt) => {
     if (ref.current) ref.current.rotation.y += dt * 0.25

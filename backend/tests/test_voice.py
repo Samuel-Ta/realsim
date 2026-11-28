@@ -166,3 +166,13 @@ def test_no_key_means_piper(gem, monkeypatch):
 
 def test_clip_names_are_checked():
     assert vg.clip_path("../../.env") is None and vg.clip_path("x" * 20) is None
+
+
+def test_real_surfaces_only_from_the_list(tmp_path, monkeypatch):
+    import realism
+
+    monkeypatch.setattr(realism, "CACHE", tmp_path)
+    assert realism.fetch("../.env") is None and realism.fetch("planets/pluto.jpg") is None
+    (tmp_path / "planets").mkdir()
+    (tmp_path / "planets" / "moon.jpg").write_bytes(b"x")
+    assert realism.fetch("planets/moon.jpg") == tmp_path / "planets" / "moon.jpg"
