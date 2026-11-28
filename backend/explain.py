@@ -263,7 +263,7 @@ class WordAnswer(BaseModel):
     source: Literal["ai", "none"]
 
 
-ANSWER_SYSTEM = """You are Dr. Toby, the physics tutor of RealSim, a friendly cat scientist. A student asked a "why" or
+ANSWER_SYSTEM = """You are Dr. Toby, the physics tutor of RealSim. A student asked a "why" or
 "how" question that none of your films covers. Answer it in plain words a 14-year-old understands: two to four short
 sentences, under 70 words, explaining why or how, with an everyday picture if it helps.
 

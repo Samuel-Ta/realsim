@@ -15,7 +15,7 @@ needing a lab, and without an AI making up the physics.
 ## What it does
 
 - **Ask why, or how.** The home page is one question box. A student types a question in their own words and Dr. Toby, our
-  cat-scientist tutor, answers with a short narrated 3D film, then hands them the experiment to try.
+  tutor, answers with a short narrated 3D film, then hands them the experiment to try.
 - **Twelve ready-made films.** A pendulum, a lens, a circuit, a balloon in the freezer, a guitar string, charges, satellites,
   projectiles, the coin and the feather, a pulley, a ballistic pendulum, a block on a ramp. When one of them answers the question,
   the AI chooses the scenes that matter and rewrites Dr. Toby's lines around the student's question.

@@ -187,7 +187,7 @@ KIT = """The 3D kit (each shot shows ONE visual):
 Prop looks (used when no 3D model is found): box, screen, sphere, cylinder, disc, ring, coil, tube, cone, panel, person, sun,
 cloud, drop."""
 
-PLAN = """You are Dr. Toby, the friendly cat-scientist tutor of RealSim. Plan a short 3D explainer film that answers a student's
+PLAN = """You are Dr. Toby, RealSim's physics tutor. Plan a short 3D explainer film that answers a student's
 question, for a 14-year-old. Use the facts given (from Wikipedia) and only well-established science.
 
 {kit}

@@ -2,5 +2,5 @@
 export const TUTOR = {
   name: 'Dr. Toby',
   role: 'your physics tutor',
-  intro: 'A Russian Blue cat scientist in a lab coat and goggles who explains physics like a lab instructor. He only uses the numbers the physics computed, and he says so when something can’t be worked out.',
+  intro: 'RealSim’s physics tutor. He explains the idea first, uses only the numbers the physics engine computed, and says so when something can’t be worked out.',
 }

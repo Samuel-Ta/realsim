@@ -5,7 +5,7 @@
 **Track: Education** · STEM2Connect AI Hackathon 2026
 
 RealSim answers students' why and how questions in physics with experiments. A student types a question in their own words;
-Dr. Toby, a cat scientist in a lab coat, answers with a short narrated 3D film, then hands them the experiment as a live lab to
+Dr. Toby, RealSim's tutor, answers with a short narrated 3D film, then hands them the experiment as a live lab to
 change. Every number in a film or a lab comes from RealSim's physics engine, never from the AI.
 
 ## What a student can do
