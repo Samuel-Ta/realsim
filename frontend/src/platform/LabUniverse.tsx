@@ -4,6 +4,7 @@
 // Presentation only: every scene value comes from the engine's results; nothing here computes physics.
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { DPR } from '../shorts/renderScale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { CutState } from '../shorts/cutaway'
@@ -166,7 +167,7 @@ export function LabUniverse({ stations, progress, paused, speaking }: { stations
       <Canvas
         frameloop={paused ? 'never' : 'always'}
         shadows="soft"
-        dpr={[1, 1.75]}
+        dpr={DPR}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: 30, near: 0.05, far: 600, position: [0, 40, 120] }}
         onCreated={({ scene }) => {

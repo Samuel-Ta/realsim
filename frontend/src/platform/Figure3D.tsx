@@ -5,6 +5,7 @@
 // didn't send.
 
 import { ContactShadows, Line, MeshTransmissionMaterial, OrbitControls, PerformanceMonitor, Trail } from '@react-three/drei'
+import { capDpr } from '../shorts/renderScale'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
@@ -1270,7 +1271,7 @@ export function Figure3D({ figure, playing = true, cinematic = false, paused = f
 
   return (
     <div className="stage3d fig3d" data-engine={engine}>
-      <Canvas frameloop={paused ? 'never' : 'always'} shadows={q.softShadows ? 'variance' : true} dpr={q.dpr} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
+      <Canvas frameloop={paused ? 'never' : 'always'} shadows={q.softShadows ? 'variance' : true} dpr={capDpr(q.dpr)} camera={{ fov: 35, near: 0.01, far: 400, position: [centre.x + layout.view[0] * size, centre.y + layout.view[1] * size, centre.z + layout.view[2] * size] }} gl={{ antialias: true }}>
         <LabelContext.Provider value={registry}>
           <PerformanceMonitor onDecline={() => setQuality((t) => TIERS[Math.max(0, TIERS.indexOf(t) - 1)])} flipflops={2} />
           {/* the same warm desk-and-window room as the explainers, scaled to this equipment */}

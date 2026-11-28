@@ -3,6 +3,7 @@
 // visualization, and the screen-space HUD (labels and panels).
 
 import { ContactShadows, PerformanceMonitor } from '@react-three/drei'
+import { capDpr } from '../shorts/renderScale'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, ChromaticAberration, DepthOfField, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { BlendFunction, ToneMappingMode } from 'postprocessing'
@@ -284,7 +285,7 @@ export function Stage({ scene, ghost, clock, view, mode, camera, cameraDriving, 
     <div className="stage3d" data-mode={mode}>
       <Canvas
         shadows={q.softShadows ? 'variance' : true}
-        dpr={q.dpr}
+        dpr={capDpr(q.dpr)}
         camera={{ fov: CAMERA.fov, near: 0.01, far: size * 80, position: [centre.x, centre.y + size, centre.z + 3 * size] }}
         gl={{ antialias: true }}
       >

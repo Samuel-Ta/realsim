@@ -3,6 +3,7 @@
 // and results (the scene's sizes are drawn to fit the desk; timings and angles are the engine's).
 
 import { OrbitControls } from '@react-three/drei'
+import { DPR } from './renderScale'
 import { Canvas } from '@react-three/fiber'
 import { useMemo } from 'react'
 import * as THREE from 'three'
@@ -33,7 +34,7 @@ export function LiveScene({ def, results, params, paused = false }: { def: Short
       <Canvas
         frameloop={paused ? 'never' : 'always'}
         shadows="soft"
-        dpr={[1, 1.75]}
+        dpr={DPR}
         gl={{ antialias: false, powerPreference: 'high-performance' }}
         camera={{ fov: v.fov ?? 30, near: 0.05, far: 600, position: v.cam }}
         onCreated={({ scene }) => {

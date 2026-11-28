@@ -24,6 +24,8 @@ const QUESTIONS = {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// 720p: a laptop can draw the 3D and record it smoothly at this size; at 1080p it managed about 13 frames a second
+const SIZE = [1280, 720] as const
 
 // a log of the run (requests, sound, visibility), downloaded beside the video so a bad take can be explained
 const t0 = performance.now()
@@ -59,6 +61,17 @@ function watchRun() {
     return p
   }
   document.addEventListener('visibilitychange', () => note(`page ${document.visibilityState}`))
+  // frames drawn per second, every five seconds
+  let frames = 0
+  const count = () => {
+    frames++
+    requestAnimationFrame(count)
+  }
+  requestAnimationFrame(count)
+  setInterval(() => {
+    note(`fps ${(frames / 5).toFixed(0)}`)
+    frames = 0
+  }, 5000)
   const warn = console.warn.bind(console)
   console.warn = (...args: unknown[]) => {
     note(`warning: ${args.map(String).join(' ').slice(0, 200)}`)
@@ -165,7 +178,7 @@ function endCard() {
 // ---------- recording this tab, with its sound ----------
 async function startRecording(): Promise<() => Promise<void>> {
   const stream = await navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    video: { frameRate: 30, width: { ideal: SIZE[0] }, height: { ideal: SIZE[1] } },
     audio: true,
     preferCurrentTab: true,
     selfBrowserSurface: 'include',
@@ -202,10 +215,17 @@ export async function runDemo(record: boolean) {
   if (record) sessionStorage.setItem('realsim-demo-recorded', '1')
   watchRun()
   document.body.append(layer)
-  // the window is sized for a 1920 × 1080 picture; an app window can be nudged to it exactly
-  if (record && (innerWidth !== 1920 || innerHeight !== 1080)) {
+  if (record) {
+    // blurs behind panels and shadows under the animated drawings are redrawn every frame: costly on a laptop's
+    // graphics chip while it also records, and hardly visible in a video
+    const calm = document.createElement('style')
+    calm.textContent = '*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}svg,.toby-corner,.short-toby{filter:none!important}'
+    document.head.append(calm)
+  }
+  // the window is sized for a 1280 × 720 picture; an app window can be nudged to it exactly
+  if (record && (innerWidth !== SIZE[0] || innerHeight !== SIZE[1])) {
     try {
-      window.resizeBy(1920 - innerWidth, 1080 - innerHeight)
+      window.resizeBy(SIZE[0] - innerWidth, SIZE[1] - innerHeight)
     } catch {
       /* the video is cropped afterwards instead */
     }
@@ -277,7 +297,12 @@ export async function runDemo(record: boolean) {
     caption.style.opacity = '1'
   } finally {
     hush()
-    if (stop) await stop()
+    if (stop) {
+      await stop()
+      // a recording window closes itself, so it doesn't keep drawing 3D in the background
+      await sleep(4000)
+      window.close()
+    }
     log('done')
   }
 }

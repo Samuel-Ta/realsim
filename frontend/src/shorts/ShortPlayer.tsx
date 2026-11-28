@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { answerInWords, ApiError, askToby, buildFilm, directFilm, type BuiltFilm, type DirectedFilm, type TobyPlan, type WordAnswer } from '../api'
 import { makeDirectedFilm } from './directed'
+import { DPR, LITE, RECORDING } from './renderScale'
 import { makeWhatIfFilm } from './whatIf'
 import { makeWorldsFilm } from './worldsShort'
 import { Toby2D } from '../toby/Toby2D'
@@ -202,9 +203,9 @@ export function Effects({ focus }: { focus: { target: THREE.Vector3; range: numb
   })
   return (
     <EffectComposer multisampling={0}>
-      <N8AO aoRadius={1.2} distanceFalloff={0.6} intensity={2.2} halfRes quality="medium" />
-      <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={4} bokehScale={7} />
-      <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.25} intensity={0.6} />
+      {!RECORDING && !LITE.has('ao') && <N8AO aoRadius={1.2} distanceFalloff={0.6} intensity={2.2} halfRes quality="medium" />}
+      {!RECORDING && !LITE.has('dof') ? <DepthOfField ref={dof} target={[0, 0, 0]} worldFocusRange={4} bokehScale={7} /> : <></>}
+      {!LITE.has('bloom') ? <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.25} intensity={0.6} /> : <></>}
       <ToneMapping mode={ToneMappingMode.AGX} />
       <Vignette offset={0.28} darkness={0.48} />
     </EffectComposer>
@@ -501,18 +502,19 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
         {/* nothing is built until the film is known: no scene is swapped out under the student's question */}
         {!(thinking || asked?.error) && (
         <Canvas
-          shadows="soft"
-          dpr={[1, 1.75]}
+          frameloop={done ? 'demand' : 'always'}
+          shadows={LITE.has('shadows') ? false : 'soft'}
+          dpr={DPR}
           gl={{ antialias: false, powerPreference: 'high-performance' }}
           camera={{ fov: 40, near: 0.03, far: 500, position: [2, 33, 40] }}
           onCreated={({ scene }) => {
             scene.background = new THREE.Color(ROOM_BACKGROUND)
           }}
         >
-          <StudioReflections />
+          {!LITE.has('env') && <StudioReflections />}
           <def.Scene live={head.live} tags={tags} />
           <Rig head={head} focus={focus} />
-          <Effects focus={focus} />
+          {!LITE.has('effects') && <Effects focus={focus} />}
         </Canvas>
         )}
 
