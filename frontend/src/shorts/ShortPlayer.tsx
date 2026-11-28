@@ -13,7 +13,7 @@ import { makeDirectedFilm } from './directed'
 import { makeWhatIfFilm } from './whatIf'
 import { makeWorldsFilm } from './worldsShort'
 import { Toby2D } from '../toby/Toby2D'
-import { hush, prefetchSpeech, readingMs, speak } from '../teaching/speech'
+import { hush, prefetchSpeech, prepareFilmVoice, readingMs, spareFilmVoice, speak } from '../teaching/speech'
 import { TUTOR } from '../tutor'
 import type { CutState } from './cutaway'
 import { ROOM_BACKGROUND, StudioReflections } from './studio'
@@ -255,6 +255,22 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   const mutedRef = useRef(false)
   const token = useRef(0)
   const bar = useRef<HTMLDivElement>(null)
+  // the film's voice: Gemini's when it can (a film made for a question waits while it's recorded), else Piper's
+  const fresh = !!(asked?.plan || asked?.built || asked?.directed)
+  const lines = useMemo(() => shots.map((s) => s.say).filter((t) => t.trim()), [shots])
+  const [voiced, setVoiced] = useState<{ lines: string[]; voice: 'gemini' | 'piper' } | null>(null)
+  const ready = voiced?.lines === lines
+  const voicing = fresh && !thinking && !asked?.error && !ready
+  useEffect(() => {
+    if (thinking || asked?.error) return
+    const ctrl = new AbortController()
+    prepareFilmVoice(lines, fresh && !mutedRef.current, ctrl.signal).then((voice) => !ctrl.signal.aborted && setVoiced({ lines, voice }))
+    return () => ctrl.abort()
+  }, [lines, fresh, thinking, asked?.error])
+  // watched to the end in Piper's voice: Gemini may voice it for next time (only while today's spare requests last)
+  useEffect(() => {
+    if (done && voiced?.lines === lines && voiced.voice === 'piper' && !mutedRef.current) spareFilmVoice(lines)
+  }, [done, voiced, lines])
   const head = useMemo<Head>(() => ({ shot: shots[0], t0: performance.now(), dur: 3000, live: { ...def.initial }, target: { ...def.initial } }), [def, shots])
   const focus = useMemo(() => ({ target: new THREE.Vector3(), range: 4 }), [])
 
@@ -370,8 +386,10 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     const a = words?.a
     if (!a) return
     const my = ++token.current
-    void speak(a.answer, mutedRef.current, () => my === token.current)
+    const ctrl = new AbortController()
+    void prepareFilmVoice([a.answer], !mutedRef.current, ctrl.signal, 25000).then(() => my === token.current && speak(a.answer, mutedRef.current, () => my === token.current))
     return () => {
+      ctrl.abort()
       token.current++
       hush()
     }
@@ -406,14 +424,14 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   // start (and restart when the Short changes); stop the voice on the way out
   const first = useRef(from)
   useEffect(() => {
-    if (thinking || asked?.error) return
+    if (thinking || asked?.error || !ready) return
     play(first.current)
     first.current = 0
     return () => {
       token.current++
       hush()
     }
-  }, [play, thinking, asked?.error])
+  }, [play, thinking, asked?.error, ready])
 
   const toggle = useCallback(() => (playing ? pause() : done ? play(0) : play(shot)), [playing, pause, done, play, shot])
   const toggleMute = () => {
@@ -468,7 +486,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
   chunks.forEach((c, k) => {
     if (c.start <= word) ci = k
   })
-  const caption = done || thinking || asked?.error ? null : chunks[ci]
+  const caption = done || thinking || voicing || asked?.error ? null : chunks[ci]
   // every film is titled by the question it answers; the end card gives the answer in brief
   const info = shortById(def.id)
   const shown = asked?.plan || asked?.built || asked?.directed ? def.title : (info?.question ?? def.title)
@@ -593,12 +611,18 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </div>
         )}
 
-        {(thinking || (asked?.error && !words)) && (
+        {(thinking || voicing || (asked?.error && !words)) && (
           <div className="short-think" onClick={(e) => e.stopPropagation()}>
-            {thinking ? (
+            {thinking || voicing ? (
               <>
                 <span className="short-dots" aria-hidden />
-                <span>{asked?.directing ? `${TUTOR.name} is looking it up and making a film for` : `${TUTOR.name} is picking an experiment for`}</span>
+                <span>
+                  {voicing
+                    ? `${TUTOR.name} is recording the voice-over for`
+                    : asked?.directing
+                      ? `${TUTOR.name} is looking it up and making a film for`
+                      : `${TUTOR.name} is picking an experiment for`}
+                </span>
               </>
             ) : (
               <span>{asked!.error}</span>
@@ -608,7 +632,7 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
           </div>
         )}
 
-        <div className="short-info" hidden={done || thinking || !!asked?.error}>
+        <div className="short-info" hidden={done || thinking || voicing || !!asked?.error}>
           {!inline && (
             <span className="short-chan">
               <i className="short-avatar" aria-hidden />

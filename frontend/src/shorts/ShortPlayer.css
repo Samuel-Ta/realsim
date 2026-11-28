@@ -134,6 +134,9 @@
   background: #efe6d9 url('/toby-avatar.svg') center / cover;
   box-shadow: 0 0 0 1.5px #fff;
 }
+.short-info[hidden] {
+  display: none;
+}
 .short-info b {
   font-size: 15px;
   font-weight: 500;

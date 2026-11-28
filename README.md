@@ -73,10 +73,15 @@ results; code checks everything it produces. The 3D scenes and explainers only d
   [Ollama](https://ollama.com) (qwen2.5:3b) by default, or Claude through the Anthropic API, or AI off. It reads problems into
   structured values (each checked against the text by code), writes the tutor's explanations, and ranks candidate causes in the
   video lab's investigator. Code validates every answer.
-- **Dr. Toby's voice:** [Piper](https://github.com/rhasspy/piper), a free neural text-to-speech model that runs locally
-  (voice `en_US-ryan-high`), served by `backend/tts.py`. If it is missing, captions play without sound.
+- **Dr. Toby's voice:** Google's Gemini text-to-speech (free tier) when `GEMINI_API_KEY` is set (`backend/voice_gemini.py`).
+  The free tier allows only a few voice requests a day, so a film's whole narration is voiced in one request, read with a
+  pause between lines, and code finds the pauses and cuts it into one clip per line (each clip's length is checked against its
+  words; a cut that doesn't fit is refused). Clips are kept, so a film plays with its voice for free from then on. Otherwise,
+  or once the day's limit is reached, [Piper](https://github.com/rhasspy/piper), a free neural text-to-speech model that runs
+  locally (voice `en_US-ryan-high`, `backend/tts.py`). One film never mixes the two voices. With neither, captions play
+  without sound.
 - **Dr. Toby himself:** a 2D vector drawing (SVG) of the team's character, drawn with Claude as the coding assistant
-  (`frontend/src/toby/Toby2D.tsx`). He lip-syncs to Piper with six drawn mouth shapes, picked from the letter being spoken
+  (`frontend/src/toby/Toby2D.tsx`). He lip-syncs to his voice with six drawn mouth shapes, picked from the letter being spoken
   and opened by the voice's loudness, and is animated live: blinks, ear flicks, breathing, a waving tail, nods on stressed
   syllables and pencil gestures at the start of each phrase. An earlier 3D version (generated with Tripo, rigged in Blender)
   was retired because a sculpted model has no mouth to move.
@@ -216,6 +221,14 @@ card; aistudio.google.com → Get API key). The director uses Gemini Flash-Lite 
 models when one is busy, and the local model as a last resort. `GET /api/direct/status?probe=true` checks it. Optional:
 `POLYPIZZA_KEY=...` (free account at poly.pizza) lets films show real low-poly models of the objects. Without Gemini, the
 local model plans the films, slowly and more plainly.
+
+**Dr. Toby's voice (free).** The same key gives him Gemini's voice (`Puck`; set `GEMINI_VOICE=` to use another Gemini voice).
+The free tier allows about 10 voice requests a day per model, and resets at midnight Pacific time. A film made for a question
+uses one request, then its clips are saved in `backend/cache/voice/`. A ready-made film that played in Piper's voice is voiced
+by Gemini for next time once it has been watched to the end, while the day's spare requests last (`GEMINI_TTS_SPARE`,
+default 4). `GEMINI_TTS=off` keeps Piper only; `GET /api/voice/status` shows the day's use without spending any. Questions are
+remembered too (`backend/cache/asked/`): asking the same question again replays the same film, with its saved voice, at
+once. Delete that folder to get fresh films.
 
 Backend (Python 3.11+):
 

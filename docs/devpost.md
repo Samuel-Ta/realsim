@@ -49,7 +49,8 @@ needing a lab, and without an AI making up the physics.
 - **The film builder:** code reads the question (which experiment, which worlds); the engine runs it; fixed sentence templates
   are filled with the engine's numbers; the frontend picks a camera for each shot. The AI writes no line of a built film.
 - **Dr. Toby:** a 2D vector drawing (SVG rig) with six mouth shapes. He lip-syncs to his voice and listens while you type.
-- **Voice:** Piper, a free neural text-to-speech model running locally.
+- **Voice:** Google's Gemini text-to-speech (free tier). One request voices a whole film, and code cuts it into lines at the
+  pauses. Piper, a free neural voice running locally, takes over when the day's free requests run out.
 - **The film director:** Wikipedia's free API for the facts; Google's Gemini (free tier, Flash-Lite first for speed) to name
   the right article and plan the storyboard; Poly Pizza's free low-poly models for real objects; three.js to build it.
 - **AI:** Gemini's free tier for the director, and a free local model (Ollama, qwen2.5:3b) for everything else and as the
@@ -76,6 +77,9 @@ needing a lab, and without an AI making up the physics.
   every world.
 - **Making Dr. Toby talk.** He started as a 3D sculpt with no mouth to move, so we redrew him in 2D, where talking is swapping
   six drawn mouth shapes in time with the voice, as cartoons do.
+- **A natural voice on a free tier.** Gemini's voice allows only a few requests a day, so we voice a whole film in one
+  request and cut it into lines where Dr. Toby pauses, checking each piece's length against its words. Clips are saved, so a
+  film costs one request once, and Piper steps in for whole films when the day's requests are used up.
 - **A small local model reasons poorly.** Rather than trust it, we moved the decisions into code and let the model explain.
 - **Films for any question, without AI-written code.** Video generators get physics wrong and need huge GPUs, and AI-written
   3D code breaks. So the AI writes a storyboard in a small vocabulary (show, cut open, flow, wave, beam, zoom, glow, spin),
@@ -104,4 +108,4 @@ needing a lab, and without an AI making up the physics.
 
 ## Built with
 
-python, fastapi, numpy, scipy, opencv, react, typescript, vite, three.js, react-three-fiber, gsap, svg, piper, ollama, claude, pytest
+python, fastapi, numpy, scipy, opencv, react, typescript, vite, three.js, react-three-fiber, gsap, svg, gemini, wikipedia, piper, ollama, claude, pytest

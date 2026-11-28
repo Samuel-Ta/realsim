@@ -106,3 +106,39 @@ def test_wikipedia_uses_the_article_gemini_names(monkeypatch):
     monkeypatch.setattr(director.httpx, "Client", Client)
     src, text = director.wikipedia("how does a fridge keep food cold")
     assert src.title == "Refrigerator" and "cooling" in text and calls[0]["titles"] == "Refrigerator"
+
+
+def test_the_same_question_replays_the_same_film(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import api
+
+    made = []
+
+    def direct(req):
+        made.append(req.question)
+        return director.DirectedFilm(title="How does a fridge work?", props=[], shots=[], answer="It moves heat out.", lab=None, source=None, ai="gemini", notes=[])
+
+    monkeypatch.setattr(director, "direct", direct)
+    c = TestClient(api.app)
+    a = c.post("/api/direct", json={"question": "How does a fridge work?"}).json()
+    b = c.post("/api/direct", json={"question": "how does a  fridge work"}).json()
+    assert a == b and made == ["How does a fridge work?"]
+
+
+def test_a_local_model_film_is_not_kept(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import api
+
+    made = []
+
+    def direct(req):
+        made.append(1)
+        return director.DirectedFilm(title="Why is the sky blue?", props=[], shots=[], answer="Light scatters.", lab=None, source=None, ai="ollama", notes=[])
+
+    monkeypatch.setattr(director, "direct", direct)
+    c = TestClient(api.app)
+    c.post("/api/direct", json={"question": "Why is the sky blue?"})
+    c.post("/api/direct", json={"question": "Why is the sky blue?"})
+    assert len(made) == 2

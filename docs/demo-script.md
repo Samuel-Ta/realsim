@@ -4,9 +4,11 @@
 Or use OBS. Record at 1920×1080 if you can, the browser full screen (F11). Speak over it with a headset mic, or record your
 voice-over afterwards. **Upload:** YouTube → Upload → Visibility **Unlisted** (or Public), then paste the link into Devpost.
 
-**Before recording:** run `start-realsim.bat` (it starts Ollama too), wait for the home page, and play one film once to warm up
-the voice. Ask the microwave question once before recording, so its Wikipedia article and the AI are warmed up. Close other
-tabs and notifications.
+**Before recording:** run `start-realsim.bat` (it starts Ollama too) and wait for the home page. **Rehearse once, the day
+before or a few hours before:** ask each question in the script, and watch the feather film to the end. That records Dr. Toby's
+Gemini voice for each film and remembers each answer, so when you record, the same films play at once in the same voice and
+no free requests are spent. (The free voice allows about 10 new films a day; it resets at 11:00 in Dubai.) Close other tabs
+and notifications.
 
 The judges score five things equally: the problem, the use of AI, whether it works, what you learned, and the presentation. The
 script touches each one.

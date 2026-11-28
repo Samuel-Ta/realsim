@@ -125,8 +125,14 @@ let audioCtx: AudioContext | null = null
 const lipLevel = { rms: 0 }
 
 function fetchClip(text: string): Promise<Blob | null> {
-  if (neural === 'no') return Promise.resolve(null)
   const key = text.trim()
+  const g = geminiFilm ? gemini.get(key) : undefined
+  if (g) return g
+  return piperClip(key)
+}
+
+function piperClip(key: string): Promise<Blob | null> {
+  if (neural === 'no') return Promise.resolve(null)
   let p = clips.get(key)
   if (!p) {
     p = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: key }) })
@@ -145,6 +151,90 @@ function fetchClip(text: string): Promise<Blob | null> {
     clips.set(key, p)
   }
   return p
+}
+
+// ---------- Gemini's voice for a whole film (backend/voice_gemini.py) ----------
+// Gemini voices all of a film's lines in one request (its free tier allows only a few a day) and the backend keeps the
+// clips. A film plays wholly in Gemini's voice or wholly in Piper's: `geminiFilm` says which, for the film playing now.
+const gemini = new Map<string, Promise<Blob | null>>()
+let geminiFilm = false
+type VoiceMode = 'cached' | 'now' | 'spare'
+interface FilmVoice {
+  voice: 'gemini' | 'piper'
+  clips: (string | null)[]
+  reason?: string
+}
+
+async function askVoice(lines: string[], mode: VoiceMode, signal?: AbortSignal): Promise<FilmVoice | null> {
+  try {
+    const r = await fetch('/api/voice/film', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines, mode }), signal })
+    return r.ok ? ((await r.json()) as FilmVoice) : null
+  } catch {
+    return null
+  }
+}
+
+const clipBlob = (url: string, signal?: AbortSignal) =>
+  fetch(url, { signal })
+    .then((r) => (r.ok ? r.blob() : null))
+    .catch(() => null)
+
+/**
+ * Get a film's voice ready before it plays; resolves with the voice it will use.
+ * - Every line already voiced by Gemini: those clips.
+ * - A film just made for a question (`fresh`): waits (up to `waitMs`) while Gemini voices it in one request.
+ * - The opening lines voiced (the same film with new numbers at the end): starts now, the rest are voiced while it plays.
+ * - Otherwise Piper. Once such a film has been watched, `spareFilmVoice` voices it for next time.
+ */
+export async function prepareFilmVoice(lines: string[], fresh: boolean, signal: AbortSignal, waitMs = 45000): Promise<'gemini' | 'piper'> {
+  geminiFilm = false
+  const texts = lines.map((t) => t.trim()).filter(Boolean)
+  if (!texts.length) return 'piper'
+  const use = async (v: FilmVoice | null): Promise<boolean> => {
+    if (!v || v.voice !== 'gemini') return false
+    const blobs = await Promise.all(v.clips.map((u) => (u ? clipBlob(u, signal) : Promise.resolve(null))))
+    if (blobs.some((b, i) => !b && texts[i])) return false
+    texts.forEach((t, i) => gemini.set(t, Promise.resolve(blobs[i])))
+    return true
+  }
+  const look = await askVoice(texts, 'cached', signal)
+  if (signal.aborted || !look) return 'piper'
+  if (await use(look)) return (geminiFilm = true), 'gemini'
+  const firstMissing = look.clips.findIndex((c) => !c)
+  if (firstMissing >= 2) {
+    // the opening is voiced: play it now, and voice the rest while it plays (Piper for any line Gemini can't do)
+    const have = await Promise.all(look.clips.map((u) => (u ? clipBlob(u, signal) : Promise.resolve(null))))
+    if (have.some((b, i) => !b && look.clips[i])) return 'piper'
+    const later = askVoice(texts, 'now')
+    texts.forEach((t, i) => {
+      gemini.set(
+        t,
+        have[i]
+          ? Promise.resolve(have[i])
+          : later.then(async (v) => (v?.clips[i] ? await clipBlob(v.clips[i]!) : null) ?? (await piperClip(t))),
+      )
+    })
+    return (geminiFilm = true), 'gemini'
+  }
+  if (!fresh) return 'piper'
+  const ctrl = new AbortController()
+  const stop = () => ctrl.abort()
+  signal.addEventListener('abort', stop)
+  const timer = setTimeout(stop, waitMs)
+  try {
+    // if this gives up, the backend still finishes and keeps the clips, so the next play has the voice
+    if (await use(await askVoice(texts, 'now', ctrl.signal))) return (geminiFilm = true), 'gemini'
+    return 'piper'
+  } finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+/** A film that played in Piper's voice: ask Gemini to voice it for next time, if today's spare requests allow. */
+export function spareFilmVoice(lines: string[]) {
+  const texts = lines.map((t) => t.trim()).filter(Boolean)
+  if (texts.length) void askVoice(texts, 'spare')
 }
 
 /** Fetch a line's audio ahead of time, so the next shot starts without a pause. */
@@ -237,8 +327,8 @@ function playClip(blob: Blob, text: string, stillCurrent: () => boolean, onWord?
 }
 
 export function speak(text: string, muted: boolean, stillCurrent: () => boolean, onWord?: (charIndex: number) => void): Promise<void> {
-  // only the natural voice (Piper); without it the line plays as captions, silently, at reading pace
-  if (!muted && text.trim() && neural !== 'no') {
+  // only a natural voice (Gemini's for the film, or Piper); without one the line plays as captions, silently, at reading pace
+  if (!muted && text.trim() && (neural !== 'no' || (geminiFilm && gemini.has(text.trim())))) {
     return fetchClip(text).then(async (blob) => {
       if (!stillCurrent()) return
       if (blob && (await playClip(blob, text, stillCurrent, onWord))) return

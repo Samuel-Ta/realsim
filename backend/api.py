@@ -23,7 +23,9 @@ import explain
 import llm
 import mystery
 import physics
+import remember
 import tts
+import voice_gemini
 import videos
 from calibration import Calibration, origin_below_edge, rotate_points
 from families import registry
@@ -135,22 +137,64 @@ def speak(req: SpeakRequest):
     return Response(content=wav, media_type="audio/wav", headers={"Cache-Control": "public, max-age=86400"})
 
 
+class FilmVoiceRequest(BaseModel):
+    lines: list[str] = PydField(min_length=1, max_length=60)
+    mode: str = PydField(default="cached", pattern="^(cached|now|spare)$")
+
+
+@app.post("/api/voice/film")
+def film_voice(req: FilmVoiceRequest) -> dict:
+    """Dr. Toby's Gemini voice for a whole film: a clip per line, made in one request and kept. "cached" only looks;
+    "now" voices the missing lines (someone is waiting); "spare" does so only while the day's spare requests last.
+    voice is "piper" when any line has no clip: the player then uses Piper for the whole film."""
+    return voice_gemini.film([t[:600] for t in req.lines], req.mode)
+
+
+@app.get("/api/voice/clip/{name}")
+def film_voice_clip(name: str):
+    p = voice_gemini.clip_path(name.removesuffix(".wav"))
+    if p is None:
+        raise HTTPException(status_code=404, detail="No such clip.")
+    return Response(content=p.read_bytes(), media_type="audio/wav", headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/api/voice/status")
+def film_voice_status(probe: bool = False) -> dict:
+    """Is Gemini's voice on, how many of today's requests are used, and (probe=1) which voice models this key can use.
+    Never makes a voice request."""
+    return voice_gemini.status(probe)
+
+
 @app.post("/api/explain")
 def explain_question(req: explain.ExplainRequest) -> explain.ExplainResponse:
     """A "why" question answered with one of RealSim's explainer films, cut and re-narrated for it. The AI
     chooses the film and words the lines; code checks every line (no numbers, story order, short). Without an AI
     the film is chosen by its keywords."""
+    films = ",".join(sorted(f.id for f in req.films))
+    if (kept := remember.get("explain", req.question, films)) is not None:
+        if "none" in kept:
+            raise HTTPException(status_code=422, detail=kept["none"])
+        return explain.ExplainResponse.model_validate(kept)
     try:
-        return explain.plan(req)
+        out = explain.plan(req)
     except explain.NotSure as e:
+        remember.put("explain", req.question, {"none": str(e)}, films)
         raise HTTPException(status_code=422, detail=str(e))
+    if out.source == "ai":  # the same question gets the same film (and its saved voice) next time
+        remember.put("explain", req.question, out.model_dump(), films)
+    return out
 
 
 @app.post("/api/answer")
 def answer_question(req: explain.AnswerRequest) -> explain.WordAnswer:
     """A "why" or "how" question no film covers: Dr. Toby answers in a few plain sentences, with no numbers in
     them (code removes any sentence with a digit or a unit), and names the closest experiment to try."""
-    return explain.answer_in_words(req)
+    if (kept := remember.get("answer", req.question)) is not None:
+        return explain.WordAnswer.model_validate(kept)
+    out = explain.answer_in_words(req)
+    if out.source == "ai":
+        remember.put("answer", req.question, out.model_dump())
+    return out
 
 
 @app.post("/api/build")
@@ -169,10 +213,15 @@ def direct_film(req: director.DirectRequest) -> director.DirectedFilm:
     """Any "why" or "how" question no template fits, made into a 3D film: the topic is looked up on Wikipedia, the AI
     plans props and shots from RealSim's 3D kit (no code, no numbers), code checks the plan, and free 3D models are
     fetched for the props when a Poly Pizza key is set."""
+    if (kept := remember.get("direct", req.question)) is not None:
+        return director.DirectedFilm.model_validate(kept)
     try:
-        return director.direct(req)
+        film = director.direct(req)
     except director.CantDirect as e:
         raise HTTPException(status_code=422, detail=str(e))
+    if film.ai == "gemini":  # only a film Gemini planned is kept; a local-model stand-in is made fresh next time
+        remember.put("direct", req.question, film.model_dump())
+    return film
 
 
 @app.get("/api/direct/status")
