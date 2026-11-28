@@ -387,7 +387,9 @@ export default function ShortPlayer({ startId, from = 0, numbers, inline = false
     if (!a) return
     const my = ++token.current
     const ctrl = new AbortController()
-    void prepareFilmVoice([a.answer], !mutedRef.current, ctrl.signal, 25000).then(() => my === token.current && speak(a.answer, mutedRef.current, () => my === token.current))
+    void prepareFilmVoice([a.answer], !mutedRef.current, ctrl.signal, 25000).then(() => {
+      if (my === token.current) void speak(a.answer, mutedRef.current, () => my === token.current)
+    })
     return () => {
       ctrl.abort()
       token.current++

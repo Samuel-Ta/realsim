@@ -20,7 +20,8 @@ export function makeWhatIfFilm(f: BuiltFilm): ShortDef | null {
   // each setup as scene values, exactly as the live lab would show it
   const states: CutState[] = f.variants.map((v) => ({ ...base.live!.map(v.params, Object.fromEntries(v.readouts.map((r) => [r.id, r.value]))), liveMode: 1 }))
   const open = FRAME[f.engine] ?? base.shots[0]
-  const look: V3 = Array.isArray(open.look[0]) ? (open.look as [V3, V3])[0] : (open.look as V3)
+  const lk = open.look as V3 | [V3, V3]
+  const look: V3 = Array.isArray(lk[0]) ? (lk as [V3, V3])[0] : (lk as V3)
   const [c0, c1] = open.cam
   const dist = Math.hypot(c1[0] - look[0], c1[1] - look[1], c1[2] - look[2])
   const at = (k: number): [V3, V3] => [lerp(c0, look, k), lerp(c1, look, k)]
@@ -32,7 +33,7 @@ export function makeWhatIfFilm(f: BuiltFilm): ShortDef | null {
       return { say: s.say, cam: at(k), look, fov, focus: dist * (1 - k) * 0.7, set: states[s.variant!], snap: true }
     }
     if (s.kind === 'close') return { say: s.say, cam: at(0.32), look, fov, focus: dist * 0.45, set: states[s.variant!], snap: true }
-    return { say: s.say, toby: s.toby, cam: [c0, c1], look, fov, focus: 'focus' in open && open.focus ? open.focus : dist * 0.7 }
+    return { say: s.say, toby: s.toby, cam: [c0, c1], look, fov, focus: 'focus' in open && typeof open.focus === 'number' ? open.focus : dist * 0.7 }
   })
   const q = new URLSearchParams(Object.entries(f.params).map(([k, v]) => [k, String(v)]))
   return { ...base, id: `whatif-${f.engine}`, title: f.title, lab: `engine:${f.engine}?${q}`, initial: { ...base.initial, ...states[0] }, shots }
